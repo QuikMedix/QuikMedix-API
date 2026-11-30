@@ -6,7 +6,9 @@ use App\Actions\AcceptRouteOffer;
 use App\Actions\ImportDispatchZones;
 use App\Models\User;
 use App\Support\DispatchZones;
+use App\Support\PickupSummary;
 use App\Support\RouteOffers;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -306,9 +308,69 @@ class RouteOfferTest extends TestCase
         $this->assertSame([
             ['id' => 1, 'name' => 'Corner Pharmacy', 'address' => '1 Court St, Brooklyn', 'location' => '40.6500,-73.9500'],
             ['id' => 2, 'name' => 'Second Pharmacy', 'address' => '9 Flatbush Ave, Brooklyn', 'location' => '40.6600,-73.9600'],
-        ], $offer['pickups']);
+        ], array_map(fn (array $pickup): array => array_intersect_key($pickup, array_flip(['id', 'name', 'address', 'location'])), $offer['pickups']));
         $this->assertStringNotContainsString('Patient', $answer->getContent());
         $this->assertStringNotContainsString('Main St', $answer->getContent());
+    }
+
+    public function test_a_driver_is_told_what_each_pickup_holds_and_how_much_of_it_is_for_today(): void
+    {
+        $this->row('delivery_times', ['id' => 2, 'name' => 'Same day']);
+        $this->row('delivery_times', ['id' => 3, 'name' => 'ASAP']);
+        DB::table('orders')->where('id', 31)->update(['delivery_time_id' => 3]);
+        DB::table('orders')->whereIn('id', [32, 35])->update(['delivery_time_id' => 2]);
+        // The route is delivered on Friday 2026-11-27. Corner Pharmacy closes at 7 that day; Second Pharmacy has no hours filled in.
+        DB::table('pharmacys')->where('id', 1)->update(['schedule' => json_encode([0 => ['open' => '09:00', 'close' => '18:00'], 4 => ['open' => '09:00', 'close' => '19:00']])]);
+
+        $offer = $this->publish();
+        $listed = $this->asDriver(20)->getJson('/api/route-offers')->assertOk()->json('offers.0');
+
+        // The whole route: the most pressing kind first.
+        $this->assertSame(['5 orders: 1 ASAP, 2 Same day, 2 Next day', 3], [$listed['contents'], $listed['deliver_today']]);
+        $this->assertSame([['id' => 3, 'name' => 'ASAP', 'orders' => 1], ['id' => 2, 'name' => 'Same day', 'orders' => 1 + 1], ['id' => 1, 'name' => 'Next day', 'orders' => 2]], $listed['by_time']);
+        // Each pharmacy: what is collected there, and to be there an hour before it closes.
+        $this->assertSame([
+            ['Corner Pharmacy', 4, 2, '4 orders: 1 ASAP, 1 Same day, 2 Next day', '7:00 PM', '6:00 PM'],
+            ['Second Pharmacy', 1, 1, '1 order: 1 Same day', null, null],
+        ], array_map(fn (array $pickup): array => [$pickup['name'], $pickup['orders'], $pickup['deliver_today'], $pickup['contents'], $pickup['closes_at'], $pickup['pickup_by']], $listed['pickups']));
+        // No pickup time was typed, so the route's is the earliest of them.
+        $this->assertSame('6:00 PM', $offer->pickup_time);
+        $this->assertSame('6:00 PM', $listed['pickup_time']);
+        // Dispatch sees the same summary beside the route.
+        $this->app['auth']->forgetGuards();
+        $this->asDispatch()->get('/route-offers')->assertOk()->assertSeeInOrder(['BK-1127-01', '5 orders: 1 ASAP, 2 Same day, 2 Next day', '6:00 PM'], false);
+    }
+
+    public function test_a_typed_pickup_time_is_kept_and_a_route_without_pharmacy_hours_has_none(): void
+    {
+        DB::table('pharmacys')->where('id', 1)->update(['schedule' => json_encode([4 => ['open' => '09:00', 'close' => '19:00']])]);
+
+        $this->assertSame('4:30 PM', $this->publish([30], ['pickup_time' => '4:30 PM'])->pickup_time);
+        // Saturday: the pharmacy has no hours for that day.
+        $this->assertNull($this->publish([31], ['delivery_date' => '2026-11-28'])->pickup_time);
+    }
+
+    public function test_a_pickup_is_summed_up_for_the_drivers_stop_at_the_pharmacy(): void
+    {
+        $this->row('delivery_times', ['id' => 4, 'name' => 'Urgent']);
+        DB::table('orders')->where('id', 33)->update(['delivery_time_id' => 4]);
+        $hours = json_encode(['4' => ['open' => '08:00', 'close' => '20:30'], '5' => ['open' => '10:00', 'close' => 'late']]);
+
+        // Friday, the day the test runs on.
+        $this->assertSame([
+            'orders' => 3, 'deliver_today' => 1,
+            'by_time' => [['id' => 4, 'name' => 'Urgent', 'orders' => 1], ['id' => 1, 'name' => 'Next day', 'orders' => 2]],
+            'contents' => '3 orders: 1 Urgent, 2 Next day', 'closes_at' => '8:30 PM', 'pickup_by' => '7:30 PM',
+        ], PickupSummary::forStop(['30', '31', '33'], $hours));
+        $this->assertSame(['orders' => 1, 'deliver_today' => 0, 'by_time' => [['id' => 1, 'name' => 'Next day', 'orders' => 1]], 'contents' => '1 order: 1 Next day'], PickupSummary::of([30]));
+        $this->assertSame(['orders' => 0, 'deliver_today' => 0, 'by_time' => [], 'contents' => ''], PickupSummary::of([]));
+        // A day without hours, hours that are not a time, and no hours at all give no deadline.
+        $none = ['closes_at' => null, 'pickup_by' => null];
+        $this->assertSame([$none, $none, $none, $none], [
+            PickupSummary::hours($hours, Carbon::parse('2026-11-30')), PickupSummary::hours($hours, Carbon::parse('2026-11-28')), PickupSummary::hours(null), PickupSummary::hours('not json'),
+        ]);
+        // The driver's route answer needs MySQL to run; this is the line that puts the summary on the pharmacy stop.
+        $this->assertStringContainsString("\$routes[\$key]->pickup=\\App\\Support\\PickupSummary::forStop(explode(',', (string) \$value->order_id), \$pharmacy->schedule ?? null);", (string) file_get_contents(app_path('Http/Controllers/Api/RouteController.php')));
     }
 
     public function test_taking_an_offer_puts_its_orders_on_the_drivers_route_pharmacies_first_then_the_nearest_patient(): void

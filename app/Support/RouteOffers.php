@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\RouteOffer;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -41,7 +42,7 @@ class RouteOffers
             ->join('users', 'users.id', '=', 'orders.user_id')->join('pharmacys', 'pharmacys.id', '=', 'orders.pharmacy_id')
             ->orderBy('orders.id')
             ->get(['orders.id', 'orders.user_id', 'orders.pharmacy_id', 'users.primary_address', 'users.location', 'users.location2', 'users.location3',
-                'pharmacys.name as pharmacy_name', 'pharmacys.address as pharmacy_address', 'pharmacys.location as pharmacy_location']);
+                'pharmacys.name as pharmacy_name', 'pharmacys.address as pharmacy_address', 'pharmacys.location as pharmacy_location', 'pharmacys.schedule as pharmacy_schedule']);
     }
 
     /**
@@ -143,9 +144,12 @@ class RouteOffers
             'pay' => (float) $offer->pay,
             'pay_text' => '$'.number_format((float) $offer->pay, 2),
             'note' => $offer->note,
-            'pickups' => $orders->unique('pharmacy_id')->map(fn (object $order): array => [
-                'id' => (int) $order->pharmacy_id, 'name' => $order->pharmacy_name, 'address' => $order->pharmacy_address, 'location' => $order->pharmacy_location,
-            ])->values()->all(),
+            // What the route holds by delivery time, and how much of it is for today.
+            ...array_diff_key(PickupSummary::of($orders->pluck('id')), ['orders' => 0]),
+            // Each pharmacy with what is collected there and by when: an hour before it closes that day.
+            'pickups' => $orders->groupBy('pharmacy_id')->map(fn (Collection $group): array => [
+                'id' => (int) $group[0]->pharmacy_id, 'name' => $group[0]->pharmacy_name, 'address' => $group[0]->pharmacy_address, 'location' => $group[0]->pharmacy_location,
+            ] + PickupSummary::forStop($group->pluck('id'), $group[0]->pharmacy_schedule ?? null, $offer->delivery_date === null ? null : Carbon::parse($offer->delivery_date)))->values()->all(),
         ];
     }
 }
