@@ -706,3 +706,16 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Deploy: run `php artisan migrate --force` for the new column. Until then publishing a route fails; listing and taking offers keep working.
 - Commit status: the route names and routes by hand were merged as PR #47. The map is two commits on `feature/route-offer-map`, which starts from `main` after PR #47. Not pushed by the session.
 - Next action: owner to push, merge, deploy with the migration, then publish a named route and take it from the driver app.
+
+## Session log — 2026-11-29: what a pickup holds, and the pickup deadline
+
+- Goal (owner, describing how the business runs): pharmacies enter orders through the day; a driver collects from each pharmacy one hour before it closes and brings the orders to the hub in Brooklyn after finishing the route. If a pickup holds same day or ASAP orders, the driver must be able to know.
+- Found: the server already has a hub step (an order becomes "Hub" when office staff scan its bags in, and is handed out by scanning them out), run from the driver's route page and the scanner. Route Offers knows nothing of it: it offers orders waiting at pharmacies and delivers them straight to patients. Delivery time (Next day, Same day, ASAP, Urgent) was only shown in the dispatch list; the driver saw it for the first order of a stop only.
+- Done: `App\Support\PickupSummary`; `contents`, `by_time`, `deliver_today` on each offer and each pickup of `GET /api/route-offers`, with `closes_at` and `pickup_by` from the pharmacy's hours; `pickup` on pharmacy stops of `/api/routes`; the pickup time of a route defaults to the earliest of its pharmacies' pickup times. See FEATURE_LIST.json `pickup-contents`.
+- Done, driver iOS app: the offer card shows what the route holds, how many orders are for today and by when to be at each pharmacy; the pharmacy stop on My routes shows the same. The Routes tab, when empty, now has a button to Available routes: the owner looked for a published route there and found nothing. Built from Xcode and launched on the owner's phone; the screens were not exercised by the session.
+- Seen in the owner's screenshot: the Route Offers map drawing its line with the real Google Maps script, so the map from the previous entry does work in a browser.
+- Not built, proposed to the owner: the hub leg inside route offers (next-day orders picked up and dropped at the hub; orders at the hub offered as delivery routes; urgent stops first; adding a late order to a taken route). It changes where orders go, so it waits for the owner's yes.
+- Not verified: anything on MySQL, the `/api/routes` line in use, the driver screens in use.
+- Deploy: no migration.
+- Commit status: two commits on `feature/pickup-contents`, which starts from `main` after PR #48. Not pushed by the session.
+- Next action: owner to push and merge; then decide on the hub leg.
