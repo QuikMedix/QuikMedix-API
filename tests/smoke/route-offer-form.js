@@ -9,18 +9,28 @@ const vm = require('vm');
 let checks = 0;
 const check = (actual, expected, what) => { assert.deepStrictEqual(actual, expected, what); checks++; };
 
-// Each order is [patient id, ticked].
-function page(orders, perStop) {
+// Each order is [patient id, ticked]. zones, when given, is the list of [name, rate] to choose the borough or county from.
+function page(orders, perStop, zones) {
   const listen = () => { const el = { handlers: {}, addEventListener(type, fn) { el.handlers[type] = fn; } }; return el; };
   const boxes = orders.map(([patient, checked]) => Object.assign(listen(), { checked, getAttribute: () => String(patient) }));
-  const pay = { placeholder: '', getAttribute: () => String(perStop) };
+  const rate = { value: String(perStop) };
+  const pay = { placeholder: '', getAttribute: () => rate.value, setAttribute: (key, value) => { rate.value = value; } };
   const summary = { textContent: '' };
   const all = Object.assign(listen(), { checked: false });
   const form = { querySelectorAll: () => boxes };
   const elements = { 'offer-form': form, 'offer-pay': pay, 'offer-summary': summary, 'offer-all': all };
+  let zone = null;
+  let name = null;
+  if (zones) {
+    const options = zones.map(([title, each]) => ({ getAttribute: (key) => (key === 'data-name' ? title : String(each)) }));
+    zone = Object.assign(listen(), { options, selectedIndex: 0 });
+    name = { value: zones[0][0] };
+    elements['offer-zone'] = zone;
+    elements['offer-name'] = name;
+  }
   const document = { getElementById: (id) => elements[id] || null };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/js/route-offer-form.js'), 'utf8'), { document });
-  return { boxes, pay, summary, all };
+  return { boxes, pay, summary, all, zone, name };
 }
 
 // Two orders for one patient are one stop; the pay shown is the stops at the zone rate.
@@ -43,6 +53,19 @@ check([p.boxes.every((box) => box.checked), p.pay.placeholder], [true, '11.25'],
 // One order is one stop, in the singular.
 p = page([[101, true]], 4);
 check(p.summary.textContent, '1 stop ticked (1 order), $4.00 at the zone rate.', 'singular');
+
+// Choosing another borough or county changes the rate and the suggested name.
+p = page([[101, true], [102, true]], 3.75, [['Brooklyn', 3.75], ['Bergen County', 5]]);
+check([p.name.value, p.pay.placeholder], ['Brooklyn', '7.50'], 'starts on the first zone');
+p.zone.selectedIndex = 1;
+p.zone.handlers.change();
+check([p.name.value, p.pay.placeholder, p.summary.textContent], ['Bergen County', '10.00', '2 stops ticked (2 orders), $10.00 at the zone rate.'], 'follows the zone chosen');
+
+// A name that was typed is kept when the zone changes; the rate still follows.
+p.name.value = 'Morning run';
+p.zone.selectedIndex = 0;
+p.zone.handlers.change();
+check([p.name.value, p.pay.placeholder], ['Morning run', '7.50'], 'keeps a typed name');
 
 // On a page without the form the script does nothing.
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/js/route-offer-form.js'), 'utf8'), { document: { getElementById: () => null } });

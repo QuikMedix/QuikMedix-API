@@ -1,5 +1,7 @@
 // The route offer form: counts the stops ticked, shows what the route would pay at the zone's
 // rate, and ticks or clears every order at once. Two orders for one patient are one stop.
+// Where the borough or county is chosen from a list, choosing one sets the rate and, unless a
+// name was typed, the route's name.
 (function () {
     var form = document.getElementById('offer-form');
     var pay = document.getElementById('offer-pay');
@@ -31,6 +33,25 @@
     boxes.forEach(function (box) {
         box.addEventListener('change', refresh);
     });
+    var zone = document.getElementById('offer-zone');
+    var name = document.getElementById('offer-name');
+    if (zone && name) {
+        var chosen = function () { return zone.options[zone.selectedIndex]; };
+        var suggested = chosen() ? chosen().getAttribute('data-name') : '';
+        zone.addEventListener('change', function () {
+            var option = chosen();
+            if (!option) {
+                return;
+            }
+            pay.setAttribute('data-per-stop', option.getAttribute('data-per-stop') || '0');
+            // A name nobody typed over follows the borough or county.
+            if (name.value === '' || name.value === suggested) {
+                name.value = option.getAttribute('data-name');
+            }
+            suggested = option.getAttribute('data-name');
+            refresh();
+        });
+    }
     if (all) {
         all.addEventListener('change', function () {
             boxes.forEach(function (box) {

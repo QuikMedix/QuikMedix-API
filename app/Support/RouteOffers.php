@@ -129,6 +129,8 @@ class RouteOffers
         return [
             'id' => (int) $offer->id,
             'code' => $offer->code,
+            // What dispatch called the route; an offer made before routes had names goes by its zone.
+            'name' => ($offer->name ?? null) ?: $offer->zone_name,
             'status' => $offer->status,
             'zone' => $offer->zone_name,
             'state' => $offer->zone_state,
