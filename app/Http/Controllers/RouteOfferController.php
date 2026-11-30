@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Route offers for dispatch: the orders waiting for a driver grouped by zone, publishing a set
- * of them as a route that drivers can take in the app, and taking an open offer back.
+ * Route offers for dispatch: the orders waiting for a driver, grouped by zone or all together,
+ * publishing a set of them as a named route that drivers can take in the app, and taking an
+ * open offer back.
  */
 class RouteOfferController extends Controller
 {
@@ -34,15 +35,19 @@ class RouteOfferController extends Controller
         $zones = DispatchZone::query()->whereIn('id', $counts->keys()->filter())->orderBy('name')->get(['id', 'name', 'code', 'state', 'target_stops', 'pay_per_stop'])
             ->sortByDesc(fn (DispatchZone $zone): int => (int) $counts[$zone->id])->values();
         $zone = $zones->firstWhere('id', (int) $request->query('zone'));
+        // "all" lists every waiting order, whatever its zone, to put a route together by hand.
+        $all = $request->query('zone') === 'all';
         $orders = collect();
-        if ($zone !== null || $request->query('zone') === 'none') {
+        if ($zone !== null || $all || $request->query('zone') === 'none') {
             $orders = $this->own(RouteOffers::waitingOrders())->join('users', 'users.id', '=', 'orders.user_id')->join('pharmacys', 'pharmacys.id', '=', 'orders.pharmacy_id')
                 ->leftJoin('delivery_times', 'delivery_times.id', '=', 'orders.delivery_time_id')
-                ->when($zone !== null, fn ($query) => $query->where('orders.dispatch_zone_id', $zone->id), fn ($query) => $query->whereNull('orders.dispatch_zone_id'))
-                ->orderBy('orders.pharmacy_id')->orderBy('orders.id')
+                ->leftJoin('dispatch_zones', 'dispatch_zones.id', '=', 'orders.dispatch_zone_id')
+                ->when($zone !== null, fn ($query) => $query->where('orders.dispatch_zone_id', $zone->id))
+                ->when($zone === null && ! $all, fn ($query) => $query->whereNull('orders.dispatch_zone_id'))
+                ->orderBy('dispatch_zones.name')->orderBy('orders.pharmacy_id')->orderBy('orders.id')
                 ->get(['orders.id', 'orders.pharmacy_id', 'orders.user_id', 'orders.created', 'orders.delivery_date', 'orders.count_bags', 'orders.fridge', 'orders.ready',
                     'users.name', 'users.last_name', 'users.primary_address', 'users.address', 'users.address2', 'users.address3', 'users.zip', 'users.zip2', 'users.zip3',
-                    'pharmacys.name as pharmacy_name', 'delivery_times.name as delivery_time'])
+                    'pharmacys.name as pharmacy_name', 'delivery_times.name as delivery_time', 'dispatch_zones.name as zone_name'])
                 ->each(function (object $order): void {
                     // The address deliveries go to: the one the patient marked as primary.
                     $suffix = in_array((int) $order->primary_address, [2, 3], true) ? (string) $order->primary_address : '';
@@ -63,6 +68,10 @@ class RouteOfferController extends Controller
 
         return $this->page($request, view('routes.offers', [
             'zones' => $zones, 'counts' => $counts, 'zone' => $zone, 'noZone' => $request->query('zone') === 'none', 'orders' => $orders, 'offers' => $offers,
+            // A route put together by hand is named after any zone in use: the busiest first, then by name.
+            'all' => $all, 'nameZones' => ! $all ? collect() : $zones->concat(
+                DispatchZone::query()->where('active', 1)->whereNotIn('id', $zones->pluck('id'))->orderBy('name')->orderBy('state')->get(['id', 'name', 'code', 'state', 'target_stops', 'pay_per_stop'])
+            ),
             'title' => 'Route Offers', 'br1' => 'Routes', 'br2' => 'Route Offers',
         ]));
     }
@@ -71,21 +80,24 @@ class RouteOfferController extends Controller
     {
         $data = $request->validate([
             'zone_id' => ['required', 'integer'],
+            'any_zone' => ['nullable', 'boolean'],
+            'name' => ['nullable', 'string', 'max:100'],
             'order_ids' => ['required', 'array', 'min:1'],
             'order_ids.*' => ['integer'],
             'delivery_date' => ['nullable', 'date'],
             'pickup_time' => ['nullable', 'string', 'max:20'],
             'pay' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'note' => ['nullable', 'string', 'max:255'],
-        ], ['order_ids.required' => 'Tick at least one order to put in the route.']);
+        ], ['order_ids.required' => 'Tick at least one order to put in the route.', 'zone_id.required' => 'Choose the borough or county the route is named after.']);
         $zone = DispatchZone::query()->findOrFail($data['zone_id']);
+        $back = '/route-offers?zone='.($request->boolean('any_zone') ? 'all' : $zone->id);
         $orderIds = $this->own(RouteOffers::waitingOrders())->whereIn('orders.id', $data['order_ids'])->pluck('orders.id')->all();
-        $offer = $publish->handle($zone, $orderIds, $data, Auth::id());
+        $offer = $publish->handle($zone, $orderIds, ['any_zone' => $request->boolean('any_zone')] + $data, Auth::id());
         if ($offer === null) {
-            return redirect('/route-offers?zone='.$zone->id)->with('error', 'None of those orders can be offered any more: they were taken, cancelled or moved to another zone. Nothing was published.');
+            return redirect($back)->with('error', 'None of those orders can be offered any more: they were taken, cancelled or moved to another zone. Nothing was published.');
         }
 
-        return redirect('/route-offers?zone='.$zone->id)->with('success', "Route {$offer->code} is now offered to drivers: {$offer->stops} ".($offer->stops === 1 ? 'stop' : 'stops').', pays $'.number_format((float) $offer->pay, 2).'.');
+        return redirect($back)->with('success', "Route {$offer->name} ({$offer->code}) is now offered to drivers: {$offer->stops} ".($offer->stops === 1 ? 'stop' : 'stops').', pays $'.number_format((float) $offer->pay, 2).'.');
     }
 
     /**

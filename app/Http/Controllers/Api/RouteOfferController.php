@@ -41,7 +41,7 @@ class RouteOfferController extends Controller
                     $open[] = RouteOffers::forDriver($offer, $orders);
                 }
             } elseif (AcceptRouteOffer::holdsUnfinishedOffer($request->user()->id, $offer->id)) {
-                $mine = ['id' => (int) $offer->id, 'code' => $offer->code, 'zone' => $offer->zone_name, 'stops' => (int) $offer->stops, 'pay' => (float) $offer->pay, 'pay_text' => '$'.number_format((float) $offer->pay, 2)];
+                $mine = ['id' => (int) $offer->id, 'code' => $offer->code, 'name' => ($offer->name ?? null) ?: $offer->zone_name, 'zone' => $offer->zone_name, 'stops' => (int) $offer->stops, 'pay' => (float) $offer->pay, 'pay_text' => '$'.number_format((float) $offer->pay, 2)];
             }
         }
 

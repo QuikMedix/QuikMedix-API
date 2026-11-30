@@ -134,7 +134,7 @@ class RouteOfferTest extends TestCase
         $page->assertSeeInOrder(['Brooklyn, NY', '5', 'No zone', '1'], false)->assertDontSee('Queens, NY');
         $page->assertViewHas('orders', fn ($orders) => $orders->pluck('id')->all() === [30, 31, 32, 33, 35]);
         $this->assertNull(DB::table('orders')->where('id', 34)->value('dispatch_zone_id'));
-        $this->asDispatch()->get('/route-offers?zone=none')->assertOk()->assertViewHas('orders', fn ($orders) => $orders->pluck('id')->all() === [34])->assertSee('They cannot go into an offer');
+        $this->asDispatch()->get('/route-offers?zone=none')->assertOk()->assertViewHas('orders', fn ($orders) => $orders->pluck('id')->all() === [34])->assertSee('tick them under All waiting orders')->assertDontSee('Publish route');
     }
 
     public function test_dispatch_publishes_a_route_named_after_the_zone_and_day_at_the_zone_rate(): void
@@ -142,8 +142,9 @@ class RouteOfferTest extends TestCase
         $offer = $this->publish(details: ['pickup_time' => '9:00 AM', 'note' => 'Fridge bags']);
 
         // Five orders for three patients are three stops, at $3.75 a stop.
-        $this->assertSame(['BK-1127-01', 'open', 3, 11.25, '9:00 AM', 'Fridge bags', '2026-11-27', 1], [
-            $offer->code, $offer->status, (int) $offer->stops, (float) $offer->pay, $offer->pickup_time, $offer->note, substr($offer->delivery_date, 0, 10), (int) $offer->created_by,
+        // With no name typed the route is called after its borough.
+        $this->assertSame(['Brooklyn', 'BK-1127-01', 'open', 3, 11.25, '9:00 AM', 'Fridge bags', '2026-11-27', 1], [
+            $offer->name, $offer->code, $offer->status, (int) $offer->stops, (float) $offer->pay, $offer->pickup_time, $offer->note, substr($offer->delivery_date, 0, 10), (int) $offer->created_by,
         ]);
         $this->assertSame([30, 31, 32, 33, 35], DB::table('route_offer_orders')->where('route_offer_id', $offer->id)->orderBy('order_id')->pluck('order_id')->map(fn ($id) => (int) $id)->all());
         // Corner Pharmacy, Second Pharmacy, then the nearest patient each time: about seven miles by road.
@@ -171,8 +172,61 @@ class RouteOfferTest extends TestCase
 
         $pushes = Http::recorded(fn (HttpRequest $request): bool => str_contains($request->url(), 'fcm.googleapis.com'))
             ->map(fn (array $exchange): array => [$exchange[0]['message']['token'], $exchange[0]['message']['notification']['title'], $exchange[0]['message']['notification']['body']])->values()->all();
-        $this->assertSame([['dee-phone', 'New route in Brooklyn', '3 stops, about 8 miles, pays $11.25. Open Available Routes to take it.']], $pushes);
+        $this->assertSame([['dee-phone', 'New route: Brooklyn', '3 stops, about 8 miles, pays $11.25. Open Available Routes to take it.']], $pushes);
         $this->assertSame([], $this->texts);
+    }
+
+    public function test_dispatch_names_a_route_and_drivers_see_that_name(): void
+    {
+        $offer = $this->publish([30, 31], ['name' => '  Brooklyn morning  ', 'pay' => '90']);
+
+        $this->assertSame(['Brooklyn morning', 'BK-1127-01'], [$offer->name, $offer->code]);
+        $this->asDispatch()->get('/route-offers')->assertOk()->assertSeeInOrder(['Brooklyn morning', 'BK-1127-01'], false);
+        $listed = $this->asDriver(20)->getJson('/api/route-offers')->assertOk()->json('offers.0');
+        $this->assertSame(['Brooklyn morning', 'Brooklyn', 90.0], [$listed['name'], $listed['zone'], (float) $listed['pay']]);
+        $this->asDriver(20)->postJson("/api/route-offers/{$offer->id}/accept")->assertOk();
+        $this->assertSame('Brooklyn morning', $this->asDriver(20)->getJson('/api/route-offers')->json('mine.name'));
+    }
+
+    public function test_a_route_made_before_routes_had_names_goes_by_its_zone(): void
+    {
+        $offer = $this->publish([30]);
+        DB::table('route_offers')->update(['name' => null]);
+
+        $this->assertSame('Brooklyn', $this->asDriver(20)->getJson('/api/route-offers')->assertOk()->json('offers.0.name'));
+        $this->app['auth']->forgetGuards();
+        $this->asDispatch()->get('/route-offers')->assertOk()->assertSeeInOrder(['<strong>Brooklyn</strong>', $offer->code], false);
+    }
+
+    public function test_a_route_put_together_by_hand_takes_orders_from_any_zone_and_from_none(): void
+    {
+        // The Brooklyn patient of order 30 has no map position any more, so the order is in no zone.
+        DB::table('users')->where('id', 102)->update(['location' => null]);
+
+        $page = $this->asDispatch()->get('/route-offers?zone=all')->assertOk();
+        // Every waiting order is listed with its zone, none is ticked beforehand, and the route is named after a zone from a list.
+        $page->assertViewHas('orders', fn ($orders) => $orders->pluck('zone_name', 'id')->all() === [30 => null, 31 => 'Brooklyn', 32 => 'Brooklyn', 33 => 'Brooklyn', 35 => 'Brooklyn', 34 => 'Queens']);
+        $page->assertSeeInOrder(['All waiting orders', '6', 'Borough or county', 'Brooklyn, NY', 'Queens, NY', 'Route name', 'No zone'], false)->assertDontSee('checked', false);
+
+        $this->asDispatch()->post('/route-offers', ['zone_id' => self::QUEENS, 'any_zone' => 1, 'name' => 'Queens and Brooklyn', 'pay' => '120', 'order_ids' => [30, 31, 34]])
+            ->assertRedirect('/route-offers?zone=all')->assertSessionHas('success', 'Route Queens and Brooklyn (QN-1127-01) is now offered to drivers: 3 stops, pays $120.00.');
+
+        $offer = DB::table('route_offers')->sole();
+        $this->assertSame(['Queens and Brooklyn', 'QN-1127-01', self::QUEENS, 3, 120.0], [$offer->name, $offer->code, (int) $offer->dispatch_zone_id, (int) $offer->stops, (float) $offer->pay]);
+        $this->assertSame([30, 31, 34], DB::table('route_offer_orders')->orderBy('order_id')->pluck('order_id')->map(fn ($id) => (int) $id)->all());
+        // The driver who takes it gets all three, the order without a map position included.
+        $this->asDriver(20)->postJson("/api/route-offers/{$offer->id}/accept")->assertOk()->assertJson(['orders' => 3]);
+        $this->assertSame([30, 31, 34], DB::table('orders')->where('driver_id', 20)->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
+
+    public function test_a_route_by_hand_needs_a_borough_or_county_and_says_so_when_none_is_loaded(): void
+    {
+        $this->asDispatch()->post('/route-offers', ['any_zone' => 1, 'order_ids' => [30]])->assertSessionHasErrors(['zone_id' => 'Choose the borough or county the route is named after.']);
+        $this->asDispatch()->post('/route-offers', ['zone_id' => self::BROOKLYN, 'any_zone' => 1, 'name' => str_repeat('x', 101), 'order_ids' => [30]])->assertSessionHasErrors('name');
+
+        DB::table('dispatch_zones')->update(['active' => 0]);
+        $this->asDispatch()->get('/route-offers?zone=all')->assertOk()->assertSee('No zone is in use yet')->assertDontSee('Publish route');
+        $this->assertSame(0, DB::table('route_offers')->count());
     }
 
     public function test_the_next_route_that_day_gets_the_next_number_and_a_typed_pay_wins(): void
@@ -219,8 +273,8 @@ class RouteOfferTest extends TestCase
         $answer->assertJson(['mine' => null, 'can_accept' => true]);
         $offer = $answer->json('offers.0');
         $this->assertSame(
-            ['BK-1127-01', 'open', 'Brooklyn', 'NY', '2026-11-27', '9:00 AM', 3, 5, 11.25, '$11.25'],
-            [$offer['code'], $offer['status'], $offer['zone'], $offer['state'], $offer['delivery_date'], $offer['pickup_time'], $offer['stops'], $offer['orders'], $offer['pay'], $offer['pay_text']],
+            ['BK-1127-01', 'Brooklyn', 'open', 'Brooklyn', 'NY', '2026-11-27', '9:00 AM', 3, 5, 11.25, '$11.25'],
+            [$offer['code'], $offer['name'], $offer['status'], $offer['zone'], $offer['state'], $offer['delivery_date'], $offer['pickup_time'], $offer['stops'], $offer['orders'], $offer['pay'], $offer['pay_text']],
         );
         $this->assertSame([
             ['id' => 1, 'name' => 'Corner Pharmacy', 'address' => '1 Court St, Brooklyn', 'location' => '40.6500,-73.9500'],
@@ -270,7 +324,7 @@ class RouteOfferTest extends TestCase
         $this->asDriver(21)->getJson('/api/route-offers')->assertOk()->assertExactJson(['offers' => [], 'mine' => null, 'can_accept' => true]);
         $this->asDriver(20)->getJson('/api/route-offers')->assertOk()->assertExactJson([
             'offers' => [], 'can_accept' => false,
-            'mine' => ['id' => (int) $offer->id, 'code' => 'BK-1127-01', 'zone' => 'Brooklyn', 'stops' => 3, 'pay' => 11.25, 'pay_text' => '$11.25'],
+            'mine' => ['id' => (int) $offer->id, 'code' => 'BK-1127-01', 'name' => 'Brooklyn', 'zone' => 'Brooklyn', 'stops' => 3, 'pay' => 11.25, 'pay_text' => '$11.25'],
         ]);
     }
 

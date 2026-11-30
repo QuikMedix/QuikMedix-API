@@ -12,8 +12,11 @@
                                         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
                                     @endif
                                     <h4 class="card-title">Orders waiting for a driver</h4>
-                                    <p class="text-muted">Pick a zone, tick the orders for one route and publish it. Drivers see the offer in the app under Available Routes with its stops, miles and pay; the first driver to take it gets the orders on their route.</p>
+                                    <p class="text-muted">Pick a borough or county, or All waiting orders to put a route together by hand. Tick the orders for one route, name it, set what it pays and publish it. Drivers with the app and an active account see it under Available Routes with its stops, miles and pay; the first driver to take it gets the orders on their route.</p>
                                     <div class="mb-2">
+                                        @if($counts->sum() > 0)
+                                            <a href="/route-offers?zone=all" class="btn btn-sm mb-1 {{ $all ? 'btn-dark' : 'btn-outline-dark' }}">All waiting orders <span class="badge badge-light">{{ $counts->sum() }}</span></a>
+                                        @endif
                                         @forelse($zones as $each)
                                             <a href="/route-offers?zone={{ $each->id }}" class="btn btn-sm mb-1 {{ $zone && $zone->id === $each->id ? 'btn-primary' : 'btn-outline-primary' }}">{{ $each->name }}, {{ $each->state }} <span class="badge badge-light">{{ $counts[$each->id] }}</span></a>
                                         @empty
@@ -27,15 +30,38 @@
                                     </div>
 
                                     @if($noZone)
-                                        <p class="text-muted mt-3">These orders are in no zone: the patient's address has no map position, or it is outside every zone in use. They cannot go into an offer; assign them on the Routes pages, or fix the address and load the zones it needs in Settings, Dispatch Zones.</p>
+                                        <p class="text-muted mt-3">These orders are in no zone: the patient's address has no map position, or it is outside every zone in use. To put them in a route, tick them under All waiting orders. To have them placed by themselves, fix the address or load the zones it needs in Settings, Dispatch Zones.</p>
                                     @endif
 
-                                    @if($zone || $noZone)
+                                    @if($all && $nameZones->isEmpty())
+                                        <p class="text-danger mt-3">No zone is in use yet, so a route has no borough or county to be named after. Load the zones in Settings, Dispatch Zones first.</p>
+                                    @endif
+
+                                    @if($zone || $noZone || $all)
+                                    @php $named = $zone ?? $nameZones->first(); @endphp
                                     <form method="POST" action="/route-offers" id="offer-form">
                                         @csrf
-                                        @if($zone)
-                                        <input type="hidden" name="zone_id" value="{{ $zone->id }}">
+                                        @if($named)
                                         <div class="form-row align-items-end mt-3">
+                                            @if($zone)
+                                            <input type="hidden" name="zone_id" value="{{ $zone->id }}">
+                                            @else
+                                            <input type="hidden" name="any_zone" value="1">
+                                            <div class="form-group col-md-3">
+                                                <label for="offer-zone">Borough or county</label>
+                                                <select name="zone_id" id="offer-zone" class="form-control" required>
+                                                    @foreach($nameZones as $each)
+                                                        <option value="{{ $each->id }}" data-name="{{ $each->name }}" data-per-stop="{{ (float) $each->pay_per_stop }}" {{ (int) old('zone_id', $named->id) === $each->id ? 'selected' : '' }}>{{ $each->name }}, {{ $each->state }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            @endif
+                                            <div class="form-group col-md-3">
+                                                <label for="offer-name">Route name</label>
+                                                <input type="text" name="name" id="offer-name" value="{{ old('name', $named->name) }}" maxlength="100" class="form-control">
+                                            </div>
+                                        </div>
+                                        <div class="form-row align-items-end">
                                             <div class="form-group col-md-2">
                                                 <label for="offer-date">Delivery day</label>
                                                 <input type="date" name="delivery_date" id="offer-date" value="{{ old('delivery_date', now()->toDateString()) }}" class="form-control">
@@ -48,7 +74,7 @@
                                                 <label for="offer-pay">Route pays</label>
                                                 <div class="input-group">
                                                     <div class="input-group-prepend"><div class="input-group-text">$</div></div>
-                                                    <input type="number" name="pay" id="offer-pay" value="{{ old('pay') }}" min="0" step="0.01" class="form-control" data-per-stop="{{ (float) $zone->pay_per_stop }}">
+                                                    <input type="number" name="pay" id="offer-pay" value="{{ old('pay') }}" min="0" step="0.01" class="form-control" data-per-stop="{{ (float) $named->pay_per_stop }}">
                                                 </div>
                                             </div>
                                             <div class="form-group col-md-4">
@@ -59,14 +85,19 @@
                                                 <button type="submit" class="btn btn-success btn-block waves-effect">Publish route</button>
                                             </div>
                                         </div>
+                                        @if($zone)
                                         <p class="text-muted small"><span id="offer-summary"></span> The target for {{ $zone->name }} is {{ $zone->target_stops }} stops at ${{ number_format((float) $zone->pay_per_stop, 2) }} a stop. Leave the pay empty to use that rate.</p>
+                                        @else
+                                        <p class="text-muted small"><span id="offer-summary"></span> The route takes its number and its rate for each stop from the borough or county chosen. Leave the pay empty to use that rate.</p>
+                                        @endif
                                         @endif
                                         <div class="table-responsive">
                                             <table class="table table-striped mb-0">
                                                 <thead>
                                                     <tr>
-                                                        @if($zone)<th><input type="checkbox" id="offer-all" title="Tick or clear every order"></th>@endif
+                                                        @if($named)<th><input type="checkbox" id="offer-all" title="Tick or clear every order"></th>@endif
                                                         <th>Order</th>
+                                                        @if($all)<th>Zone</th>@endif
                                                         <th>Patient</th>
                                                         <th>Address</th>
                                                         <th>Pharmacy</th>
@@ -83,8 +114,9 @@
                                                         $ticked = $zone && count($stops) <= $zone->target_stops;
                                                     @endphp
                                                     <tr>
-                                                        @if($zone)<td><input type="checkbox" name="order_ids[]" value="{{ $order->id }}" data-patient="{{ $order->user_id }}" class="offer-order" {{ $ticked ? 'checked' : '' }}></td>@endif
+                                                        @if($named)<td><input type="checkbox" name="order_ids[]" value="{{ $order->id }}" data-patient="{{ $order->user_id }}" class="offer-order" {{ $ticked ? 'checked' : '' }}></td>@endif
                                                         <td><a href="/orders/{{ $order->pharmacy_id }}/show/{{ $order->id }}">#{{ $order->id }}</a></td>
+                                                        @if($all)<td>{{ $order->zone_name ?? 'No zone' }}</td>@endif
                                                         <td>{{ trim($order->name.' '.$order->last_name) }}</td>
                                                         <td>{{ $order->delivery_address }}</td>
                                                         <td>{{ $order->pharmacy_name }}@if($order->ready === '1') <span class="badge badge-success">Ready</span>@endif</td>
@@ -121,7 +153,7 @@
                                             <tbody>
                                                 @forelse($offers as $offer)
                                                 <tr>
-                                                    <td><strong>{{ $offer->code }}</strong>@if($offer->note)<br><span class="text-muted small">{{ $offer->note }}</span>@endif</td>
+                                                    <td><strong>{{ ($offer->name ?? null) ?: $offer->zone_name }}</strong> <span class="text-muted">{{ $offer->code }}</span>@if($offer->note)<br><span class="text-muted small">{{ $offer->note }}</span>@endif</td>
                                                     <td>{{ $offer->zone_name }}</td>
                                                     <td>{{ $offer->delivery_date ? date('m/d/Y', strtotime($offer->delivery_date)) : '' }}</td>
                                                     <td>{{ $offer->pickup_time }}</td>
