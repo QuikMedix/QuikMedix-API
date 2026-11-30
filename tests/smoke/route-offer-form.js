@@ -29,8 +29,9 @@ function page(orders, perStop, zones) {
     elements['offer-name'] = name;
   }
   const document = { getElementById: (id) => elements[id] || null };
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/js/route-offer-form.js'), 'utf8'), { document });
-  return { boxes, pay, summary, all, zone, name };
+  const window = {};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/js/route-offer-form.js'), 'utf8'), { document, window });
+  return { boxes, pay, summary, all, zone, name, window };
 }
 
 // Two orders for one patient are one stop; the pay shown is the stops at the zone rate.
@@ -67,8 +68,15 @@ p.zone.selectedIndex = 0;
 p.zone.handlers.change();
 check([p.name.value, p.pay.placeholder], ['Morning run', '7.50'], 'keeps a typed name');
 
+// The map ticks orders itself and asks the form to recount.
+p = page([[101, false], [102, false]], 3.75);
+p.boxes[0].checked = true;
+p.window.routeOfferForm.refresh();
+check(p.summary.textContent, '1 stop ticked (1 order), $3.75 at the zone rate.', 'recounts when asked');
+
 // On a page without the form the script does nothing.
-vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/js/route-offer-form.js'), 'utf8'), { document: { getElementById: () => null } });
-checks++;
+const bare = {};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../public/js/route-offer-form.js'), 'utf8'), { document: { getElementById: () => null }, window: bare });
+check(bare.routeOfferForm, undefined, 'nothing is set up without the form');
 
 console.log('route-offer-form: ' + checks + ' checks passed');
