@@ -692,3 +692,16 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Deploy: run `php artisan migrate --force`, then `php artisan quikmedix:import-zones` (or Settings > Dispatch Zones > Load zones). Until the migration has run, the two new pages and the two new API routes fail; existing pages and order creation keep working, which a test checks for order creation.
 - Commit status: three commits on `feature/zones-route-offers`, which starts from `main` after PR #45. Not pushed by the session.
 - Next action: owner to deploy with the migration, load the zones, publish one route from Route Offers and take it from the driver app after building it. Later, if wanted: a finer zone file for the boroughs, a map on the zones page, a driver handing a route back, and routed miles instead of straight lines.
+
+## Session log — 2026-11-29: route names, and routes put together by hand
+
+- Goal (a requirement passed on by the owner): "create routes manually, name the route by the borough or county, put the price and publish it so drivers that have the app and are active can accept the route."
+- Found: the Route Offers page from 2026-11-27 already did most of it. Dispatch ticks orders, sets the pay and publishes; only drivers whose account is approved and not blocked reach the mobile API (`active.api`), and only those with the app are notified. Two things were missing: the route had a number (BK-1127-01) but no name of its own, and a route could only hold the orders of one zone, so an order in no zone could not be offered at all.
+- Done: `route_offers.name` (migration `2026_11_29_000000_add_name_to_route_offers`), typed when publishing and the borough or county when left alone; shown on the board, in `GET /api/route-offers` (`name` on each offer and on `mine`) and in the notification. Route Offers has an All waiting orders view where a route is put together by hand from any zone and named after a borough or county picked from a list, which gives it its number and rate. See FEATURE_LIST.json `route-offers`.
+- Read as: "active" means an approved, unblocked account, not "online now". A driver who is offline can still take tomorrow's route. Not changed; ask the owner if online-only is wanted.
+- Done, driver iOS app: the offer card, the confirmation and the Home card show the route's name. The app was built from Xcode and launched on the owner's phone on 2026-11-29, before and after this change, with no compile errors. This corrects the 2026-11-27 entry, which said it was not compiled. The screens were not exercised.
+- Seen while building: Xcode twice hung on "Attaching" with "attach by pid failed -- tried to attach to process already being debugged". That is the debugger, not the app; it cleared after the owner restarted the phone and Xcode.
+- Not verified: anything on MySQL, the pages in a browser, a real push, the driver screens in use.
+- Deploy: run `php artisan migrate --force` for the new column. Until then publishing a route fails; listing and taking offers keep working.
+- Commit status: two commits on `feature/route-offer-names`, which starts from `main` after PR #46. Not pushed by the session.
+- Next action: owner to push, merge, deploy with the migration, then publish a named route and take it from the driver app.
