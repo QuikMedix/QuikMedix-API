@@ -8,6 +8,7 @@ use App\Models\DispatchZone;
 use App\Models\RouteOffer;
 use App\Support\DispatchZones;
 use App\Support\PatientAddress;
+use App\Support\PickupSummary;
 use App\Support\RouteOffers;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -63,10 +64,11 @@ class RouteOfferController extends Controller
             ->orderByRaw("case when route_offers.status = 'open' then 0 else 1 end")->orderByDesc('route_offers.id')
             ->get(['route_offers.*', 'dispatch_zones.name as zone_name', 'users.name as driver_name', 'users.last_name as driver_last_name'])
             ->each(function (object $offer): void {
+                $orderIds = DB::table('route_offer_orders')->where('route_offer_id', $offer->id)->pluck('order_id');
                 // Orders cancelled or given to a driver since an offer was published are no longer part of it.
-                $offer->orders_gone = $offer->status === RouteOffer::OPEN
-                    ? DB::table('route_offer_orders')->where('route_offer_id', $offer->id)->count() - RouteOffers::freeOrders($offer->id)->count()
-                    : 0;
+                $offer->orders_gone = $offer->status === RouteOffer::OPEN ? $orderIds->count() - RouteOffers::freeOrders($offer->id)->count() : 0;
+                // What the route holds by delivery time, as the driver is told: "5 orders: 1 ASAP, 4 Next day".
+                $offer->contents = PickupSummary::of($orderIds)['contents'];
             });
 
         return $this->page($request, view('routes.offers', [

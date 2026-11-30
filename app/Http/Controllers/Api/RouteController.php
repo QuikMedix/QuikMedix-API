@@ -59,6 +59,8 @@ class RouteController extends Controller
                     $routes[$key]->order=$order;
                     $routes[$key]->order->delivery_time=DB::table('delivery_times')->where('id',$order->delivery_time_id)->value('name') ?? '';
                     $routes[$key]->order->delivery_method=DB::table('delivery_methods')->where('id',$order->delivery_method_id)->value('name') ?? '';
+                    // What this pickup holds by delivery time, how much of it is for today, and by when to collect it.
+                    $routes[$key]->pickup=\App\Support\PickupSummary::forStop(explode(',', (string) $value->order_id), $pharmacy->schedule ?? null);
                 }
                 if($value->type=='patient') {
                     $patient0 = DB::table('users')->where('id',$value->type_id)->first(['address', 'address2', 'address3', 'apartment', 'apartment2', 'apartment3', 'last_name', 'location', 'location2', 'location3', 'name', 'phone', 'primary_address', 'zip', 'zip2', 'zip3']);

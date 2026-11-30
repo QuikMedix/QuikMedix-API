@@ -73,7 +73,7 @@
                                             </div>
                                             <div class="form-group col-md-2">
                                                 <label for="offer-pickup">Pickup time</label>
-                                                <input type="text" name="pickup_time" id="offer-pickup" value="{{ old('pickup_time') }}" maxlength="20" placeholder="9:00 AM" class="form-control">
+                                                <input type="text" name="pickup_time" id="offer-pickup" value="{{ old('pickup_time') }}" maxlength="20" placeholder="1 h before closing" class="form-control" title="Left empty, it is an hour before the first of the route's pharmacies closes that day.">
                                             </div>
                                             <div class="form-group col-md-2">
                                                 <label for="offer-pay">Route pays</label>
@@ -163,7 +163,7 @@
                                             <tbody>
                                                 @forelse($offers as $offer)
                                                 <tr>
-                                                    <td><strong>{{ ($offer->name ?? null) ?: $offer->zone_name }}</strong> <span class="text-muted">{{ $offer->code }}</span>@if($offer->note)<br><span class="text-muted small">{{ $offer->note }}</span>@endif</td>
+                                                    <td><strong>{{ ($offer->name ?? null) ?: $offer->zone_name }}</strong> <span class="text-muted">{{ $offer->code }}</span>@if($offer->contents)<br><span class="small">{{ $offer->contents }}</span>@endif @if($offer->note)<br><span class="text-muted small">{{ $offer->note }}</span>@endif</td>
                                                     <td>{{ $offer->zone_name }}</td>
                                                     <td>{{ $offer->delivery_date ? date('m/d/Y', strtotime($offer->delivery_date)) : '' }}</td>
                                                     <td>{{ $offer->pickup_time }}</td>

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\DispatchZone;
 use App\Models\RouteOffer;
 use App\Support\Notifications;
+use App\Support\PickupSummary;
 use App\Support\RouteOffers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +53,12 @@ class PublishRouteOffer
             $stops = $orders->unique('user_id')->count();
             $pay = isset($details['pay']) && $details['pay'] !== '' ? (float) $details['pay'] : round($stops * (float) $zone->pay_per_stop, 2);
             $offer->update(['stops' => $stops, 'miles' => RouteOffers::plan($orders)['miles'], 'pay' => $pay]);
+            if (empty($offer->pickup_time)) {
+                // Left empty, the pickup time is an hour before the first of the route's pharmacies closes that day.
+                $earliest = $orders->unique('pharmacy_id')->map(fn (object $order): ?string => PickupSummary::hours($order->pharmacy_schedule, $day)['pickup_by'])
+                    ->filter()->sortBy(fn (string $time): int => Carbon::parse($time)->secondsSinceMidnight())->first();
+                $offer->update(['pickup_time' => $earliest]);
+            }
 
             return $offer;
         });
