@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\RendersPages;
 use App\Models\DispatchZone;
 use App\Models\RouteOffer;
 use App\Support\DispatchZones;
+use App\Support\PatientAddress;
 use App\Support\RouteOffers;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -47,11 +48,13 @@ class RouteOfferController extends Controller
                 ->orderBy('dispatch_zones.name')->orderBy('orders.pharmacy_id')->orderBy('orders.id')
                 ->get(['orders.id', 'orders.pharmacy_id', 'orders.user_id', 'orders.created', 'orders.delivery_date', 'orders.count_bags', 'orders.fridge', 'orders.ready',
                     'users.name', 'users.last_name', 'users.primary_address', 'users.address', 'users.address2', 'users.address3', 'users.zip', 'users.zip2', 'users.zip3',
-                    'pharmacys.name as pharmacy_name', 'delivery_times.name as delivery_time', 'dispatch_zones.name as zone_name'])
+                    'users.location', 'users.location2', 'users.location3',
+                    'pharmacys.name as pharmacy_name', 'pharmacys.location as pharmacy_location', 'delivery_times.name as delivery_time', 'dispatch_zones.name as zone_name'])
                 ->each(function (object $order): void {
                     // The address deliveries go to: the one the patient marked as primary.
                     $suffix = in_array((int) $order->primary_address, [2, 3], true) ? (string) $order->primary_address : '';
                     $order->delivery_address = trim($order->{'address'.$suffix}.' '.$order->{'zip'.$suffix});
+                    $order->delivery_location = PatientAddress::primaryLocation($order);
                 });
         }
         $offers = DB::table('route_offers')->join('dispatch_zones', 'dispatch_zones.id', '=', 'route_offers.dispatch_zone_id')

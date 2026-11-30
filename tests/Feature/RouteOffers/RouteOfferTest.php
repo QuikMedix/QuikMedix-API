@@ -176,6 +176,33 @@ class RouteOfferTest extends TestCase
         $this->assertSame([], $this->texts);
     }
 
+    public function test_the_board_has_a_map_of_the_waiting_orders_to_draw_the_route_on(): void
+    {
+        // This patient's deliveries go to their second address, and this one has no map position.
+        DB::table('users')->where('id', 101)->update(['primary_address' => 2, 'location2' => '40.6520,-73.9510']);
+        DB::table('users')->where('id', 103)->update(['location' => null]);
+        DispatchZones::refreshWaitingOrders();
+
+        $page = $this->asDispatch()->get('/route-offers?zone=all')->assertOk();
+
+        $page->assertSee('id="offer-map"', false)->assertSee('Select delivery area')->assertSeeInOrder(['route-offer-form.js', 'window.routeOfferPage', 'route-map-tools.js', 'route-offer-map.js'], false);
+        // What the map is given: each order with its patient, where it is delivered and where it is picked up.
+        $page->assertViewHas('orders', fn ($orders) => $orders->map(fn ($order) => [$order->id, $order->user_id, $order->delivery_location, $order->pharmacy_id, $order->pharmacy_location])->all() === [
+            [32, 103, null, 1, '40.6500,-73.9500'],
+            [35, 103, null, 2, '40.6600,-73.9600'],
+            [30, 102, '40.7000,-73.9000', 1, '40.6500,-73.9500'],
+            [31, 101, '40.6520,-73.9510', 1, '40.6500,-73.9500'],
+            [33, 101, '40.6520,-73.9510', 1, '40.6500,-73.9500'],
+            [34, 104, '40.7500,-73.7500', 1, '40.6500,-73.9500'],
+        ]);
+        $page->assertSee('40.6520,-73.9510', false)->assertSee('Near Patient', false)->assertDontSee('40.6510,-73.9500', false);
+
+        // One zone's view has the map too; the view of orders that cannot be offered from there has none.
+        $this->asDispatch()->get('/route-offers?zone='.self::BROOKLYN)->assertOk()->assertSee('id="offer-map"', false);
+        $this->asDispatch()->get('/route-offers?zone=none')->assertOk()->assertDontSee('offer-map', false)->assertDontSee('routeOfferPage', false);
+        $this->asDispatch()->get('/route-offers')->assertOk()->assertDontSee('offer-map', false);
+    }
+
     public function test_dispatch_names_a_route_and_drivers_see_that_name(): void
     {
         $offer = $this->publish([30, 31], ['name' => '  Brooklyn morning  ', 'pay' => '90']);

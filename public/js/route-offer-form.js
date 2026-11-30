@@ -61,4 +61,6 @@
         });
     }
     refresh();
+    // The map ticks orders too, and asks for the count to be brought up to date.
+    window.routeOfferForm = { refresh: refresh };
 })();

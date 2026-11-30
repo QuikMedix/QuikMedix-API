@@ -3,6 +3,11 @@
 @section('title') {{ $title }} @endsection
 
 @section('content')
+                    {{-- Kept with the page, not in the header, so it is there when the page is swapped in without a reload. --}}
+                    <style>
+                    .route-map-area-controls { margin: 10px; padding: 6px; background: #fff; border-radius: 4px; }
+                    .route-map-area-controls [role="status"] { display: block; max-width: 300px; color: #212529; font-size: 12px; }
+                    </style>
                     <div class="row">
                         <div class="col-xl-12">
                             <div class="card">
@@ -90,6 +95,11 @@
                                         @else
                                         <p class="text-muted small"><span id="offer-summary"></span> The route takes its number and its rate for each stop from the borough or county chosen. Leave the pay empty to use that rate.</p>
                                         @endif
+                                        @endif
+                                        @if($named && $orders->isNotEmpty())
+                                        <p class="text-muted small mb-1">On the map: press Select delivery area and click around the stops to tick every order inside, or click a pin to tick or clear it. The red line is the route through the ticked stops: the pharmacies first, then the nearest stop each time.</p>
+                                        <p id="offer-map-message" class="text-danger small" role="status" hidden></p>
+                                        <div id="offer-map" class="mb-3" style="height: 480px; width: 100%;"></div>
                                         @endif
                                         <div class="table-responsive">
                                             <table class="table table-striped mb-0">
@@ -196,5 +206,18 @@
 @endsection
 
 @section('footerScript')
-    <script src="{{ URL::asset('/js/route-offer-form.js') }}"></script>
+    <script src="{{ URL::asset('/js/route-offer-form.js?v=2') }}"></script>
+    @if(($zone || $all) && $orders->isNotEmpty())
+    <script>
+        window.routeOfferPage = {
+            mapsKey: {{ Illuminate\Support\Js::from(config('app.googlemaps_apikey')) }},
+            orders: {{ Illuminate\Support\Js::from($orders->map(fn ($order) => [
+                'id' => $order->id, 'patient' => $order->user_id, 'name' => trim($order->name.' '.$order->last_name), 'location' => $order->delivery_location,
+                'pharmacy' => $order->pharmacy_id, 'pharmacy_name' => $order->pharmacy_name, 'pharmacy_location' => $order->pharmacy_location,
+            ])->values()) }},
+        };
+    </script>
+    <script src="{{ URL::asset('/js/route-map-tools.js?v=1') }}"></script>
+    <script src="{{ URL::asset('/js/route-offer-map.js?v=1') }}"></script>
+    @endif
 @endsection
