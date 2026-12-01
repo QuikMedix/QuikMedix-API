@@ -47,7 +47,8 @@ class CalculateOrderTariffTest extends TestCase
 
         return [
             'first area, pharmacy price, next day' => [11, ['delivery_time_id' => 1] + $quikmedix, 6 + 1],
-            'first area, pharmacy same-day price' => [11, ['delivery_time_id' => 2] + $quikmedix, 6 + 2.5],
+            // The only same-day order of the pharmacy that day: below the minimum of five, so it is charged as ASAP.
+            'first area, a lone same-day order is charged as asap' => [11, ['delivery_time_id' => 2] + $quikmedix, 6 + 3],
             'second area, plan price, asap' => [12, ['delivery_time_id' => 3] + $quikmedix, 7 + 3],
             'third area, after hours, extra charge and fridge' => [13, ['delivery_time_id' => 4, 'extra_charge_driver' => 1.25, 'fridge' => 1] + $quikmedix, 9 + 4 + 1.25 + 0.5],
             'outside every area' => [14, ['delivery_time_id' => 1] + $quikmedix, 20 + 1],
@@ -64,6 +65,43 @@ class CalculateOrderTariffTest extends TestCase
         $price = app(CalculateOrderTariff::class)->handle((object) (['id' => 1, 'pharmacy_id' => 1, 'user_id' => $patientId] + $order));
 
         $this->assertEqualsWithDelta($expected, $price, 0.0001);
+    }
+
+    public function test_same_day_orders_get_the_same_day_price_once_the_pharmacy_sends_five_in_a_day(): void
+    {
+        $this->row('statuses', ['id' => 1]);
+        $this->row('statuses', ['id' => 5]);
+        $this->row('delivery_methods', ['id' => 1]);
+        foreach ([1, 2] as $time) {
+            $this->row('delivery_times', ['id' => $time]);
+        }
+        $this->row('pharmacys', ['id' => 2, 'plan_id' => 1]);
+        $sameDay = fn (array $values = []): int => $this->row('orders', $values + ['pharmacy_id' => 1, 'user_id' => 11, 'statuse_id' => 1, 'delivery_method_id' => 1, 'delivery_time_id' => 2, 'type_driver' => 1, 'created' => '2026-11-27 10:00:00']);
+        $price = fn (int $orderId): float => app(CalculateOrderTariff::class)->handle(DB::table('orders')->where('id', $orderId)->first());
+        $first = $sameDay();
+        foreach (range(2, 4) as $ignored) {
+            $sameDay();
+        }
+        // These do not count towards the pharmacy's five: another day, another pharmacy, cancelled, the pharmacy's own driver, next day.
+        $sameDay(['created' => '2026-11-26 23:59:00']);
+        $sameDay(['pharmacy_id' => 2]);
+        $sameDay(['statuse_id' => 5]);
+        $sameDay(['type_driver' => 2]);
+        $sameDay(['delivery_time_id' => 1]);
+
+        // Four that day: the ASAP price, 6 + 3.
+        $this->assertEqualsWithDelta(9.0, $price($first), 0.0001);
+
+        // The fifth arrives late in the day: all five are at the same-day price, 6 + 2.5.
+        $fifth = $sameDay(['created' => '2026-11-27 13:55:00']);
+        $this->assertEqualsWithDelta(8.5, $price($first), 0.0001);
+        $this->assertEqualsWithDelta(8.5, $price($fifth), 0.0001);
+
+        // The number is a setting, and 0 switches the rule off.
+        config(['dispatch.same_day_minimum' => 6]);
+        $this->assertEqualsWithDelta(9.0, $price($first), 0.0001);
+        config(['dispatch.same_day_minimum' => 0]);
+        $this->assertEqualsWithDelta(8.5, $price($first), 0.0001);
     }
 
     public function test_an_unknown_delivery_window_is_an_error(): void

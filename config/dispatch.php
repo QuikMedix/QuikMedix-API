@@ -16,4 +16,10 @@ return [
     */
     'auto_pickups' => (bool) env('AUTO_PICKUPS', false),
 
+    /*
+    | How many same-day orders a pharmacy must send in a day for them to be charged the same-day
+    | price. Below that number they are charged the ASAP price. 0 switches the rule off.
+    */
+    'same_day_minimum' => (int) env('SAME_DAY_MINIMUM', 5),
+
 ];

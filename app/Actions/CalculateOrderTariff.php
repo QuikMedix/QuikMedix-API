@@ -81,7 +81,8 @@ class CalculateOrderTariff
             if($order->delivery_time_id==1) {
                 $tariff_res = (floatval($tariff)+floatval($tariff_next_day)+floatval($order->extra_charge_driver));
             } elseif($order->delivery_time_id==2) {
-                $tariff_res = (floatval($tariff)+floatval($tariff_same_day)+floatval($order->extra_charge_driver));
+                // The same-day price needs a minimum of same-day orders from the pharmacy that day; below it they are charged as ASAP.
+                $tariff_res = (floatval($tariff)+floatval(self::belowSameDayMinimum($order) ? $tariff_asap : $tariff_same_day)+floatval($order->extra_charge_driver));
             } elseif($order->delivery_time_id==3) {
                 $tariff_res = (floatval($tariff)+floatval($tariff_asap)+floatval($order->extra_charge_driver));
             } elseif($order->delivery_time_id==4) {
@@ -97,5 +98,24 @@ class CalculateOrderTariff
         }
 
         return $tariff_res;
+    }
+
+    /**
+     * Whether the pharmacy sent fewer same-day orders on this order's day than the same-day price
+     * requires (config dispatch.same_day_minimum; 0 switches the rule off). Counted are the
+     * pharmacy's same-day orders for QuikMedix drivers made that day, cancelled ones left out.
+     */
+    public static function belowSameDayMinimum(object $order): bool
+    {
+        $minimum = (int) config('dispatch.same_day_minimum');
+        if ($minimum < 1) {
+            return false;
+        }
+        $created = $order->created ?? DB::table('orders')->where('id', $order->id ?? 0)->value('created');
+        $day = empty($created) ? today() : \Illuminate\Support\Carbon::parse($created);
+        $sameDay = DB::table('orders')->where('pharmacy_id', $order->pharmacy_id)->where('delivery_time_id', 2)->where('type_driver', 1)->where('statuse_id', '!=', 5)
+            ->whereBetween('created', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])->count();
+
+        return $sameDay < $minimum;
     }
 }
