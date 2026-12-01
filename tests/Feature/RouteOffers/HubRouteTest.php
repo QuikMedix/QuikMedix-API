@@ -61,6 +61,12 @@ class HubRouteTest extends TestCase
         }
     }
 
+    /** For the tests that build on this one: a row with the table's other columns filled in. */
+    protected function add(string $table, array $values): void
+    {
+        $this->row($table, $values);
+    }
+
     protected function order(int $id, int $patientId, array $values = []): void
     {
         $this->row('orders', $values + ['id' => $id, 'pharmacy_id' => 1, 'user_id' => $patientId, 'statuse_id' => 1, 'type_driver' => 1, 'delivery_method_id' => 1, 'delivery_time_id' => 1, 'count_bags' => 1]);

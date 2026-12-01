@@ -48,9 +48,10 @@ class OrderStatusApiTest extends TestCase
         }
         Schema::create('orders', function (Blueprint $table): void {
             $table->increments('id');
-            foreach (['pharmacy_id', 'user_id', 'driver_id', 'statuse_id', 'statuse_copay', 'delivery_method_id', 'delivery_time_id', 'count_bags', 'signature', 'fridge', 'actual', 'eta'] as $column) {
+            foreach (['pharmacy_id', 'user_id', 'driver_id', 'statuse_id', 'statuse_copay', 'delivery_method_id', 'delivery_time_id', 'count_bags', 'signature', 'fridge', 'actual', 'eta', 'type_driver'] as $column) {
                 $table->integer($column)->nullable();
             }
+            $table->string('ready')->nullable();
             foreach (['created', 'finish', 'special_instructions', 'drop_off_photo', 'signature_photo', 'delivery_address', 'delivery_location', 'copay_method'] as $column) {
                 $table->string($column)->nullable();
             }
@@ -63,6 +64,15 @@ class OrderStatusApiTest extends TestCase
                 $table->integer($column)->nullable();
             }
             $table->string('type')->nullable();
+        });
+        // A driver's scan records which bag they took and reads what kind of order it is.
+        Schema::create('packages_transitions', function (Blueprint $table): void {
+            $table->increments('id');
+            foreach (['order_id', 'pharmacy_id', 'office_id', 'driver_id', 'user_id', 'bag'] as $column) {
+                $table->integer($column)->nullable();
+            }
+            $table->string('target')->nullable();
+            $table->timestamp('created')->nullable();
         });
         Schema::create('notes', function (Blueprint $table): void {
             $table->increments('id');

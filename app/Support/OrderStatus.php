@@ -12,6 +12,9 @@ class OrderStatus
 
     public const int DELIVERED = 4;
 
+    /** Collected from the pharmacy and on its way to the hub, not to the patient. */
+    public const int PICKED_UP = 6;
+
     public const int HUB = 7;
 
     public const int PATIENT_UNAVAILABLE = 8;

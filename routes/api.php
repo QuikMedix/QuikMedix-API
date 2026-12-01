@@ -118,6 +118,7 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/orders/copay/not_pay/{order_id}', [PaymentController::class, 'notPayedCashCopay']);
     Route::post('/driver/add_location', [DriverShiftController::class, 'storeLocation']);
     Route::get('/driver/qr', [DriverShiftController::class, 'qr']);
+    Route::get('/driver/packages', [DeliveryController::class, 'packages']);
     Route::post('/update/device', [ProfileController::class, 'updateDevice']);
     Route::get('/driver/status', [DriverShiftController::class, 'status']);
     Route::get('/driver/status/start', [DriverShiftController::class, 'start']);
