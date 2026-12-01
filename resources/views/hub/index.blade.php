@@ -1,0 +1,128 @@
+@extends('layouts.master')
+
+@section('title') {{ $title }} @endsection
+
+@section('content')
+                    <div class="row">
+                        <div class="col-xl-12">
+                            <div class="card">
+                                <div class="card-body">
+                                    <x-flash-messages />
+                                    <h4 class="card-title">Sort packages into route bins</h4>
+                                    <p class="text-muted">Scan a package and the page says which bin it belongs in. Put it there and scan the bin's code to confirm. A package scanned into the wrong bin is refused. Routes get their bin when they are published on Route Offers.</p>
+                                    <form id="hub-sort" class="form-inline mb-2" action="/hub/sort" autocomplete="off">
+                                        @csrf
+                                        <input type="text" id="hub-sort-code" class="form-control mr-2" style="width: 320px;" placeholder="Scan a package, then its bin" autofocus>
+                                        <button type="submit" class="btn btn-primary waves-effect">Enter</button>
+                                    </form>
+                                    <p id="hub-sort-message" class="font-size-18 font-weight-bold" role="status" aria-live="polite"></p>
+                                    <div class="table-responsive">
+                                        <table class="table table-striped mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Bin</th>
+                                                    <th>Bin code</th>
+                                                    <th>Route</th>
+                                                    <th>Delivery day</th>
+                                                    <th>Sorted</th>
+                                                    <th>Driver</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse($routes as $route)
+                                                <tr data-bin="{{ $route->bin }}">
+                                                    <td class="font-size-24 font-weight-bold">{{ $route->bin }}</td>
+                                                    <td><img src="data:image/png;base64,{{ DNS2D::getBarcodePNG('BIN-'.$route->bin, 'QRCODE', 4, 4, [0, 0, 0], [255, 255, 255]) }}" alt="BIN-{{ $route->bin }}" width="72" height="72"><br><span class="small text-muted">BIN-{{ $route->bin }}</span></td>
+                                                    <td><strong>{{ $route->name ?: $route->code }}</strong> <span class="text-muted">{{ $route->code }}</span></td>
+                                                    <td>{{ $route->delivery_date ? date('m/d/Y', strtotime($route->delivery_date)) : '' }}</td>
+                                                    <td class="hub-sorted">@if($route->bags > 0 && $route->sorted_bags >= $route->bags)<span class="badge badge-success">Ready</span> @endif<span class="hub-sorted-count">{{ $route->sorted_bags }}</span> of {{ $route->bags }} bags</td>
+                                                    <td>{{ $route->status === 'accepted' ? trim($route->driver_name.' '.$route->driver_last_name) : 'Not taken yet' }}</td>
+                                                </tr>
+                                                @empty
+                                                <tr>
+                                                    <td colspan="6" class="text-center text-muted">No route loads at the hub right now. Publish one from the orders marked "At hub" on Route Offers.</td>
+                                                </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-body">
+                                    <h4 class="card-title">Driver check-out</h4>
+                                    <p class="text-muted">Drivers who still have packages to hand in at the hub, or co-pays they collected. Scan their returned packages in with Scan label as usual, then open the check-out to settle the cash and checks.</p>
+                                    <div class="table-responsive">
+                                        <table class="table table-striped mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Driver</th>
+                                                    <th>Packages to hand in</th>
+                                                    <th>Stops not done</th>
+                                                    <th>Cash owed</th>
+                                                    <th>Checks owed</th>
+                                                    <th class="text-right">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse($drivers as $driver)
+                                                <tr>
+                                                    <td>{{ trim($driver->name.' '.$driver->last_name) }}</td>
+                                                    <td>{{ count($driver->checkout['to_return']) }}</td>
+                                                    <td>{{ count($driver->checkout['to_deliver']) + count($driver->checkout['to_collect']) }}</td>
+                                                    <td>${{ number_format($driver->checkout['cash_expected'], 2) }}</td>
+                                                    <td>${{ number_format($driver->checkout['check_expected'], 2) }}</td>
+                                                    <td class="text-right"><a href="/hub/checkout/{{ $driver->id }}" class="btn btn-primary btn-sm waves-effect">Check out</a></td>
+                                                </tr>
+                                                @empty
+                                                <tr>
+                                                    <td colspan="6" class="text-center text-muted">No driver has anything to hand in.</td>
+                                                </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if($reviews->isNotEmpty())
+                            <div class="card">
+                                <div class="card-body">
+                                    <h4 class="card-title">Check-outs for a manager to review</h4>
+                                    <div class="table-responsive">
+                                        <table class="table table-striped mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>When</th>
+                                                    <th>Driver</th>
+                                                    <th>Cash</th>
+                                                    <th>Checks</th>
+                                                    <th>Packages missing</th>
+                                                    <th>Note</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach($reviews as $review)
+                                                <tr>
+                                                    <td>{{ \Illuminate\Support\Carbon::parse($review->created_at)->format('m/d g:i A') }}</td>
+                                                    <td><a href="/hub/checkout/{{ $review->driver_id }}">{{ trim($review->name.' '.$review->last_name) }}</a></td>
+                                                    <td>${{ number_format((float) $review->cash_received, 2) }} of ${{ number_format((float) $review->cash_expected, 2) }}</td>
+                                                    <td>${{ number_format((float) $review->check_received, 2) }} of ${{ number_format((float) $review->check_expected, 2) }}</td>
+                                                    <td>{{ $review->packages_missing }}</td>
+                                                    <td>{{ $review->note }}</td>
+                                                </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
+                        </div>
+                    </div>
+@endsection
+
+@section('footerScript')
+    <script src="{{ URL::asset('/js/hub-sort.js?v=1') }}"></script>
+@endsection

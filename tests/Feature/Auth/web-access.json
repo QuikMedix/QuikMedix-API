@@ -156,6 +156,16 @@
     "GET /home": {
         "login": "guest"
     },
+    "GET /hub": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/checkout/1": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /import/1/order": {
         "login": "guest",
         "no permission": "logist sale driver user facility",
@@ -745,6 +755,16 @@
     "POST /faq/add": {
         "login": "guest",
         "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/checkout/1": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/sort": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /import/1/order": {
