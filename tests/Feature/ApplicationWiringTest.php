@@ -83,7 +83,7 @@ class ApplicationWiringTest extends TestCase
         $events = $this->app->make(Schedule::class)->events();
 
         $this->assertSame(
-            ['*/3 * * * *', '*/15 * * * *', '* * * * *', '0 15 * * 4', '0 0 * * 1', '0 0 * * *', '0 12 * * *'],
+            ['*/3 * * * *', '*/15 * * * *', '* * * * *', '0 15 * * 4', '0 0 * * 1', '0 0 * * *', '0 12 * * *', '*/10 * * * *'],
             array_map(fn ($event): string => $event->expression, $events),
         );
         $this->assertSame([config('app.timezone')], array_values(array_unique(array_map(fn ($event) => (string) $event->timezone, $events))));

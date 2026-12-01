@@ -40,6 +40,7 @@ Route::middleware('role:superadmin,admin,dispadmin,logist,medic')->group(functio
 Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::get('/route-offers', [RouteOfferController::class, 'index']);
     Route::post('/route-offers', [RouteOfferController::class, 'store']);
+    Route::post('/route-offers/add', [RouteOfferController::class, 'addToRoute']);
     Route::post('/route-offers/{offer_id}/withdraw', [RouteOfferController::class, 'withdraw'])->whereNumber('offer_id');
     Route::get('/hub', [HubController::class, 'index']);
     Route::post('/hub/sort', [HubController::class, 'sort']);

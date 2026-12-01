@@ -125,3 +125,5 @@ Schedule::call(FlagPharmaciesWithNegativeBalance::class)->weeklyOn(4, '15:00');
 Schedule::call(CreateWeeklyInvoices::class)->weeklyOn(1, '0:00');
 Schedule::call(EndExpiredTrials::class)->dailyAt('0:00');
 Schedule::call(CancelStalePickupOrders::class)->dailyAt('12:00');
+// Does nothing unless AUTO_PICKUPS is on.
+Schedule::command('quikmedix:add-pickups')->everyTenMinutes();

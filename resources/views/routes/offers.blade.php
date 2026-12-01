@@ -101,6 +101,21 @@
                                                 <button type="submit" class="btn btn-success btn-block waves-effect">Publish route</button>
                                             </div>
                                         </div>
+                                        @if($running->isNotEmpty())
+                                        <div class="form-row align-items-end">
+                                            <div class="form-group col-md-5">
+                                                <label for="offer-running">Or add the ticked orders to a route a driver is running</label>
+                                                <select name="route_offer_id" id="offer-running" class="form-control">
+                                                    @foreach($running as $route)
+                                                        <option value="{{ $route->id }}">{{ $route->name ?: $route->code }} ({{ $route->code }}), {{ trim($route->driver_name.' '.$route->driver_last_name) }}</option>
+                                                    @endforeach
+                                                </select>
+                                            </div>
+                                            <div class="form-group col-md-3">
+                                                <button type="submit" formaction="/route-offers/add" class="btn btn-outline-primary btn-block waves-effect">Add to this route</button>
+                                            </div>
+                                        </div>
+                                        @endif
                                         @if($zone)
                                         <p class="text-muted small"><span id="offer-summary"></span> The target for {{ $zone->name }} is {{ $zone->target_stops }} stops at ${{ number_format((float) $zone->pay_per_stop, 2) }} a stop. Leave the pay empty to use that rate.</p>
                                         @else

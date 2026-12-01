@@ -975,6 +975,11 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "POST /route-offers/add": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "POST /route-templates": {
         "login": "guest",
         "no permission": "sale driver user facility",

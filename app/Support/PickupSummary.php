@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * What a driver collects at a pharmacy: how many orders, how many of them are for today (same
  * day, ASAP or urgent) and so must go on to the patient and not wait at the hub, and by when to
- * be there. Pharmacies hand orders over until an hour before they close.
+ * be there: the cut-off for the kind of orders it holds, and never later than an hour before
+ * the pharmacy closes.
  */
 class PickupSummary
 {
@@ -62,6 +63,18 @@ class PickupSummary
     }
 
     /**
+     * The cut-off for a pickup: the earlier one when it holds orders for today, the later one
+     * when it holds next-day orders only.
+     */
+    public static function cutoff(bool $holdsToday): Carbon
+    {
+        $time = (string) config($holdsToday ? 'dispatch.pickup_cutoff_today' : 'dispatch.pickup_cutoff_next_day');
+        preg_match('/^([01]?\d|2[0-3]):([0-5]\d)/', $time, $parts) || $parts = [null, $holdsToday ? 14 : 17, 0];
+
+        return today()->setTime((int) $parts[1], (int) $parts[2]);
+    }
+
+    /**
      * Everything about one pickup, for the driver's stop at a pharmacy.
      *
      * @param  iterable<int|string>  $orderIds
@@ -69,6 +82,11 @@ class PickupSummary
      */
     public static function forStop(iterable $orderIds, ?string $schedule, ?Carbon $day = null): array
     {
-        return self::of($orderIds) + self::hours($schedule, $day);
+        $contents = self::of($orderIds);
+        $hours = self::hours($schedule, $day);
+        $cutoff = self::cutoff($contents['deliver_today'] > 0);
+        $beforeClosing = $hours['pickup_by'] === null ? null : Carbon::parse($hours['pickup_by']);
+
+        return $contents + ['closes_at' => $hours['closes_at'], 'pickup_by' => ($beforeClosing !== null && $beforeClosing->lt($cutoff) ? $beforeClosing : $cutoff)->format('g:i A')];
     }
 }

@@ -66,9 +66,10 @@ class PublishRouteOffer
                 'bin' => $hub !== null && $orders->contains('leg', RouteOffers::FROM_HUB) ? self::freeBin((int) $hub->id) : null,
             ]);
             if (empty($offer->pickup_time)) {
-                // Left empty, the pickup time is an hour before the first of the route's pharmacies closes that day.
-                $earliest = $orders->where('leg', '!=', RouteOffers::FROM_HUB)->unique('pharmacy_id')->map(fn (object $order): ?string => PickupSummary::hours($order->pharmacy_schedule, $day)['pickup_by'])
-                    ->filter()->sortBy(fn (string $time): int => Carbon::parse($time)->secondsSinceMidnight())->first();
+                // Left empty, the pickup time is the earliest of the route's pickups: each one's cut-off, or an hour before its pharmacy closes when that is sooner.
+                $earliest = $orders->where('leg', '!=', RouteOffers::FROM_HUB)->groupBy('pharmacy_id')
+                    ->map(fn ($group): string => PickupSummary::forStop($group->pluck('id'), $group[0]->pharmacy_schedule, $day)['pickup_by'])
+                    ->sortBy(fn (string $time): int => Carbon::parse($time)->secondsSinceMidnight())->first();
                 $offer->update(['pickup_time' => $earliest]);
             }
 
