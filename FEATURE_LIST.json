@@ -916,7 +916,7 @@
       "evidence": [
         "2026-11-30 CalculateOrderTariffTest: 8 tests, 20 assertions pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
       ],
-      "notes": "The owner's words were: a minimum of five same days, fewer count as ASAP. Read as per pharmacy per day and as a price rule only; to be confirmed. The price is stored on the order when it is delivered, from the count at that moment: an order delivered before the pharmacy's fifth same-day order of the day was made keeps the ASAP price. With the 2 PM cut-off the day's same-day orders are normally all made before the first is delivered."
+      "notes": "The owner's words were: a minimum of five same days, fewer count as ASAP. Read as per pharmacy per day and as a price rule only, with the price fixed at delivery; the owner confirmed this reading on 2026-11-30. The price is stored on the order when it is delivered, from the count at that moment: an order delivered before the pharmacy's fifth same-day order of the day was made keeps the ASAP price. With the 2 PM cut-off the day's same-day orders are normally all made before the first is delivered."
     },
     {
       "id": "refill-requests",
@@ -932,7 +932,7 @@
         "2026-11-30 RefillRequestTest: 6 tests, 107 assertions pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass.",
         "2026-11-30 Patient app built from Xcode and launched on the owner's phone with no compile errors."
       ],
-      "notes": "Migration 2026_11_30_000001_create_refill_requests. Approval does not dispense or send anything by itself; the pharmacy makes the order. The Refills page and the app card were not exercised."
+      "notes": "Migration 2026_11_30_000001_create_refill_requests. Approval does not dispense or send anything by itself; the pharmacy makes the order. The owner confirmed this on 2026-11-30. The Refills page and the app card were not exercised."
     }
   ]
 }
