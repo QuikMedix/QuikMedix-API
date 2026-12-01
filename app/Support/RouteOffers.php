@@ -41,59 +41,113 @@ class RouteOffers
             ->join('route_offer_orders', 'route_offer_orders.order_id', '=', 'orders.id')->where('route_offer_orders.route_offer_id', $offerId)
             ->join('users', 'users.id', '=', 'orders.user_id')->join('pharmacys', 'pharmacys.id', '=', 'orders.pharmacy_id')
             ->orderBy('orders.id')
-            ->get(['orders.id', 'orders.user_id', 'orders.pharmacy_id', 'users.primary_address', 'users.location', 'users.location2', 'users.location3',
+            ->get(['orders.id', 'orders.user_id', 'orders.pharmacy_id', 'orders.statuse_id', 'orders.delivery_time_id', 'orders.count_bags', 'route_offer_orders.leg',
+                'users.primary_address', 'users.location', 'users.location2', 'users.location3',
                 'pharmacys.name as pharmacy_name', 'pharmacys.address as pharmacy_address', 'pharmacys.location as pharmacy_location', 'pharmacys.schedule as pharmacy_schedule']);
     }
 
+    public const string DELIVER = 'deliver';
+
+    public const string TO_HUB = 'to_hub';
+
+    public const string FROM_HUB = 'from_hub';
+
     /**
-     * The order to make the stops in, and about how many miles they are by road: the pharmacies
-     * first, the busiest one to start, then each time the nearest patient not yet visited.
+     * Where an order of a route goes. An order checked in at the hub is delivered from there. An
+     * order still at its pharmacy is delivered by the route that collects it, unless it is a
+     * next-day order and the route works from a hub: then it is brought to the hub.
+     */
+    public static function leg(object $order, bool $hasHub): string
+    {
+        if ((int) $order->statuse_id === OrderStatus::HUB) {
+            return self::FROM_HUB;
+        }
+
+        return $hasHub && ! in_array((int) $order->delivery_time_id, PickupSummary::TODAY, true) ? self::TO_HUB : self::DELIVER;
+    }
+
+    /**
+     * The stops of a route in the order the driver makes them, and about how many miles they are
+     * by road:
+     *   1. the patients whose packages are loaded at the hub, nearest first;
+     *   2. the pharmacies to collect from, the busiest first;
+     *   3. the patients whose orders were just collected, the most pressing first (urgent, ASAP,
+     *      same day, next day) and the nearest first among equals;
+     *   4. the hub, with the next-day orders collected.
+     * A patient with both a package from the hub and an order to collect is visited once, after
+     * the pharmacies.
      *
      * @param  Collection<int, object>  $orders  rows as freeOrders() returns them
-     * @return array{pharmacies: list<int>, patients: list<int>, miles: float|null}
+     * @param  object|null  $hub  the offices row of the route's hub
+     * @param  string|null  $from  where the driver is, as "lat,lng"; without it the route starts at the hub when it loads there
+     * @return array{stops: list<array{type: string, id: int, orders: list<int>}>, miles: float|null}
      */
-    public static function plan(Collection $orders): array
+    public static function plan(Collection $orders, ?object $hub = null, ?string $from = null): array
     {
-        $pharmacies = $orders->groupBy('pharmacy_id')->sortByDesc(fn (Collection $group): int => $group->count())
-            ->map(fn (Collection $group): ?string => $group->first()->pharmacy_location ?: null)->all();
-        $patients = $orders->keyBy('user_id')->map(fn (object $order): ?string => PatientAddress::primaryLocation($order))->all();
-
         $miles = 0.0;
         $measured = 0;
-        $at = null;
-        $visit = function (array $places, bool $nearestFirst) use (&$miles, &$measured, &$at): array {
-            $sequence = [];
-            while ($places !== []) {
-                $next = array_key_first($places);
-                if ($nearestFirst && $at !== null) {
-                    $nearest = null;
-                    foreach ($places as $id => $location) {
-                        $distance = $location === null ? INF : DispatchZones::milesBetween($at, $location);
-                        if ($nearest === null || $distance < $nearest) {
-                            [$nearest, $next] = [$distance, $id];
+        $at = $from;
+        $stops = [];
+        $go = function (string $type, int $id, ?string $location, array $orderIds) use (&$miles, &$measured, &$at, &$stops): void {
+            if (! empty($location)) {
+                if ($at !== null) {
+                    $miles += DispatchZones::milesBetween($at, $location);
+                    $measured++;
+                }
+                $at = $location;
+            }
+            $stops[] = ['type' => $type, 'id' => $id, 'orders' => array_map(intval(...), $orderIds)];
+        };
+        // Each time the nearest place not yet visited; places without a map position come last.
+        $nearestFirst = function (string $type, Collection $groups, callable $locate) use (&$at, $go): void {
+            $left = $groups->map(fn (Collection $group, $id): array => ['id' => (int) $id, 'location' => $locate($group), 'orders' => $group->pluck('id')->all()])->values()->all();
+            while ($left !== []) {
+                $next = 0;
+                if ($at !== null) {
+                    $distance = fn (array $place): float => empty($place['location']) ? INF : DispatchZones::milesBetween($at, $place['location']);
+                    foreach ($left as $index => $place) {
+                        if ($distance($place) < $distance($left[$next])) {
+                            $next = $index;
                         }
                     }
                 }
-                $location = $places[$next];
-                if ($location !== null) {
-                    if ($at !== null) {
-                        $miles += DispatchZones::milesBetween($at, $location);
-                        $measured++;
-                    }
-                    $at = $location;
-                }
-                $sequence[] = (int) $next;
-                unset($places[$next]);
+                $go($type, $left[$next]['id'], $left[$next]['location'], $left[$next]['orders']);
+                array_splice($left, $next, 1);
             }
-
-            return $sequence;
         };
+        $patientLocation = fn (Collection $group): ?string => PatientAddress::primaryLocation($group->first());
 
-        return [
-            'pharmacies' => $visit($pharmacies, nearestFirst: false),
-            'patients' => $visit($patients, nearestFirst: true),
-            'miles' => $measured === 0 ? null : round($miles * self::ROAD_FACTOR, 1),
-        ];
+        $collected = $orders->where('leg', '!=', self::FROM_HUB);
+        $afterPharmacies = $collected->where('leg', self::DELIVER)->pluck('user_id')->unique();
+        $fromHub = $orders->where('leg', self::FROM_HUB);
+        if ($at === null && $fromHub->isNotEmpty() && $hub !== null && ! empty($hub->location)) {
+            $at = $hub->location;
+        }
+        $nearestFirst('patient', $orders->whereNotIn('user_id', $afterPharmacies)->where('leg', self::FROM_HUB)->groupBy('user_id'), $patientLocation);
+        foreach ($collected->groupBy('pharmacy_id')->sortByDesc(fn (Collection $group): int => $group->count()) as $pharmacyId => $group) {
+            $go('pharmacy', (int) $pharmacyId, $group->first()->pharmacy_location ?: null, $group->pluck('id')->all());
+        }
+        $delivered = $orders->whereIn('user_id', $afterPharmacies)->where('leg', '!=', self::TO_HUB)->groupBy('user_id');
+        foreach ($delivered->groupBy(fn (Collection $group): int => (int) $group->max('delivery_time_id'), preserveKeys: true)->sortKeysDesc() as $sameUrgency) {
+            $nearestFirst('patient', $sameUrgency, $patientLocation);
+        }
+        $toHub = $orders->where('leg', self::TO_HUB);
+        if ($toHub->isNotEmpty() && $hub !== null) {
+            $go('office', (int) $hub->id, $hub->location ?: null, $toHub->pluck('id')->all());
+        }
+
+        return ['stops' => $stops, 'miles' => $measured === 0 ? null : round($miles * self::ROAD_FACTOR, 1)];
+    }
+
+    /**
+     * How many stops a route is paid for: each patient delivered to, and each pharmacy collected
+     * from for the hub. Two orders for one patient are one stop.
+     *
+     * @param  Collection<int, object>  $orders  rows as freeOrders() returns them
+     */
+    public static function stopCount(Collection $orders): int
+    {
+        return $orders->where('leg', '!=', self::TO_HUB)->unique('user_id')->count() + $orders->where('leg', self::TO_HUB)->unique('pharmacy_id')->count();
     }
 
     /**
@@ -119,6 +173,14 @@ class RouteOffers
     }
 
     /**
+     * The offices row of the hub a route works from, or null when it has none.
+     */
+    public static function hub(object $offer): ?object
+    {
+        return empty($offer->hub_office_id) ? null : DB::table('offices')->where('id', $offer->hub_office_id)->first();
+    }
+
+    /**
      * An offer as the driver app is told about it. Patients' names and addresses are not part
      * of it: a driver sees those once the route is theirs.
      *
@@ -127,6 +189,8 @@ class RouteOffers
      */
     public static function forDriver(object $offer, Collection $orders): array
     {
+        $hub = self::hub($offer);
+
         return [
             'id' => (int) $offer->id,
             'code' => $offer->code,
@@ -138,7 +202,7 @@ class RouteOffers
             'delivery_date' => $offer->delivery_date === null ? null : substr((string) $offer->delivery_date, 0, 10),
             'pickup_time' => $offer->pickup_time,
             // Counted from the orders still in the offer: two orders for one patient are one stop.
-            'stops' => $orders->unique('user_id')->count(),
+            'stops' => self::stopCount($orders),
             'orders' => $orders->count(),
             'miles' => $offer->miles === null ? null : (float) $offer->miles,
             'pay' => (float) $offer->pay,
@@ -146,8 +210,13 @@ class RouteOffers
             'note' => $offer->note,
             // What the route holds by delivery time, and how much of it is for today.
             ...array_diff_key(PickupSummary::of($orders->pluck('id')), ['orders' => 0]),
+            // The hub the route works from, how many orders are loaded there and how many are brought back to it.
+            'hub' => $hub === null ? null : ['id' => (int) $hub->id, 'name' => $hub->name, 'address' => $hub->address, 'location' => $hub->location],
+            'bin' => $offer->bin ?? null,
+            'load_at_hub' => $orders->where('leg', self::FROM_HUB)->count(),
+            'bring_to_hub' => $orders->where('leg', self::TO_HUB)->count(),
             // Each pharmacy with what is collected there and by when: an hour before it closes that day.
-            'pickups' => $orders->groupBy('pharmacy_id')->map(fn (Collection $group): array => [
+            'pickups' => $orders->where('leg', '!=', self::FROM_HUB)->groupBy('pharmacy_id')->map(fn (Collection $group): array => [
                 'id' => (int) $group[0]->pharmacy_id, 'name' => $group[0]->pharmacy_name, 'address' => $group[0]->pharmacy_address, 'location' => $group[0]->pharmacy_location,
             ] + PickupSummary::forStop($group->pluck('id'), $group[0]->pharmacy_schedule ?? null, $offer->delivery_date === null ? null : Carbon::parse($offer->delivery_date)))->values()->all(),
         ];

@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-11-29",
+  "last_updated": "2026-11-30",
   "features": [
     {
       "id": "orders-qr-status",
@@ -825,6 +825,114 @@
         "2026-11-29 RouteOfferTest: 26 tests, 264 assertions pass. Full suite: 750 tests, 3965 assertions pass."
       ],
       "notes": "The line that puts the summary on the driver's pharmacy stop is in /api/routes, which needs MySQL to run and has no test here; the helper it calls is tested. Urgency follows the delivery time ids as the code uses them elsewhere: 1 Next day, 2 Same day, 3 ASAP, 4 Urgent. Nothing changes where orders go yet: next-day orders are still delivered by the route that picks them up, not brought to the hub."
+    },
+    {
+      "id": "hub-routes",
+      "priority": 36,
+      "area": "dispatch",
+      "title": "Routes work from the hub: next-day orders go to it, hub orders are delivered from it",
+      "user_visible_behavior": "Orders checked in at the hub (status Hub) wait for a route on Route Offers beside the orders at pharmacies, marked At hub. A route is published with a hub (\"Bring to <hub>\") or without (\"Deliver on this route\"). With a hub, each order has a leg: a next-day order collected at a pharmacy is brought to the hub, an order for today (same day, ASAP, urgent) goes from the pharmacy to the patient, and a hub order goes from the hub to the patient. Taking the route orders its stops: patients of hub packages nearest first, then pharmacies busiest first, then today's deliveries by urgency, then the hub. A route with hub packages gets a bin (A01, A02, ...). GET /api/route-offers adds hub {name, address}, bin, load_at_hub and bring_to_hub; pay stops count patients delivered and pharmacies collected for the hub.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: hub orders are listed as waiting; legs by state and delivery time; without a hub every collected order is delivered; a route of hub orders gets the hub and a bin when none was chosen; what the driver is told to load and bring back; the stop order after taking the route."
+      ],
+      "evidence": [
+        "2026-11-30 HubRouteTest: 6 tests, 36 assertions pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
+      ],
+      "notes": "Migration 2026_11_30_000000_add_hub_flow. Behaviour change: when offices exist the hub is preselected, so next-day orders collected by a published route go to the hub. Not verified on MySQL or in a browser."
+    },
+    {
+      "id": "driver-package-scan",
+      "priority": 37,
+      "area": "driver app",
+      "title": "The driver scans every package at the pharmacy and at the hub and is told what each one is",
+      "user_visible_behavior": "POST /api/orders/qr_scaned with a package code (orderId_bag) keeps its answer `message: Order was changed` and adds order_id, bag, count_bags, count_scanned, duplicate, delivery_time, deliver_today, fridge, destination (hub or patient), instruction (Bring to hub, Deliver today, Priority delivery, Deliver), color (blue next day, orange same day, red ASAP and urgent) and progress (orders, expected_bags, scanned_bags, deliver_today, waiting). At a pharmacy a next-day order bound for the hub becomes Picked up with no notice to the patient; an order for today becomes On the way. An order of several bags is collected when its last bag is scanned, a bag counts once, and the pharmacy stop is completed when everything is scanned. A package of that pharmacy that was not on the list joins the route. At the hub the same scan loads a hub order. A package that is not the driver's is refused as before (400). GET /api/driver/packages gives the load at the hub, each pickup and what is in the vehicle. Driver iOS app: Scan packages on the Routes tab shows each result in its colour with the tally and My packages.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the answer for next day, same day and ASAP; statuses and who is told; several bags and a repeated bag; loading at the hub; an unlisted package joining; refusals; a scan after delivery; My packages."
+      ],
+      "evidence": [
+        "2026-11-30 DriverScanTest: 16 tests, 147 assertions pass (10 of its own). 2026-11-30 Full suite: 803 tests, 4487 assertions pass.",
+        "2026-11-30 Driver app built from Xcode and launched on the owner's phone with no compile errors."
+      ],
+      "notes": "Each scan is recorded in packages_transitions with target pickup or load. The app screen was not exercised. The staff scanner (ScanPackage) was not changed and its interplay with the new stops is not tested."
+    },
+    {
+      "id": "route-start-notice",
+      "priority": 38,
+      "area": "dispatch",
+      "title": "Starting a route orders its stops and tells the patients",
+      "user_visible_behavior": "When a driver starts a route taken from the offers (GET /api/routes/start), the stops are ordered again from the driver's last known position, and each patient whose order is on board is told once that it is out for delivery, with where to get the app that shows the driver, the arrival time and refills. The notice is a push, or a text when the patient has no app on a device. A route dispatch built by hand on the driver's page keeps its order and sends nothing new.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the stops after start from the driver's position; one text for each patient on board and none on a second start; a hand-built route is left alone."
+      ],
+      "evidence": [
+        "2026-11-30 DriverScanTest covers it. 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
+      ],
+      "notes": "orders.start_notice_at records the notice. The link is config branding.download_url. A failure here is reported and does not stop the route from starting. Real push and text delivery not verified."
+    },
+    {
+      "id": "hub-sorting-checkout",
+      "priority": 39,
+      "area": "hub",
+      "title": "The hub sorts packages into route bins by scanning, and checks drivers out",
+      "user_visible_behavior": "Routes > Hub (superadmin, admin, dispadmin, logist). Sorting: scan a package and the page names the route and bin it belongs in; scan the bin's code (BIN-A01, printed on the page) to confirm. The wrong bin is refused with the right one named, a bag counts once, and a route is marked Ready when all its bags are sorted. Check-out: the drivers with packages to hand in or co-pays collected; a driver's check-out lists the packages expected at the hub and not scanned in, the stops not done, and the cash and the checks owed, counted apart. Checking out records what was handed in and marks the co-pays returned; a shortage in cash or checks, or a missing package, lists the check-out for a manager. Nothing is taken from the driver's pay.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: a package sent to its bin and confirmed; the wrong bin and a package without a route; what a check-out lists; a full hand-in is settled; a shortage or a missing package goes to review and changes no payout; who can open the pages.",
+        "node tests/smoke/hub-sort.js: the sorting box with stand-ins for the page and the server."
+      ],
+      "evidence": [
+        "2026-11-30 HubPagesTest: 12 tests, 108 assertions pass (6 of its own). tests/smoke/hub-sort.js: 8 checks pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
+      ],
+      "notes": "Table driver_settlements (status settled or review). Bin scans are recorded in packages_transitions with target bin. Not opened in a browser; no statistics on the page yet."
+    },
+    {
+      "id": "pickup-cutoffs-added-pickups",
+      "priority": 40,
+      "area": "dispatch",
+      "title": "Pickup cut-offs, and pharmacy pickups added between the deliveries of a running route",
+      "user_visible_behavior": "A pickup's latest time is the cut-off: 2 PM when it holds orders for today, 5 PM otherwise (PICKUP_CUTOFF_TODAY, PICKUP_CUTOFF_NEXT_DAY), or an hour before the pharmacy closes when that is sooner. Dispatch can add waiting pharmacy orders to a route a driver is already running (Route Offers > Add to this route): the pickup and the deliveries are put where they add the least distance, and the driver is notified in the app. With AUTO_PICKUPS=true the system does this itself every ten minutes (quikmedix:add-pickups): urgent and ASAP orders at once, the others once their cut-off has passed, onto the running route in the order's zone.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: a pickup added between deliveries; only waiting pharmacy orders and only a running route; the command does nothing unless switched on; urgent orders at once and others after the cut-off; nothing is added when no route is running; the driver's notice."
+      ],
+      "evidence": [
+        "2026-11-30 AddToRouteTest: 12 tests, 108 assertions pass (6 of its own). 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
+      ],
+      "notes": "Automatic pickups are off by default. Distances are straight lines between coordinates, not roads."
+    },
+    {
+      "id": "same-day-minimum",
+      "priority": 41,
+      "area": "billing",
+      "title": "Same-day orders below the daily minimum are charged as ASAP",
+      "user_visible_behavior": "A pharmacy's same-day orders are charged the same-day price once it has sent five of them that day. Below five, each is charged the ASAP price. Counted are the pharmacy's same-day orders for QuikMedix drivers made on the order's day, cancelled ones left out. SAME_DAY_MINIMUM sets the number; 0 switches the rule off.",
+      "status": "passing",
+      "verification_steps": [
+        "Test: four same-day orders are priced as ASAP, the fifth brings all five to the same-day price; another day, another pharmacy, a cancelled order, the pharmacy's own driver and a next-day order are not counted; the setting changes the number and 0 turns it off."
+      ],
+      "evidence": [
+        "2026-11-30 CalculateOrderTariffTest: 8 tests, 20 assertions pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
+      ],
+      "notes": "The owner's words were: a minimum of five same days, fewer count as ASAP. Read as per pharmacy per day and as a price rule only, with the price fixed at delivery; the owner confirmed this reading on 2026-11-30. The price is stored on the order when it is delivered, from the count at that moment: an order delivered before the pharmacy's fifth same-day order of the day was made keeps the ASAP price. With the 2 PM cut-off the day's same-day orders are normally all made before the first is delivered."
+    },
+    {
+      "id": "refill-requests",
+      "priority": 42,
+      "area": "patients",
+      "title": "Patients ask for refills in the app and the pharmacy approves or declines",
+      "user_visible_behavior": "Patient app: POST /api/refills asks the pharmacy for a refill of one of the patient's earlier orders (order_id), in words (note), or both; GET /api/refills lists the requests with status (pending, approved, declined), the pharmacy's note and can_request. Asking again for an order that is still waiting returns the same request, and five can wait at once. Pharmacy: the Refills page (/refills; pharmacy staff for their pharmacy, administrators for all) lists the requests waiting first with the earlier order and its Rx numbers. Approve or Decline with an optional note tells the patient by push, or by text when they have no app. Approving a request for an earlier order can make the new order as a copy of it, which opens to be checked. A request is answered once. Staff get a web notice when a request comes in. Patient iOS app: a Refill card on a delivered order.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: asking with an order, with words, and what is refused (no order and no note, another patient's order, a long note, other roles, a sixth waiting request); approving with the new order made and the patient told; approving without an order and declining; a pharmacy sees and answers only its own; a second answer changes nothing."
+      ],
+      "evidence": [
+        "2026-11-30 RefillRequestTest: 6 tests, 107 assertions pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass.",
+        "2026-11-30 Patient app built from Xcode and launched on the owner's phone with no compile errors."
+      ],
+      "notes": "Migration 2026_11_30_000001_create_refill_requests. Approval does not dispense or send anything by itself; the pharmacy makes the order. The owner confirmed this on 2026-11-30. The Refills page and the app card were not exercised."
     }
   ]
 }

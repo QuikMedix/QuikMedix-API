@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\RouteController;
+use App\Http\Controllers\Api\RefillController;
 use App\Http\Controllers\Api\RouteOfferController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ChatController;
@@ -92,6 +93,8 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/profile/family_members/add', [ProfileController::class, 'profileFamily_membersAddHandler']);
     Route::post('/profile/family_members/remove', [ProfileController::class, 'profileFamily_membersRemoveHandler']);
     Route::get('/patient/home', [ProfileController::class, 'patient_home']);
+    Route::get('/refills', [RefillController::class, 'index']);
+    Route::post('/refills', [RefillController::class, 'store']);
     Route::get('/orders', [OrderController::class, 'ordersList']);
     Route::get('/orders/show/{order_id}', [OrderController::class, 'ordersShow']);
     Route::post('/orders/show/{order_id}', [OrderController::class, 'ordersShowHandler']);
@@ -118,6 +121,7 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/orders/copay/not_pay/{order_id}', [PaymentController::class, 'notPayedCashCopay']);
     Route::post('/driver/add_location', [DriverShiftController::class, 'storeLocation']);
     Route::get('/driver/qr', [DriverShiftController::class, 'qr']);
+    Route::get('/driver/packages', [DeliveryController::class, 'packages']);
     Route::post('/update/device', [ProfileController::class, 'updateDevice']);
     Route::get('/driver/status', [DriverShiftController::class, 'status']);
     Route::get('/driver/status/start', [DriverShiftController::class, 'start']);

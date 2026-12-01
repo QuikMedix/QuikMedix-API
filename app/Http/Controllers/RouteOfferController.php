@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AddToRoute;
 use App\Actions\PublishRouteOffer;
 use App\Http\Controllers\Concerns\RendersPages;
 use App\Models\DispatchZone;
@@ -47,7 +48,7 @@ class RouteOfferController extends Controller
                 ->when($zone !== null, fn ($query) => $query->where('orders.dispatch_zone_id', $zone->id))
                 ->when($zone === null && ! $all, fn ($query) => $query->whereNull('orders.dispatch_zone_id'))
                 ->orderBy('dispatch_zones.name')->orderBy('orders.pharmacy_id')->orderBy('orders.id')
-                ->get(['orders.id', 'orders.pharmacy_id', 'orders.user_id', 'orders.created', 'orders.delivery_date', 'orders.count_bags', 'orders.fridge', 'orders.ready',
+                ->get(['orders.id', 'orders.pharmacy_id', 'orders.user_id', 'orders.statuse_id', 'orders.delivery_time_id', 'orders.created', 'orders.delivery_date', 'orders.count_bags', 'orders.fridge', 'orders.ready',
                     'users.name', 'users.last_name', 'users.primary_address', 'users.address', 'users.address2', 'users.address3', 'users.zip', 'users.zip2', 'users.zip3',
                     'users.location', 'users.location2', 'users.location3',
                     'pharmacys.name as pharmacy_name', 'pharmacys.location as pharmacy_location', 'delivery_times.name as delivery_time', 'dispatch_zones.name as zone_name'])
@@ -77,6 +78,13 @@ class RouteOfferController extends Controller
             'all' => $all, 'nameZones' => ! $all ? collect() : $zones->concat(
                 DispatchZone::query()->where('active', 1)->whereNotIn('id', $zones->pluck('id'))->orderBy('name')->orderBy('state')->get(['id', 'name', 'code', 'state', 'target_stops', 'pay_per_stop'])
             ),
+            // The routes drivers are running, to add a pickup to one of them.
+            'running' => DB::table('route_offers')->where('route_offers.status', RouteOffer::ACCEPTED)->join('users', 'users.id', '=', 'route_offers.driver_id')
+                ->whereExists(fn ($stops) => $stops->from('routes_priority')->join('route_offer_orders', 'route_offer_orders.order_id', '=', 'routes_priority.order_id')
+                    ->whereColumn('route_offer_orders.route_offer_id', 'route_offers.id')->whereColumn('routes_priority.driver_id', 'route_offers.driver_id'))
+                ->orderByDesc('route_offers.id')->get(['route_offers.id', 'route_offers.name', 'route_offers.code', 'users.name as driver_name', 'users.last_name as driver_last_name']),
+            // The hubs a route can work from: orders checked in at one are delivered from it, and next-day orders collected are brought to it.
+            'hubs' => DB::table('offices')->orderBy('id')->get(['id', 'name']),
             'title' => 'Route Offers', 'br1' => 'Routes', 'br2' => 'Route Offers',
         ]));
     }
@@ -86,6 +94,7 @@ class RouteOfferController extends Controller
         $data = $request->validate([
             'zone_id' => ['required', 'integer'],
             'any_zone' => ['nullable', 'boolean'],
+            'hub_office_id' => ['nullable', 'integer'],
             'name' => ['nullable', 'string', 'max:100'],
             'order_ids' => ['required', 'array', 'min:1'],
             'order_ids.*' => ['integer'],
@@ -103,6 +112,26 @@ class RouteOfferController extends Controller
         }
 
         return redirect($back)->with('success', "Route {$offer->name} ({$offer->code}) is now offered to drivers: {$offer->stops} ".($offer->stops === 1 ? 'stop' : 'stops').', pays $'.number_format((float) $offer->pay, 2).'.');
+    }
+
+    /**
+     * Adds the ticked orders to a route a driver is already running: the pickup goes between the
+     * driver's stops, orders for today are delivered after it, next-day orders ride to the hub.
+     */
+    public function addToRoute(Request $request, AddToRoute $addToRoute): RedirectResponse
+    {
+        $data = $request->validate([
+            'route_offer_id' => ['required', 'integer'],
+            'order_ids' => ['required', 'array', 'min:1'],
+            'order_ids.*' => ['integer'],
+        ], ['order_ids.required' => 'Tick at least one order to add to the route.', 'route_offer_id.required' => 'Choose the running route to add the orders to.']);
+        $route = RouteOffer::query()->where('status', RouteOffer::ACCEPTED)->findOrFail($data['route_offer_id']);
+        $orderIds = $this->own(RouteOffers::waitingOrders())->whereIn('orders.id', $data['order_ids'])->pluck('orders.id');
+        $added = $addToRoute->handle($route, $orderIds);
+
+        return back()->with($added > 0 ? 'success' : 'error', $added > 0
+            ? "$added ".($added === 1 ? 'order was' : 'orders were')." added to route {$route->name} ({$route->code}). The driver was notified."
+            : 'None of those orders could be added: only orders still waiting at a pharmacy can join a running route.');
     }
 
     /**

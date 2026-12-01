@@ -328,26 +328,32 @@ class RouteOfferTest extends TestCase
         // The whole route: the most pressing kind first.
         $this->assertSame(['5 orders: 1 ASAP, 2 Same day, 2 Next day', 3], [$listed['contents'], $listed['deliver_today']]);
         $this->assertSame([['id' => 3, 'name' => 'ASAP', 'orders' => 1], ['id' => 2, 'name' => 'Same day', 'orders' => 1 + 1], ['id' => 1, 'name' => 'Next day', 'orders' => 2]], $listed['by_time']);
-        // Each pharmacy: what is collected there, and to be there an hour before it closes.
+        // Each pharmacy: what is collected there, and by when. Both hold orders for today, so the 2 PM cut-off applies.
         $this->assertSame([
-            ['Corner Pharmacy', 4, 2, '4 orders: 1 ASAP, 1 Same day, 2 Next day', '7:00 PM', '6:00 PM'],
-            ['Second Pharmacy', 1, 1, '1 order: 1 Same day', null, null],
+            ['Corner Pharmacy', 4, 2, '4 orders: 1 ASAP, 1 Same day, 2 Next day', '7:00 PM', '2:00 PM'],
+            ['Second Pharmacy', 1, 1, '1 order: 1 Same day', null, '2:00 PM'],
         ], array_map(fn (array $pickup): array => [$pickup['name'], $pickup['orders'], $pickup['deliver_today'], $pickup['contents'], $pickup['closes_at'], $pickup['pickup_by']], $listed['pickups']));
         // No pickup time was typed, so the route's is the earliest of them.
-        $this->assertSame('6:00 PM', $offer->pickup_time);
-        $this->assertSame('6:00 PM', $listed['pickup_time']);
+        $this->assertSame('2:00 PM', $offer->pickup_time);
+        $this->assertSame('2:00 PM', $listed['pickup_time']);
         // Dispatch sees the same summary beside the route.
         $this->app['auth']->forgetGuards();
-        $this->asDispatch()->get('/route-offers')->assertOk()->assertSeeInOrder(['BK-1127-01', '5 orders: 1 ASAP, 2 Same day, 2 Next day', '6:00 PM'], false);
+        $this->asDispatch()->get('/route-offers')->assertOk()->assertSeeInOrder(['BK-1127-01', '5 orders: 1 ASAP, 2 Same day, 2 Next day', '2:00 PM'], false);
     }
 
-    public function test_a_typed_pickup_time_is_kept_and_a_route_without_pharmacy_hours_has_none(): void
+    public function test_a_typed_pickup_time_is_kept_and_the_cut_off_gives_way_to_an_early_closing(): void
     {
-        DB::table('pharmacys')->where('id', 1)->update(['schedule' => json_encode([4 => ['open' => '09:00', 'close' => '19:00']])]);
+        // Fridays the pharmacy closes at 4:30, Saturdays its hours are not filled in.
+        DB::table('pharmacys')->where('id', 1)->update(['schedule' => json_encode([4 => ['open' => '09:00', 'close' => '16:30']])]);
 
-        $this->assertSame('4:30 PM', $this->publish([30], ['pickup_time' => '4:30 PM'])->pickup_time);
-        // Saturday: the pharmacy has no hours for that day.
-        $this->assertNull($this->publish([31], ['delivery_date' => '2026-11-28'])->pickup_time);
+        $this->assertSame('1:15 PM', $this->publish([30], ['pickup_time' => '1:15 PM'])->pickup_time);
+        // Next-day orders are collected by 5 PM, but an hour before this pharmacy closes comes sooner.
+        $this->assertSame('3:30 PM', $this->publish([31])->pickup_time);
+        // With no hours for the day, the cut-off stands.
+        $this->assertSame('5:00 PM', $this->publish([32], ['delivery_date' => '2026-11-28'])->pickup_time);
+        // The cut-offs are settings.
+        config(['dispatch.pickup_cutoff_next_day' => '15:00']);
+        $this->assertSame('3:00 PM', $this->publish([33])->pickup_time);
     }
 
     public function test_a_pickup_is_summed_up_for_the_drivers_stop_at_the_pharmacy(): void
@@ -360,7 +366,7 @@ class RouteOfferTest extends TestCase
         $this->assertSame([
             'orders' => 3, 'deliver_today' => 1,
             'by_time' => [['id' => 4, 'name' => 'Urgent', 'orders' => 1], ['id' => 1, 'name' => 'Next day', 'orders' => 2]],
-            'contents' => '3 orders: 1 Urgent, 2 Next day', 'closes_at' => '8:30 PM', 'pickup_by' => '7:30 PM',
+            'contents' => '3 orders: 1 Urgent, 2 Next day', 'closes_at' => '8:30 PM', 'pickup_by' => '2:00 PM',
         ], PickupSummary::forStop(['30', '31', '33'], $hours));
         $this->assertSame(['orders' => 1, 'deliver_today' => 0, 'by_time' => [['id' => 1, 'name' => 'Next day', 'orders' => 1]], 'contents' => '1 order: 1 Next day'], PickupSummary::of([30]));
         $this->assertSame(['orders' => 0, 'deliver_today' => 0, 'by_time' => [], 'contents' => ''], PickupSummary::of([]));

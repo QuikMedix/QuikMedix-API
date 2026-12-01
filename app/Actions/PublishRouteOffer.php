@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\DispatchZone;
 use App\Models\RouteOffer;
 use App\Support\Notifications;
+use App\Support\OrderStatus;
 use App\Support\PickupSummary;
 use App\Support\RouteOffers;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ class PublishRouteOffer
     /**
      * @param  list<int|string>  $orderIds  the orders chosen; those no longer waiting or in another offer are left out, and so are
      *                                      those of another zone unless the route is put together by hand from any zone
-     * @param  array{name?: ?string, any_zone?: bool, delivery_date?: ?string, pickup_time?: ?string, pay?: float|string|null, note?: ?string}  $details
+     * @param  array{name?: ?string, any_zone?: bool, hub_office_id?: int|string|null, delivery_date?: ?string, pickup_time?: ?string, pay?: float|string|null, note?: ?string}  $details
      * @return RouteOffer|null the offer, or null when none of the orders can be offered
      */
     public function handle(DispatchZone $zone, array $orderIds, array $details = [], ?int $createdBy = null): ?RouteOffer
@@ -46,17 +47,29 @@ class PublishRouteOffer
                 'pickup_time' => $details['pickup_time'] ?? null, 'note' => $details['note'] ?? null,
                 'stops' => 0, 'pay' => 0, 'status' => RouteOffer::OPEN, 'created_by' => $createdBy,
             ]);
-            DB::table('route_offer_orders')->insert($ids->map(fn ($id): array => ['route_offer_id' => $offer->id, 'order_id' => $id])->all());
+            // The hub the route works from: the one chosen, or the first one when it carries orders that are at a hub already.
+            $states = DB::table('orders')->whereIn('id', $ids)->get(['id', 'statuse_id', 'delivery_time_id']);
+            $hub = empty($details['hub_office_id']) ? null : DB::table('offices')->where('id', $details['hub_office_id'])->first();
+            if ($hub === null && $states->contains(fn (object $order): bool => (int) $order->statuse_id === OrderStatus::HUB)) {
+                $hub = DB::table('offices')->orderBy('id')->first();
+            }
+            DB::table('route_offer_orders')->insert($states->map(fn (object $order): array => [
+                'route_offer_id' => $offer->id, 'order_id' => $order->id, 'leg' => RouteOffers::leg($order, $hub !== null),
+            ])->all());
 
             $orders = RouteOffers::freeOrders($offer->id);
-            // Two orders for one patient are one stop.
-            $stops = $orders->unique('user_id')->count();
+            $stops = RouteOffers::stopCount($orders);
             $pay = isset($details['pay']) && $details['pay'] !== '' ? (float) $details['pay'] : round($stops * (float) $zone->pay_per_stop, 2);
-            $offer->update(['stops' => $stops, 'miles' => RouteOffers::plan($orders)['miles'], 'pay' => $pay]);
+            $offer->update([
+                'stops' => $stops, 'miles' => RouteOffers::plan($orders, $hub)['miles'], 'pay' => $pay, 'hub_office_id' => $hub?->id,
+                // Packages loaded at the hub are sorted into the route's bin the night before.
+                'bin' => $hub !== null && $orders->contains('leg', RouteOffers::FROM_HUB) ? self::freeBin((int) $hub->id) : null,
+            ]);
             if (empty($offer->pickup_time)) {
-                // Left empty, the pickup time is an hour before the first of the route's pharmacies closes that day.
-                $earliest = $orders->unique('pharmacy_id')->map(fn (object $order): ?string => PickupSummary::hours($order->pharmacy_schedule, $day)['pickup_by'])
-                    ->filter()->sortBy(fn (string $time): int => Carbon::parse($time)->secondsSinceMidnight())->first();
+                // Left empty, the pickup time is the earliest of the route's pickups: each one's cut-off, or an hour before its pharmacy closes when that is sooner.
+                $earliest = $orders->where('leg', '!=', RouteOffers::FROM_HUB)->groupBy('pharmacy_id')
+                    ->map(fn ($group): string => PickupSummary::forStop($group->pluck('id'), $group[0]->pharmacy_schedule, $day)['pickup_by'])
+                    ->sortBy(fn (string $time): int => Carbon::parse($time)->secondsSinceMidnight())->first();
                 $offer->update(['pickup_time' => $earliest]);
             }
 
@@ -71,5 +84,22 @@ class PublishRouteOffer
         }
 
         return $offer;
+    }
+
+    /**
+     * The first bin of the hub that no open or running route is using: A01, A02 and so on.
+     */
+    private static function freeBin(int $hubId): string
+    {
+        $used = RouteOffer::query()->where('hub_office_id', $hubId)->where('status', '!=', RouteOffer::WITHDRAWN)->whereNotNull('bin')
+            ->where(fn ($query) => $query->where('status', RouteOffer::OPEN)->orWhere('updated_at', '>=', now()->subDay()))->pluck('bin')->flip();
+        for ($number = 1; $number < 2600; $number++) {
+            $bin = chr(65 + intdiv($number - 1, 99)).str_pad((string) (($number - 1) % 99 + 1), 2, '0', STR_PAD_LEFT);
+            if (! $used->has($bin)) {
+                return $bin;
+            }
+        }
+
+        return 'Z99';
     }
 }

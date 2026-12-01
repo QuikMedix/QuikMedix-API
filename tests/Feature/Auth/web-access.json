@@ -156,6 +156,16 @@
     "GET /home": {
         "login": "guest"
     },
+    "GET /hub": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/checkout/1": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /import/1/order": {
         "login": "guest",
         "no permission": "logist sale driver user facility",
@@ -402,6 +412,11 @@
     "GET /quickbook_callback": {
         "login": "guest",
         "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /refills": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility",
         "blocked account": "blocked"
     },
     "GET /register": [],
@@ -747,6 +762,16 @@
         "no permission": "logist medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "POST /hub/checkout/1": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/sort": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "POST /import/1/order": {
         "login": "guest",
         "no permission": "logist sale driver user facility",
@@ -939,6 +964,11 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "POST /refills/1/answer": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility",
+        "blocked account": "blocked"
+    },
     "POST /register": [],
     "POST /reports/map": {
         "login": "guest",
@@ -951,6 +981,11 @@
         "blocked account": "blocked"
     },
     "POST /route-offers/1/withdraw": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /route-offers/add": {
         "login": "guest",
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"

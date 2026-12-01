@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\LexaAdminApiNoAuth;
 use App\Http\Controllers\DispatchingController;
+use App\Http\Controllers\HubController;
 use App\Http\Controllers\RouteOfferController;
 use App\Http\Controllers\RoutePlanningController;
 use App\Http\Controllers\RouteTemplatesController;
@@ -39,5 +40,10 @@ Route::middleware('role:superadmin,admin,dispadmin,logist,medic')->group(functio
 Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::get('/route-offers', [RouteOfferController::class, 'index']);
     Route::post('/route-offers', [RouteOfferController::class, 'store']);
+    Route::post('/route-offers/add', [RouteOfferController::class, 'addToRoute']);
     Route::post('/route-offers/{offer_id}/withdraw', [RouteOfferController::class, 'withdraw'])->whereNumber('offer_id');
+    Route::get('/hub', [HubController::class, 'index']);
+    Route::post('/hub/sort', [HubController::class, 'sort']);
+    Route::get('/hub/checkout/{driver_id}', [HubController::class, 'checkout'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}', [HubController::class, 'settle'])->whereNumber('driver_id');
 });

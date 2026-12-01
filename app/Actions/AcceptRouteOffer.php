@@ -51,22 +51,20 @@ class AcceptRouteOffer
                 return ['accepted' => false, 'message' => self::GONE, 'orders' => 0];
             }
 
-            $plan = RouteOffers::plan($orders);
             $priority = (int) RouteStop::query()->where('driver_id', $driverId)->max('priority');
             $stops = [];
-            foreach (['pharmacy' => [$plan['pharmacies'], 'pharmacy_id'], 'patient' => [$plan['patients'], 'user_id']] as $type => [$sequence, $column]) {
-                foreach ($sequence as $placeId) {
-                    $priority++;
-                    foreach ($orders->where($column, $placeId) as $order) {
-                        // Flat rate, with the amount still to come: dispatch pays the offer's amount when it closes the route.
-                        $stops[] = ['driver_id' => $driverId, 'order_id' => $order->id, 'type' => $type, 'type_id' => $placeId, 'priority' => $priority, 'type_pay' => 1, 'pay_value' => -1];
-                    }
+            foreach (RouteOffers::plan($orders, RouteOffers::hub($offer))['stops'] as $stop) {
+                $priority++;
+                foreach ($stop['orders'] as $orderId) {
+                    // Flat rate, with the amount still to come: dispatch pays the offer's amount when it closes the route.
+                    $stops[] = ['driver_id' => $driverId, 'order_id' => $orderId, 'type' => $stop['type'], 'type_id' => $stop['id'], 'priority' => $priority, 'type_pay' => 1, 'pay_value' => -1];
                 }
             }
             RouteStop::query()->insert($stops);
+            // An order loaded at the hub stays "Hub" until the driver scans it there.
             Order::query()->whereIn('id', $orders->pluck('id'))->update(['driver_id' => $driverId, 'ready' => '2']);
             // The offer now says what was handed over, which is less than was published when orders left it since.
-            RouteOffer::query()->where('id', $offerId)->update(['stops' => count($plan['patients'])]);
+            RouteOffer::query()->where('id', $offerId)->update(['stops' => RouteOffers::stopCount($orders)]);
 
             return ['accepted' => true, 'message' => "Route {$offer->code} is yours.", 'orders' => $orders->count()];
         });

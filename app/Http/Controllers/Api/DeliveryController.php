@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\DriverPackages;
+use App\Actions\ScanByDriver;
 use App\Actions\CalculateOrderTariff;
 use App\Actions\NotifyNextPatient;
 use App\Http\Controllers\Controller;
@@ -21,37 +23,32 @@ use Illuminate\Support\Facades\Validator;
  */
 class DeliveryController extends Controller
 {
+    /**
+     * A driver scans a package at the pharmacy or at the hub. The answer says what kind of order
+     * it is, what to do with it and how far the pickup or the load has got.
+     */
     public function qr_scanedHandler(Request $request) {
         if(Auth::user()->hasAnyRole('admin', 'driver')) {
-            $code = explode("_",$request->input('order_id'));
-            $order_id = $code[0];
-            if(empty($order_id)) {
-                return response()->json([
-                    'message' => 'Something is wrong with this field!',
-                    'errors' => 'Bad Request'
-                ], 400);
-            }
-            $order=Order::query()->where('id',$order_id)->where('driver_id',Auth::user()->id)->first();
-            if(!empty($order)) {
-                if (in_array((int) $order->statuse_id, [OrderStatus::READY_FOR_PICKUP, 2, 6, OrderStatus::HUB], true)) {
-                    Order::query()->where('id',$order_id)->update(['statuse_id'=>OrderStatus::ON_THE_WAY]);
-                    Notifications::send_push($order->user_id,"QuikMedix","Your order #$order_id is on its way!");
-                }
-                return response()->json([
-                    'message' => 'Order was changed'
-                ], 200);
-            } else {
-                return response()->json([
-                    'message' => 'You cannot changed this order',
-                    'errors' => 'Forbidden'
-                ], 400);
-            }
+            [$status, $answer] = app(ScanByDriver::class)->handle(Auth::user(), (string) $request->input('order_id'));
+
+            return response()->json($answer, $status);
         } else {
             return response()->json([
                 'message' => 'You cannot open this page',
                 'errors' => 'Forbidden'
             ], 403);
         }
+    }
+
+    /**
+     * What the driver has to load at the hub, has to collect at each pharmacy and is carrying.
+     */
+    public function packages() {
+        if(! Auth::user()->hasAnyRole('driver')) {
+            return response()->json(['message' => 'You cannot open this page', 'errors' => 'Forbidden'], 403);
+        }
+
+        return response()->json(DriverPackages::all((int) Auth::user()->id));
     }
 
     public function drop_offHandler(Request $request) {

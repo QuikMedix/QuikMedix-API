@@ -8,6 +8,7 @@ use App\Http\Controllers\OrderExceptionController;
 use App\Http\Controllers\OrderPrintController;
 use App\Http\Controllers\OrderStatusController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\RefillController;
 use Illuminate\Support\Facades\Route;
 
 // Orders: lists, creation, editing, status changes, printing and copay payment. Loaded by routes/web.php for signed-in, active accounts.
@@ -16,6 +17,10 @@ Route::post('/orders/{pharmacy_id}/ready', [OrderController::class, 'markReady']
 
 Route::get('/pay/copay/{order_id}', [PaymentController::class, 'payCopay']);
 Route::post('/pay/copay/{order_id}', [PaymentController::class, 'payCopayHandler']);
+
+// Refills patients asked for in the app, answered by the pharmacy.
+Route::get('/refills', [RefillController::class, 'index'])->middleware('role:medic,superadmin,admin,dispadmin');
+Route::post('/refills/{refill_id}/answer', [RefillController::class, 'answer'])->whereNumber('refill_id')->middleware('role:medic,superadmin,admin,dispadmin');
 
 Route::get('/orders/add', [OrderCreationController::class, 'create'])->name('orders.create');
 Route::get('/orders/facilitys_add', [OrderCreationController::class, 'createFacility'])->name('orders.facility.create');
