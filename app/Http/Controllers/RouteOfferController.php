@@ -47,7 +47,7 @@ class RouteOfferController extends Controller
                 ->when($zone !== null, fn ($query) => $query->where('orders.dispatch_zone_id', $zone->id))
                 ->when($zone === null && ! $all, fn ($query) => $query->whereNull('orders.dispatch_zone_id'))
                 ->orderBy('dispatch_zones.name')->orderBy('orders.pharmacy_id')->orderBy('orders.id')
-                ->get(['orders.id', 'orders.pharmacy_id', 'orders.user_id', 'orders.created', 'orders.delivery_date', 'orders.count_bags', 'orders.fridge', 'orders.ready',
+                ->get(['orders.id', 'orders.pharmacy_id', 'orders.user_id', 'orders.statuse_id', 'orders.delivery_time_id', 'orders.created', 'orders.delivery_date', 'orders.count_bags', 'orders.fridge', 'orders.ready',
                     'users.name', 'users.last_name', 'users.primary_address', 'users.address', 'users.address2', 'users.address3', 'users.zip', 'users.zip2', 'users.zip3',
                     'users.location', 'users.location2', 'users.location3',
                     'pharmacys.name as pharmacy_name', 'pharmacys.location as pharmacy_location', 'delivery_times.name as delivery_time', 'dispatch_zones.name as zone_name'])
@@ -77,6 +77,8 @@ class RouteOfferController extends Controller
             'all' => $all, 'nameZones' => ! $all ? collect() : $zones->concat(
                 DispatchZone::query()->where('active', 1)->whereNotIn('id', $zones->pluck('id'))->orderBy('name')->orderBy('state')->get(['id', 'name', 'code', 'state', 'target_stops', 'pay_per_stop'])
             ),
+            // The hubs a route can work from: orders checked in at one are delivered from it, and next-day orders collected are brought to it.
+            'hubs' => DB::table('offices')->orderBy('id')->get(['id', 'name']),
             'title' => 'Route Offers', 'br1' => 'Routes', 'br2' => 'Route Offers',
         ]));
     }
@@ -86,6 +88,7 @@ class RouteOfferController extends Controller
         $data = $request->validate([
             'zone_id' => ['required', 'integer'],
             'any_zone' => ['nullable', 'boolean'],
+            'hub_office_id' => ['nullable', 'integer'],
             'name' => ['nullable', 'string', 'max:100'],
             'order_ids' => ['required', 'array', 'min:1'],
             'order_ids.*' => ['integer'],

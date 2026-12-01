@@ -11,8 +11,8 @@ use Throwable;
  */
 class DispatchZones
 {
-    /** Order statuses in which an order has not been handed to a driver yet. */
-    public const array WAITING = [OrderStatus::READY_FOR_PICKUP];
+    /** Order statuses in which an order can wait for a driver: at the pharmacy, or checked in at the hub. */
+    public const array WAITING = [OrderStatus::READY_FOR_PICKUP, OrderStatus::HUB];
 
     /**
      * The zone that holds a stored "lat,lng", or null when there is none. Where zones overlap the

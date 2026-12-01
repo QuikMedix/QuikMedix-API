@@ -65,6 +65,17 @@
                                                 <label for="offer-name">Route name</label>
                                                 <input type="text" name="name" id="offer-name" value="{{ old('name', $named->name) }}" maxlength="100" class="form-control">
                                             </div>
+                                            @if($hubs->isNotEmpty())
+                                            <div class="form-group col-md-3">
+                                                <label for="offer-hub">Next-day orders collected</label>
+                                                <select name="hub_office_id" id="offer-hub" class="form-control">
+                                                    @foreach($hubs as $hub)
+                                                        <option value="{{ $hub->id }}" {{ (string) old('hub_office_id', $hubs->first()->id) === (string) $hub->id ? 'selected' : '' }}>Bring to {{ $hub->name }}</option>
+                                                    @endforeach
+                                                    <option value="" {{ old('hub_office_id', $hubs->first()->id) === '' ? 'selected' : '' }}>Deliver on this route</option>
+                                                </select>
+                                            </div>
+                                            @endif
                                         </div>
                                         <div class="form-row align-items-end">
                                             <div class="form-group col-md-2">
@@ -129,7 +140,7 @@
                                                         @if($all)<td>{{ $order->zone_name ?? 'No zone' }}</td>@endif
                                                         <td>{{ trim($order->name.' '.$order->last_name) }}</td>
                                                         <td>{{ $order->delivery_address }}</td>
-                                                        <td>{{ $order->pharmacy_name }}@if($order->ready === '1') <span class="badge badge-success">Ready</span>@endif</td>
+                                                        <td>@if((int) $order->statuse_id === \App\Support\OrderStatus::HUB)<span class="badge badge-dark">At hub</span> @endif{{ $order->pharmacy_name }}@if($order->ready === '1') <span class="badge badge-success">Ready</span>@endif</td>
                                                         <td>{{ $order->delivery_time }}@if($order->delivery_date) <span class="text-muted small">{{ date('m/d', strtotime($order->delivery_date)) }}</span>@endif</td>
                                                         <td>{{ $order->count_bags }}@if($order->fridge == 1) <span class="badge badge-info">Fridge</span>@endif</td>
                                                     </tr>
@@ -164,7 +175,7 @@
                                                 @forelse($offers as $offer)
                                                 <tr>
                                                     <td><strong>{{ ($offer->name ?? null) ?: $offer->zone_name }}</strong> <span class="text-muted">{{ $offer->code }}</span>@if($offer->contents)<br><span class="small">{{ $offer->contents }}</span>@endif @if($offer->note)<br><span class="text-muted small">{{ $offer->note }}</span>@endif</td>
-                                                    <td>{{ $offer->zone_name }}</td>
+                                                    <td>{{ $offer->zone_name }}@if(!empty($offer->bin))<br><span class="badge badge-dark">Bin {{ $offer->bin }}</span>@endif</td>
                                                     <td>{{ $offer->delivery_date ? date('m/d/Y', strtotime($offer->delivery_date)) : '' }}</td>
                                                     <td>{{ $offer->pickup_time }}</td>
                                                     <td>{{ $offer->stops }}@if($offer->orders_gone > 0)<br><span class="text-danger small">{{ $offer->orders_gone }} {{ $offer->orders_gone == 1 ? 'order has' : 'orders have' }} left this route since. Withdraw it and publish again to change what it pays.</span>@endif</td>
