@@ -414,6 +414,11 @@
         "no permission": "logist medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "GET /refills": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /register": [],
     "GET /reports": {
         "login": "guest",
@@ -957,6 +962,11 @@
     "POST /ready_call": {
         "login": "guest",
         "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /refills/1/answer": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /register": [],

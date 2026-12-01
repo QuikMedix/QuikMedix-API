@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\RouteController;
+use App\Http\Controllers\Api\RefillController;
 use App\Http\Controllers\Api\RouteOfferController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ChatController;
@@ -92,6 +93,8 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/profile/family_members/add', [ProfileController::class, 'profileFamily_membersAddHandler']);
     Route::post('/profile/family_members/remove', [ProfileController::class, 'profileFamily_membersRemoveHandler']);
     Route::get('/patient/home', [ProfileController::class, 'patient_home']);
+    Route::get('/refills', [RefillController::class, 'index']);
+    Route::post('/refills', [RefillController::class, 'store']);
     Route::get('/orders', [OrderController::class, 'ordersList']);
     Route::get('/orders/show/{order_id}', [OrderController::class, 'ordersShow']);
     Route::post('/orders/show/{order_id}', [OrderController::class, 'ordersShowHandler']);

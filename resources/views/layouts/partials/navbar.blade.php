@@ -297,6 +297,16 @@
                                 </li>
                                 @endif
 
+                                @if(Auth::user()->hasAnyRole('medic', 'superadmin', 'admin', 'dispadmin'))
+                                <li class="nav-item">
+                                    <a href="/refills" class="nav-link">
+                                        <i class="ti-reload"></i>
+                                        <span>Refills</span>
+                                    </a>
+                                </li>
+                                @endif
+
+
                                 @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin', 'sale'))
                                     <li class="nav-item dropdown">
                                         <a class="nav-link dropdown-toggle arrow-none" href="/pharmacys" id="topnav-email2" role="button" aria-haspopup="true" aria-expanded="false">
