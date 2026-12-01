@@ -79,13 +79,14 @@ class RouteOffers
      *
      * @param  Collection<int, object>  $orders  rows as freeOrders() returns them
      * @param  object|null  $hub  the offices row of the route's hub
+     * @param  string|null  $from  where the driver is, as "lat,lng"; without it the route starts at the hub when it loads there
      * @return array{stops: list<array{type: string, id: int, orders: list<int>}>, miles: float|null}
      */
-    public static function plan(Collection $orders, ?object $hub = null): array
+    public static function plan(Collection $orders, ?object $hub = null, ?string $from = null): array
     {
         $miles = 0.0;
         $measured = 0;
-        $at = null;
+        $at = $from;
         $stops = [];
         $go = function (string $type, int $id, ?string $location, array $orderIds) use (&$miles, &$measured, &$at, &$stops): void {
             if (! empty($location)) {
@@ -119,7 +120,7 @@ class RouteOffers
         $collected = $orders->where('leg', '!=', self::FROM_HUB);
         $afterPharmacies = $collected->where('leg', self::DELIVER)->pluck('user_id')->unique();
         $fromHub = $orders->where('leg', self::FROM_HUB);
-        if ($fromHub->isNotEmpty() && $hub !== null && ! empty($hub->location)) {
+        if ($at === null && $fromHub->isNotEmpty() && $hub !== null && ! empty($hub->location)) {
             $at = $hub->location;
         }
         $nearestFirst('patient', $orders->whereNotIn('user_id', $afterPharmacies)->where('leg', self::FROM_HUB)->groupBy('user_id'), $patientLocation);

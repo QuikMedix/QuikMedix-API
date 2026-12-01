@@ -157,6 +157,59 @@ class DriverScanTest extends HubRouteTest
         $this->assertSame(1, DB::table('packages_transitions')->count());
     }
 
+    public function test_starting_the_route_orders_the_stops_from_where_the_driver_is_and_tells_patients_once(): void
+    {
+        $this->order(30, 101, ['statuse_id' => 7]);                 // near the hub
+        $this->order(31, 104, ['statuse_id' => 7]);                 // far
+        $this->order(32, 102, ['delivery_time_id' => 2]);            // still at the pharmacy
+        $this->order(33, 103);                                        // next day, to the hub
+        $this->takeRoute([30, 31, 32, 33]);
+        $this->scan('30_1');
+        $this->scan('31_1');
+        $this->assertSame([], $this->texts);
+        // The driver is standing next to the far patient when they press Start.
+        $this->add('locations', ['user_id' => 20, 'location' => '40.6810,-73.9500']);
+
+        $this->asDriver()->getJson('/api/routes/start')->assertOk()->assertExactJson(['message' => 'OK']);
+
+        $this->assertSame([
+            ['patient', 104, '31'],          // on board, nearest to the driver now
+            ['patient', 101, '30'],          // on board
+            ['pharmacy', 1, '32,33'],
+            ['patient', 102, '32'],          // to collect first
+            ['office', self::HUB, '33'],
+        ], $this->stops());
+        $this->assertSame('started', DB::table('users')->where('id', 20)->value('route_status'));
+        // The two patients whose packages are on board are told, with where to get the app; the others are not yet.
+        $this->assertSame(['+15550100104', '+15550100101'], array_column($this->texts, 'to'));
+        $this->assertStringContainsString('Your order #31 is out for delivery today.', $this->texts[0]['body']);
+        $this->assertStringContainsString('Download QuikMedix: https://quikmedix.example/app', $this->texts[0]['body']);
+
+        // Pressing Start again tells nobody twice.
+        $this->asDriver()->getJson('/api/routes/start')->assertOk();
+        $this->assertCount(2, $this->texts);
+
+        // An order for today collected once the route is running is announced at the scan.
+        DB::table('users')->where('id', 20)->update(['route_status' => 'started']);
+        $this->scan('32_1')->assertOk();
+        $this->scan('33_1')->assertOk();
+        $this->assertSame(['+15550100104', '+15550100101', '+15550100102'], array_column($this->texts, 'to'));
+    }
+
+    public function test_a_route_dispatch_built_by_hand_keeps_its_order_when_started(): void
+    {
+        $this->order(31, 104, ['driver_id' => 20, 'statuse_id' => 3]);
+        $this->order(32, 101, ['driver_id' => 20, 'statuse_id' => 3]);
+        $this->add('routes_priority', ['driver_id' => 20, 'order_id' => 31, 'type' => 'patient', 'type_id' => 104, 'priority' => 1]);
+        $this->add('routes_priority', ['driver_id' => 20, 'order_id' => 32, 'type' => 'patient', 'type_id' => 101, 'priority' => 2]);
+        $this->add('locations', ['user_id' => 20, 'location' => '40.6520,-73.9500']);
+
+        $this->asDriver()->getJson('/api/routes/start')->assertOk();
+
+        $this->assertSame([['patient', 104, '31'], ['patient', 101, '32']], $this->stops());
+        $this->assertSame([], $this->texts);
+    }
+
     public function test_my_packages_shows_the_load_each_pickup_and_what_is_in_the_vehicle(): void
     {
         $this->order(30, 101, ['statuse_id' => 7]);

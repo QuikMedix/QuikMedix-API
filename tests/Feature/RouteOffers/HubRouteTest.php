@@ -56,7 +56,7 @@ class HubRouteTest extends TestCase
         $this->row('users', ['id' => 21, 'name' => 'Sam', 'last_name' => 'Second', 'email' => 'sam@example.test', 'phone' => '21', 'role' => 'driver', 'isactive' => 1, 'isblocked' => 0]);
         // Patients going away from the hub and the pharmacy, in this order: 101 nearest, 104 farthest.
         foreach ([101 => '40.6520,-73.9500', 102 => '40.6600,-73.9500', 103 => '40.6700,-73.9500', 104 => '40.6800,-73.9500'] as $id => $location) {
-            $this->row('users', ['id' => $id, 'name' => "Patient$id", 'last_name' => 'Test', 'email' => "p$id@example.test", 'phone' => "555000$id", 'role' => 'user', 'pharmacy_id' => 1,
+            $this->row('users', ['id' => $id, 'name' => "Patient$id", 'last_name' => 'Test', 'email' => "p$id@example.test", 'phone' => "5550100$id", 'role' => 'user', 'pharmacy_id' => 1,
                 'address' => "$id Main St", 'zip' => '11201', 'location' => $location, 'isactive' => 1, 'isblocked' => 0]);
         }
     }

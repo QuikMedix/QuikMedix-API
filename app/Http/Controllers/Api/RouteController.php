@@ -267,6 +267,13 @@ class RouteController extends Controller
     public function startRoute() {
         if(Auth::user()->hasAnyRole('admin', 'driver')) {
             DB::table('users')->where('id', Auth::user()->id)->update(['route_status'=>'started']);
+            try {
+                // A route taken from the offers is put in order from where the driver is, and its patients are told.
+                app(\App\Actions\StartRoute::class)->handle((int) Auth::user()->id);
+            } catch (\Throwable $problem) {
+                // The route has started either way.
+                report($problem);
+            }
             $routes = RouteStop::query()->where('driver_id', Auth::user()->id)->orderBy("priority","asc")->get();
             foreach($routes as $value) {
                 if($value->type=='patient') {
