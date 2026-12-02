@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-11-30",
+  "last_updated": "2026-12-01",
   "features": [
     {
       "id": "orders-qr-status",
@@ -933,6 +933,54 @@
         "2026-11-30 Patient app built from Xcode and launched on the owner's phone with no compile errors."
       ],
       "notes": "Migration 2026_11_30_000001_create_refill_requests. Approval does not dispense or send anything by itself; the pharmacy makes the order. The owner confirmed this on 2026-11-30. The Refills page and the app card were not exercised."
+    },
+    {
+      "id": "dashboard-page-controls",
+      "priority": 43,
+      "area": "web",
+      "title": "The account menu, Log out and Scan label work on every page",
+      "user_visible_behavior": "On every dashboard page the account menu opens and Log out signs the user out. Eight pages loaded Bootstrap a second time (the order page, patients, facilities, order process, dispatching and its driver map, driver profile, a driver's route), which made each click count twice, so the menu opened and closed at once. On the pharmacy edit page Scan label opens again: the page's form was never closed and swallowed the scanner's form. The order page map draws when the patient or the pharmacy has no coordinates, leaving that place off.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests read every Blade view: no view that extends the layout loads Bootstrap again, and each view closes the forms it opens.",
+        "Every page that renders on the test database was opened in headless Chrome as superadmin, pharmacy staff, dispatch admin and logist: account menu, Log out and Scan label tried on each."
+      ],
+      "evidence": [
+        "2026-12-01 DashboardLayoutScriptsTest: 3 tests, 10 assertions pass; on the old views it names the eight pages and the open form. Chrome sweep: before, the menu stayed shut on 4 of 80 pages as superadmin; after, 0 of 80, 33, 73 and 20 pages for the four roles, and Scan label opens on all. 2026-12-01 Full suite: 810 tests, 4516 assertions pass."
+      ],
+      "notes": "Four of the eight pages and 13 pages in all need MySQL and were not opened in a browser; they carry the same fix. The sweep harness is a session tool, not in the repository."
+    },
+    {
+      "id": "drivers-packages-close",
+      "priority": 44,
+      "area": "hub",
+      "title": "The Close button on Drivers Packages leaves the page",
+      "user_visible_behavior": "Drivers Packages is reached by scanning a driver's code, which opens it in the same tab. Close (was Close tab) closes the tab when the browser allows it, and otherwise goes back to the page the user came from; opened directly, it goes to the Hub page, or the dashboard for pharmacy staff.",
+      "status": "passing",
+      "verification_steps": [
+        "node tests/smoke/close-tab.js: came from another page, a reload, another site, opened directly, a tab a script opened, storage switched off, the click handler.",
+        "In Chrome with a stand-in page: same tab goes back, a direct visit goes to the fallback, a tab opened by a script closes."
+      ],
+      "evidence": [
+        "2026-12-01 tests/smoke/close-tab.js: 11 checks pass. Chrome: all three cases behaved as described. 2026-12-01 Full suite: 810 tests, 4516 assertions pass."
+      ],
+      "notes": "public/js/close-tab.js; any button with data-close-tab uses it. The Drivers Packages page needs MySQL and was not opened."
+    },
+    {
+      "id": "driver-stop-orders-open",
+      "priority": 45,
+      "area": "driver app",
+      "title": "A driver can open the orders of the stops on their own route",
+      "user_visible_behavior": "GET /api/orders/show/{id} answers a driver for an order under their name, as before, and now also for an order that has a stop on their own route. When that order is under another driver's name, that driver's private details are emptied as they are for a patient. An order that is neither is refused with the same 403 as before, and changing an order (POST) is as before. Driver iOS app: a hub stop is titled Hub stop and lists Orders at this stop; an order whose prescriptions do not load shows the server's reason and a Try again button.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: an order under the driver's name; under nobody's name with a stop on the route; under another driver's name with a stop on the route; neither; the write endpoint still refused."
+      ],
+      "evidence": [
+        "2026-12-01 DriverOrderDetailsTest: 5 tests, 24 assertions pass. 2026-12-01 Full suite: 810 tests, 4516 assertions pass.",
+        "2026-12-01 Driver app built from Xcode and installed on the owner's phone with no compile errors."
+      ],
+      "notes": "Made after the owner saw \"Couldn't load prescriptions\" for an order on a hub stop on production. The failure was not reproduced on the test database and its cause on production is not known; this rule covers the case of an order not under the driver's name. The app screen was not exercised."
     }
   ]
 }
