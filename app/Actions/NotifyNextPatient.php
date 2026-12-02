@@ -38,7 +38,13 @@ class NotifyNextPatient
         }
 
         $transport = $driver->transport == self::BICYCLE ? 'bicycle' : 'car';
-        $legs = HereMaps::route($transport, $origin, str_replace(' ', '', $location));
+        try {
+            $legs = HereMaps::route($transport, $origin, str_replace(' ', '', $location));
+        } catch (\Throwable $problem) {
+            // The scan or the delivery this follows has happened; the patient is told without a travel time.
+            report($problem);
+            $legs = null;
+        }
         $message = "Your delivery is next. \nPlease track your order #".$nextRoute->order_id.' via our app.';
         if ($legs !== null) {
             $duration = 0;

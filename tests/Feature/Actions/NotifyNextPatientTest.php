@@ -6,6 +6,8 @@ use App\Actions\NotifyNextPatient;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
@@ -203,6 +205,21 @@ class NotifyNextPatientTest extends TestCase
             $this->pushes(),
         );
         $this->assertDatabaseHas('orders', ['id' => $this->orderId, 'eta' => 40]);
+    }
+
+    #[DataProvider('entryPoints')]
+    public function test_when_the_map_service_fails_the_patient_is_still_notified_without_a_travel_time(string $controller): void
+    {
+        Exceptions::fake();
+        FakeMapServices::$unreachableOrigin = '40.70,-74.00';
+
+        $this->assertTrue($controller::next_patient_push($this->driver->id, $this->nextStop()));
+
+        $this->assertSame(
+            ["patient-device: Your delivery is next. \nPlease track your order #{$this->orderId} via our app. \nThank you for using our service."],
+            $this->pushes(),
+        );
+        Exceptions::assertReported(ConnectionException::class);
     }
 }
 
