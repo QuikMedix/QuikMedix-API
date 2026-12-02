@@ -270,7 +270,13 @@ class RouteOffers
                 default => ['key' => 'withdrawn', 'label' => 'Withdrawn'],
             };
         }
-        $review = DB::table('driver_settlements')->where('route_offer_id', $offer->id)->orderByDesc('id')->value('status');
+        try {
+            $review = DB::table('driver_settlements')->where('route_offer_id', $offer->id)->orderByDesc('id')->value('status');
+        } catch (\Throwable $problem) {
+            // Before the migration has run there are no check-ins to read; the driver's offers and the Routes page still open.
+            report($problem);
+            $review = null;
+        }
         if ($review === 'review') {
             return ['key' => 'discrepancy', 'label' => 'Hub check-in: discrepancy'];
         }

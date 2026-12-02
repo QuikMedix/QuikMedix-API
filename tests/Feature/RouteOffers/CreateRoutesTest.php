@@ -170,4 +170,20 @@ class CreateRoutesTest extends HubRouteTest
         $this->order(33, 104, ['delivery_time_id' => 3]);
         $this->assertFalse($this->preview([33])->assertOk()->json('by_road'));
     }
+
+    public function test_a_drivers_offers_still_open_before_the_migration_has_run(): void
+    {
+        $this->order(31, 102);
+        $offer = $this->publish([31]);
+        $this->asDriver()->postJson("/api/route-offers/{$offer->id}/accept")->assertOk();
+        // The server as it is when the code is deployed and the migration is not: check-ins have no route yet.
+        \Illuminate\Support\Facades\Schema::table('driver_settlements', function ($table): void {
+            $table->dropIndex('driver_settlements_route_offer_id_index');
+            $table->dropColumn('route_offer_id');
+        });
+        \Illuminate\Support\Facades\Exceptions::fake();
+
+        $this->asDriver()->getJson('/api/route-offers')->assertOk()->assertJsonPath('mine.status.label', 'Accepted');
+        $this->asDispatch()->get('/route-offers')->assertOk()->assertSee('Accepted');
+    }
 }

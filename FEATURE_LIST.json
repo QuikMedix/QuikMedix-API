@@ -886,7 +886,7 @@
       "evidence": [
         "2026-11-30 HubPagesTest: 12 tests, 108 assertions pass (6 of its own). tests/smoke/hub-sort.js: 8 checks pass. 2026-11-30 Full suite: 803 tests, 4487 assertions pass."
       ],
-      "notes": "Table driver_settlements (status settled or review). Bin scans are recorded in packages_transitions with target bin. Not opened in a browser; no statistics on the page yet."
+      "notes": "Table driver_settlements (status settled or review). Bin scans are recorded in packages_transitions with target bin. Not opened in a browser; no statistics on the page yet. The driver check-out described here was replaced on 2026-12-01 by the check-in by package number: see hub-checkin-by-package. Sorting into bins is unchanged."
     },
     {
       "id": "pickup-cutoffs-added-pickups",
@@ -981,6 +981,69 @@
         "2026-12-01 Driver app built from Xcode and installed on the owner's phone with no compile errors."
       ],
       "notes": "Made after the owner saw \"Couldn't load prescriptions\" for an order on a hub stop on production. The failure was not reproduced on the test database and its cause on production is not known; this rule covers the case of an order not under the driver's name. The app screen was not exercised."
+    },
+    {
+      "id": "create-routes-map",
+      "priority": 46,
+      "area": "dispatch",
+      "title": "Create Routes: draw a route on the map, preview it and publish",
+      "user_visible_behavior": "Routes, Drivers and Dispatching are top-level tabs; Drivers holds the drivers and their routes, where dispatch assigns work to one driver directly. The Routes page has a + Create Routes button beside Route Templates, Delivery Calendar and Hub. Create Routes (/routes/create) opens a map of the day's orders: deliveries coloured by service level (Next day blue, Same day orange, ASAP red), pharmacy pickups with their package count, and the hub. Filters: date, borough or county, service level, and who holds the order (not assigned, in a published route, with a driver, all). Dispatch draws freehand or clicks the corners of a boundary and what is inside is selected at once; Undo, Clear, clicking a marker and ticking a package add or remove by hand. A pharmacy brings all its packages, each listed on its own; stops and packages are counted apart. An order in another route or with a driver is grey and cannot be chosen again. Orders and pharmacies without coordinates are listed with a link to fix the address. A same-day or ASAP delivery outside the drawing is named before publication. Preview route shows the name, date, service area, pickup window, the stops in order with each stop's packages, the package count, miles, time and the hub as the last stop. Publish route offers it to drivers.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the day's orders, pharmacies and hub for the map and which day an order belongs to; filters and who holds an order; duplicates left out of the preview and refused on publish; missing coordinates listed; the preview's stop order, counts, pickup window and hub; road figures from HERE and the fallback.",
+        "node tests/smoke/route-builder.js: what a drawing selects, counts of stops and packages, deliveries outside the drawing, manual add and remove, undo and clear.",
+        "Headless Chrome with a stand-in for Google Maps: drawing by corners and freehand, undo, clear, marker click, preview, stale preview, publish."
+      ],
+      "evidence": [
+        "2026-12-01 CreateRoutesTest: 12 tests, 122 assertions pass (6 of its own). tests/smoke/route-builder.js: 30 checks pass. Chrome run: every step behaved as described, no script errors. 2026-12-01 Full suite: 831 tests, 4889 assertions pass."
+      ],
+      "notes": "The real Google map was not loaded in any test. The older list-based builder stays on the Routes page. The map needs the existing Google Maps key."
+    },
+    {
+      "id": "route-hub-last-status",
+      "priority": 47,
+      "area": "dispatch",
+      "title": "Every route ends at the hub, unpaid, and shows one status everywhere",
+      "user_visible_behavior": "A route that works from a hub always has the hub as its last stop, also when it carries nothing for the hub. The hub stop is paid nothing: the route's amount is its patients delivered and its pharmacies collected for the hub, and the driver's trip to the hub and back is not a paid stop. Miles and minutes are asked from HERE by road, the leg to the hub included, and estimated from straight lines when HERE is not set up. The route's status is the same on the Routes page, in the driver app and on the Hub page: Published, Accepted, In progress, Returning to hub, Hub check-in: discrepancy, Closed (or Withdrawn). A driver on a route with a hub cannot accept another until the hub closes it. An order that came back to the hub, brought in for the next day or returned undelivered, waits for a route again.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the hub as last stop with and without packages for it; hub stop rows carry a fixed pay of 0 and their payouts are 0; road figures stored on publish; the status at each step of the acceptance run on all three views; returned orders waiting again; the driver held until the route is closed."
+      ],
+      "evidence": [
+        "2026-12-01 CreateRoutesAcceptanceTest and HubPagesTest pass. Reverting the re-offer rule fails 3 tests. 2026-12-01 Full suite: 831 tests, 4889 assertions pass."
+      ],
+      "notes": "Migration 2026_12_02_000000_add_route_closing (route_offers.minutes, closed_at, closed_by). The order of stops is by the service rules and straight-line nearness; HERE measures that order, it does not choose it."
+    },
+    {
+      "id": "driver-manifest-arrived",
+      "priority": 48,
+      "area": "driver app",
+      "title": "The driver's manifest: one action at each stop, and Arrived within 120 feet",
+      "user_visible_behavior": "GET /api/driver/manifest gives the driver's route as stops, each with one action (Pick up, Deliver, Return to hub), every package by number with its service level and colour, the instructions at the door (photo, signature, delivery method, refrigerated), the co-pay still due after anything paid in the app and what was collected in cash and in checks, and the hub as the last stop with the packages to hand in and the cash and checks expected. Patients are named only on the driver's own route; an offer says nothing about them. POST /api/driver/arrived is accepted within ARRIVE_RADIUS_FEET (120) of the stop and otherwise answers how far away the driver is. Driver iOS app: Accept route, the action on each stop card, an Arrived button on the stop that is up next, and a Return to hub card with what to hand in.",
+      "status": "passing",
+      "verification_steps": [
+        "Acceptance test: the manifest before and after scanning and at the end; an offer without patient names or addresses; Arrived refused far from the stop and accepted near it; a second cash collection refused."
+      ],
+      "evidence": [
+        "2026-12-01 CreateRoutesAcceptanceTest: 7 tests, 174 assertions pass (138 in the acceptance run). Removing the radius check fails it. 2026-12-01 Full suite: 831 tests, 4889 assertions pass.",
+        "2026-12-01 Driver app built from Xcode and launched on the owner's phone with no compile errors."
+      ],
+      "notes": "The app's stop list still comes from /api/routes; the manifest feeds the hub card. No ID-check flag exists on orders. The app screens were not exercised."
+    },
+    {
+      "id": "hub-checkin-by-package",
+      "priority": 49,
+      "area": "hub",
+      "title": "Final hub check-in by package number, with cash and checks, that closes the route",
+      "user_visible_behavior": "The check-in of a driver (Hub, or Drivers > Hub check-in) lists the packages the driver still carries by number: next-day pickups for sorting, undelivered packages and anything else in their hands, and the cash and the checks expected, apart. Staff scan each package received; a package is received when its last bag is scanned, is then at the hub and waits for a route again; a bag scanned twice is one handoff. A package that is not the driver's is flagged, nothing is received, and staff set it aside. Staff enter the cash and the checks handed over. The route closes only when every expected package was scanned in, nothing unexpected is outstanding and both amounts match; otherwise the page says what does not match and the route stays open. A manager (superadmin, admin, dispadmin) can close with the difference, with the reason written down; it stays on record and no pay is touched. With nothing to hand in, closing needs an explicit confirmation of no packages, no cash and no checks. Who confirmed and when is recorded.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the expected list and figures; scanning by bag, duplicates, the order at the hub and off the route; a missing package keeps the route open; a wrong package and wrong amounts flagged, set aside and corrected; manager reconcile and who may; the zero confirmation; who and when; pickups never collected released."
+      ],
+      "evidence": [
+        "2026-12-01 HubPagesTest: 14 tests, 185 assertions pass (8 of its own). Removing the cash comparison or the unexpected-package check fails 2 tests each. 2026-12-01 Full suite: 831 tests, 4889 assertions pass."
+      ],
+      "notes": "driver_settlements gained route_offer_id, expected, received, unexpected, discrepancies, zero_confirmed, closed_by, closed_at; status is open, review, settled or reconciled. The page was not opened in a browser. The older Scan label page still checks packages in the old way and is not tied to this check-in."
     }
   ]
 }
