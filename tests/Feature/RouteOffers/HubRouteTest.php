@@ -30,6 +30,10 @@ class HubRouteTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // A test that opens the pages written in MySQL's dialect asks for them to be translated.
+        if (method_exists($this, 'speakMySql')) {
+            $this->speakMySql();
+        }
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
         Redis::shouldReceive('get')->andReturn(null);
         Redis::shouldReceive('setex')->andReturn(true);

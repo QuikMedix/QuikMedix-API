@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Http;
  */
 class CreateRoutesAcceptanceTest extends HubRouteTest
 {
+    use \Tests\Support\SpeaksMySql;
+
     private const ASAP = 31;
 
     private const SAME_DAY = 32;
@@ -27,6 +29,13 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
     {
         parent::setUp();
         Http::fake();
+        // The run asks the app's requests many times over; a phone is limited to sixty a minute.
+        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        // HERE is asked with a token that is already on hand, and answers nothing: no arrival times.
+        $redis = \Mockery::mock();
+        $redis->shouldReceive('get')->andReturnUsing(fn (string $key): ?string => $key === 'here_access_token' ? 'token' : null);
+        $redis->shouldReceive('setex')->andReturn(true);
+        \Illuminate\Support\Facades\Redis::swap($redis);
         Chatify::partialMock()->shouldReceive('push')->andReturn(true)->byDefault();
         // The price of a delivery is worked out with MySQL's area functions; here no patient is in a priced area.
         DB::connection()->getPdo()->sqliteCreateFunction('ST_CONTAINS', fn (): int => 0);
@@ -49,10 +58,13 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->order(self::SAME_DAY, 103, $made + ['delivery_time_id' => 2, 'statuse_copay' => 1]);
         $this->order(self::NEXT_DAY, 104, $made + ['delivery_time_id' => 1, 'statuse_copay' => 1]);
         $this->order(40, 101, $made + ['statuse_id' => 3, 'driver_id' => 21]);
+        // The driver's phone has shared where it is, at the pharmacy; the app's stop list needs that.
+        $this->add('locations', ['user_id' => 20, 'location' => '40.6500,-73.9500']);
     }
 
     protected function tearDown(): void
     {
+        $this->stopSpeakingMySql();
         foreach ($this->uploads as $file) {
             @unlink(public_path(ltrim($file, '/')));
         }
@@ -68,6 +80,23 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $hub = $this->asDispatch()->get('/hub')->assertOk()->viewData('today')->firstWhere('id', $offerId)?->standing['label'];
 
         return [$dispatch, $driver, $hub];
+    }
+
+    /**
+     * The pages and app requests around a driver's route, opened as they stand now. They are
+     * written in MySQL's dialect and run here through a translation, so this finds faults in
+     * the PHP and the pages, not in MySQL itself.
+     */
+    private function everythingOpens(string $when): void
+    {
+        foreach (['/routes-list/driver/20', '/routes-drivers', '/dispatching', '/dispatching/show/20', '/drivers/20/packages', '/hub', '/hub/checkout/20', '/route-offers', '/routes/create', '/routes-list', '/orders/1', '/'] as $page) {
+            $response = $this->asDispatch()->get($page);
+            $this->assertSame(200, $response->getStatusCode(), "$page $when: ".($response->exception?->getMessage() ?? ''));
+        }
+        foreach (['/api/routes', '/api/driver/manifest', '/api/driver/packages', '/api/route-offers', '/api/routes-logs', '/api/orders'] as $request) {
+            $response = $this->asDriver()->getJson($request);
+            $this->assertSame(200, $response->getStatusCode(), "$request $when: ".($response->exception?->getMessage() ?? substr($response->getContent(), 0, 200)));
+        }
     }
 
     private function image(string $name): UploadedFile
@@ -111,6 +140,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         // Three paid stops: the pickup carried to the hub and two deliveries. The hub is not one of them.
         $this->assertSame(11.25, (float) $offer->pay);
 
+        $this->everythingOpens('published');
         // --- Both drivers see the offer, without anything about the patients. ---
         foreach ([20, 21] as $driver) {
             $listed = $this->asDriver($driver)->getJson('/api/route-offers')->assertOk();
@@ -132,6 +162,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->asDispatch()->get('/route-offers')->assertOk()->assertSeeInOrder(['Brooklyn noon', 'Accepted', 'Taken by Dee Driver'], false);
         $this->assertSame(['Accepted', 'Accepted', 'Accepted'], $this->statusEverywhere($offer->id));
 
+        $this->everythingOpens('accepted');
         // --- The driver's manifest: one action at each stop, the patients now named, the hub last. ---
         $manifest = $this->asDriver()->getJson('/api/driver/manifest')->assertOk()->json();
         $this->assertSame([
@@ -159,6 +190,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->assertSame(0, DB::table('routes_priority')->where('type', 'pharmacy')->count());
         $this->assertSame(['In progress', 'In progress', 'In progress'], $this->statusEverywhere($offer->id));
 
+        $this->everythingOpens('collected');
         // --- Arrived works only near the stop. ---
         $this->asDriver()->postJson('/api/driver/arrived', ['type' => 'patient', 'id' => 102, 'latitude' => 40.6700, 'longitude' => -73.9500])->assertStatus(422)->assertJsonPath('arrived', false)->assertJsonPath('radius_feet', 120);
         $this->asDriver()->postJson('/api/driver/arrived', ['type' => 'patient', 'id' => 102, 'latitude' => 40.6601, 'longitude' => -73.9500])->assertOk()->assertJsonPath('arrived', true);
@@ -177,6 +209,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->assertSame([4, 4], [(int) $delivered->statuse_id, (int) $delivered->statuse_copay]);
         $this->assertSame([10, 0], [$this->asDriver()->getJson('/api/driver/manifest')->json('hand_in.cash'), $this->asDriver()->getJson('/api/driver/manifest')->json('hand_in.checks')]);
 
+        $this->everythingOpens('one delivered');
         // --- The same-day patient is not home: the driver reports it, dispatch approves the return. ---
         $report = $this->asDriver()->postJson('/api/orders/update_status', ['order_id' => (string) self::SAME_DAY, 'status_id' => 8, 'note' => 'Nobody answered, called twice'])->assertOk()->assertJsonPath('pending_approval', true);
         // Until dispatch approves, the stop is still the driver's to deliver.
@@ -187,6 +220,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $attempt = DB::table('order_exceptions')->where('order_id', self::SAME_DAY)->sole();
         $this->assertSame([20, 'Nobody answered, called twice', 'approved', 1], [(int) $attempt->driver_id, $attempt->driver_note, $attempt->status, (int) $attempt->reviewed_by]);
 
+        $this->everythingOpens('returning to the hub');
         // --- The final hub stop expects exactly the same-day and the next-day package, $10 cash and $0 checks. ---
         $manifest = $this->asDriver()->getJson('/api/driver/manifest')->assertOk()->json();
         $this->assertSame([['return_to_hub', [self::SAME_DAY, self::NEXT_DAY]]], array_map(fn (array $stop) => [$stop['action'], array_column($stop['packages'], 'order_id')], $manifest['stops']));
@@ -208,6 +242,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->assertSame(['Hub check-in: discrepancy', 'Hub check-in: discrepancy', 'Hub check-in: discrepancy'], $this->statusEverywhere($offer->id));
         $this->asDispatch()->post('/hub/checkout/20/set-aside', ['order_id' => 40])->assertSessionHas('success');
 
+        $this->everythingOpens('with a discrepancy');
         // --- A $5 cash handoff flags a discrepancy. ---
         $this->asDispatch()->post('/hub/checkout/20', ['cash_received' => '5', 'check_received' => '0'])->assertSessionHas('error', 'The route stays open: Cash: $10.00 expected, $5.00 handed in.');
         $this->assertSame(['accepted', 'review', '0'], [DB::table('route_offers')->value('status'), DB::table('driver_settlements')->value('status'), (string) DB::table('cash_log')->value('return')]);
@@ -221,6 +256,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->assertNotNull($closed->closed_at);
         $this->assertSame('1', (string) DB::table('cash_log')->value('return'));
 
+        $this->everythingOpens('closed');
         // --- Dispatch, the driver and the hub all show the route closed. ---
         $this->assertSame('Closed', $this->asDispatch()->get('/route-offers')->viewData('offers')->firstWhere('id', $offer->id)->standing['label']);
         $this->assertSame('Closed', $this->asDispatch()->get('/hub')->viewData('today')->firstWhere('id', $offer->id)->standing['label']);
