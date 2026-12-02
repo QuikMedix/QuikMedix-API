@@ -213,7 +213,8 @@ class FacilityOrderController extends Controller
                 Order::query()->where('id', $order_id)->update(['copay'=>($order->copay+$copay)]);
             }
         }
-        return redirect("orders/$pharmacy_id/facilitys_edit/$id_max");
+        // Nothing was sent to make an order from: back to the list without one.
+        return redirect(isset($id_max) ? "orders/$pharmacy_id/facilitys_edit/$id_max" : "orders/$pharmacy_id");
     }
 
     /**
