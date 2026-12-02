@@ -3,6 +3,7 @@
 use App\Http\Controllers\LexaAdminApiNoAuth;
 use App\Http\Controllers\DispatchingController;
 use App\Http\Controllers\HubController;
+use App\Http\Controllers\RouteBuilderController;
 use App\Http\Controllers\RouteOfferController;
 use App\Http\Controllers\RoutePlanningController;
 use App\Http\Controllers\RouteTemplatesController;
@@ -38,6 +39,8 @@ Route::middleware('role:superadmin,admin,dispadmin,logist,medic')->group(functio
 });
 
 Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
+    Route::get('/routes/create', [RouteBuilderController::class, 'create']);
+    Route::post('/routes/preview', [RouteBuilderController::class, 'preview']);
     Route::get('/route-offers', [RouteOfferController::class, 'index']);
     Route::post('/route-offers', [RouteOfferController::class, 'store']);
     Route::post('/route-offers/add', [RouteOfferController::class, 'addToRoute']);
@@ -46,4 +49,7 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::post('/hub/sort', [HubController::class, 'sort']);
     Route::get('/hub/checkout/{driver_id}', [HubController::class, 'checkout'])->whereNumber('driver_id');
     Route::post('/hub/checkout/{driver_id}', [HubController::class, 'settle'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}/scan', [HubController::class, 'receive'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}/set-aside', [HubController::class, 'setAside'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}/reconcile', [HubController::class, 'reconcile'])->whereNumber('driver_id');
 });

@@ -66,15 +66,15 @@ class DispatchZones
 
     /**
      * Brings the zone of every order still waiting for a driver up to date, for orders made
-     * before the zones were loaded and patients whose address changed since. Orders already in a
-     * route offer keep the zone they were offered in.
+     * before the zones were loaded and patients whose address changed since. Orders in a route
+     * that is on offer keep the zone they were offered in.
      *
      * @return int how many orders changed zone
      */
     public static function refreshWaitingOrders(): int
     {
         $offered = DB::table('route_offer_orders')->join('route_offers', 'route_offers.id', '=', 'route_offer_orders.route_offer_id')
-            ->where('route_offers.status', '!=', 'withdrawn')->pluck('route_offer_orders.order_id')->all();
+            ->where('route_offers.status', 'open')->pluck('route_offer_orders.order_id')->all();
         $orders = DB::table('orders')->join('users', 'users.id', '=', 'orders.user_id')
             ->whereIn('orders.statuse_id', self::WAITING)->whereNull('orders.driver_id')
             ->when($offered !== [], fn ($query) => $query->whereNotIn('orders.id', $offered))

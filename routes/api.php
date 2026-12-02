@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\RouteController;
+use App\Http\Controllers\Api\DriverRouteController;
 use App\Http\Controllers\Api\RefillController;
 use App\Http\Controllers\Api\RouteOfferController;
 use App\Http\Controllers\Api\PaymentController;
@@ -122,6 +123,8 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/driver/add_location', [DriverShiftController::class, 'storeLocation']);
     Route::get('/driver/qr', [DriverShiftController::class, 'qr']);
     Route::get('/driver/packages', [DeliveryController::class, 'packages']);
+    Route::get('/driver/manifest', [DriverRouteController::class, 'manifest']);
+    Route::post('/driver/arrived', [DriverRouteController::class, 'arrived']);
     Route::post('/update/device', [ProfileController::class, 'updateDevice']);
     Route::get('/driver/status', [DriverShiftController::class, 'status']);
     Route::get('/driver/status/start', [DriverShiftController::class, 'start']);

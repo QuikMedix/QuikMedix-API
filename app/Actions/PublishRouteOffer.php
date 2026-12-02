@@ -76,6 +76,9 @@ class PublishRouteOffer
             return $offer;
         });
         if ($offer !== null) {
+            // The miles and the time by road, the leg to the hub included. Asked outside the transaction: it can take seconds.
+            $estimate = RouteOffers::estimate(RouteOffers::plan(RouteOffers::freeOrders($offer->id), RouteOffers::hub($offer)));
+            $offer->update(['miles' => $estimate['miles'], 'minutes' => $estimate['minutes']]);
             $miles = $offer->miles === null ? '' : ', about '.round((float) $offer->miles).' miles';
             $body = "{$offer->stops} ".($offer->stops === 1 ? 'stop' : 'stops')."$miles, pays $".number_format((float) $offer->pay, 2).'. Open Available Routes to take it.';
             foreach (DB::table('users')->where('role', 'driver')->where('isactive', 1)->where('isblocked', 0)->whereNotNull('device_token')->get() as $driver) {

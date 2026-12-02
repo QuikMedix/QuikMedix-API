@@ -64,7 +64,8 @@ class AddToRoute
                 RouteStop::query()->whereIn('id', $stop['rows'])->update(['priority' => $base + $position]);
                 foreach ($stop['new'] as $orderId) {
                     RouteStop::query()->insert(['driver_id' => $driverId, 'order_id' => $orderId, 'type' => $stop['type'], 'type_id' => $stop['id'], 'priority' => $base + $position,
-                        'type_pay' => $pay->type_pay ?? 1, 'pay_value' => $pay->pay_value ?? -1]);
+                        // Pickups and deliveries are paid as the rest of the route is; the hub stop is not paid.
+                        ...($stop['type'] === 'office' ? RouteOffers::payFor('office') : ['type_pay' => $pay->type_pay ?? 1, 'pay_value' => $pay->pay_value ?? -1])]);
                 }
             }
             Order::query()->whereIn('id', $orders->pluck('id'))->update(['driver_id' => $driverId, 'ready' => '2']);

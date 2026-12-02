@@ -11,6 +11,16 @@
                     <div class="row">
                         <div class="col-xl-12">
                             <div class="card">
+                                <div class="card-body d-flex flex-wrap align-items-center">
+                                    <a href="/routes/create" class="btn btn-primary btn-lg waves-effect waves-light mr-3 mb-1" id="create-routes"><i class="mdi mdi-plus"></i> Create Routes</a>
+                                    <span class="text-muted mr-auto mb-1">Draw around the day's orders on the map, check the preview and publish the route for a driver to accept. To give work to one driver directly, use Drivers.</span>
+                                    <a href="/routes-drivers" class="btn btn-outline-secondary waves-effect mr-1 mb-1">Drivers</a>
+                                    <a href="/route-templates" class="btn btn-outline-secondary waves-effect mr-1 mb-1">Route Templates</a>
+                                    <a href="/delivery-calendar" class="btn btn-outline-secondary waves-effect mr-1 mb-1">Delivery Calendar</a>
+                                    <a href="/hub" class="btn btn-outline-secondary waves-effect mb-1">Hub</a>
+                                </div>
+                            </div>
+                            <div class="card">
                                 <div class="card-body">
                                     <x-flash-messages />
                                     @if ($errors->any())
@@ -170,7 +180,7 @@
 
                             <div class="card">
                                 <div class="card-body">
-                                    <h4 class="card-title">Route offers</h4>
+                                    <h4 class="card-title">Routes</h4>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead>
@@ -194,16 +204,16 @@
                                                     <td>{{ $offer->delivery_date ? date('m/d/Y', strtotime($offer->delivery_date)) : '' }}</td>
                                                     <td>{{ $offer->pickup_time }}</td>
                                                     <td>{{ $offer->stops }}@if($offer->orders_gone > 0)<br><span class="text-danger small">{{ $offer->orders_gone }} {{ $offer->orders_gone == 1 ? 'order has' : 'orders have' }} left this route since. Withdraw it and publish again to change what it pays.</span>@endif</td>
-                                                    <td>{{ $offer->miles === null ? '' : 'about '.round((float) $offer->miles) }}</td>
+                                                    <td>{{ $offer->miles === null ? '' : 'about '.round((float) $offer->miles) }}@if(($offer->minutes ?? null) !== null)<br><span class="small text-muted">{{ intdiv((int) $offer->minutes, 60) }} h {{ (int) $offer->minutes % 60 }} min</span>@endif</td>
                                                     <td>${{ number_format((float) $offer->pay, 2) }}</td>
                                                     <td>
+                                                        {{-- The same words the driver and the hub see. --}}
+                                                        <span class="badge badge-info" data-route-status="{{ $offer->standing['key'] }}">{{ $offer->standing['label'] }}</span>
                                                         @if($offer->status === 'open')
-                                                            <i class="mdi mdi-checkbox-blank-circle text-warning"></i> Offered to drivers
-                                                        @elseif($offer->status === 'accepted')
-                                                            <i class="mdi mdi-checkbox-blank-circle text-success"></i> Taken by {{ trim($offer->driver_name.' '.$offer->driver_last_name) ?: 'driver #'.$offer->driver_id }}
+                                                            <br><i class="mdi mdi-checkbox-blank-circle text-warning"></i> Offered to drivers
+                                                        @elseif($offer->driver_id)
+                                                            <br><i class="mdi mdi-checkbox-blank-circle text-success"></i> Taken by {{ trim($offer->driver_name.' '.$offer->driver_last_name) ?: 'driver #'.$offer->driver_id }}
                                                             <span class="text-muted small">{{ $offer->accepted_at ? \Illuminate\Support\Carbon::parse($offer->accepted_at)->format('m/d g:i A') : '' }}</span>
-                                                        @else
-                                                            <i class="mdi mdi-checkbox-blank-circle text-secondary"></i> Withdrawn
                                                         @endif
                                                     </td>
                                                     <td class="text-right">
@@ -212,8 +222,11 @@
                                                                 @csrf
                                                                 <button type="submit" class="btn btn-outline-danger btn-sm waves-effect">Withdraw</button>
                                                             </form>
-                                                        @elseif($offer->status === 'accepted')
+                                                        @elseif($offer->driver_id)
                                                             <a href="/routes-list/driver/{{ $offer->driver_id }}" class="btn btn-primary btn-sm waves-effect">Driver's route</a>
+                                                            @if($offer->status === 'accepted' && $offer->hub_office_id)
+                                                            <a href="/hub/checkout/{{ $offer->driver_id }}" class="btn btn-outline-primary btn-sm waves-effect">Hub check-in</a>
+                                                            @endif
                                                         @endif
                                                     </td>
                                                 </tr>

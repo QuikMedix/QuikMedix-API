@@ -384,8 +384,10 @@
                                             @if(Auth::user()->hasRole('medic'))
                                             <a href="/routes-drivers" class="dropdown-item">Drivers</a>
                                             @else
+                                            <a href="/route-offers" class="dropdown-item">Routes</a>
+                                            <a href="/routes/create" class="dropdown-item font-weight-bold">+ Create Routes</a>
+                                            <a href="/route-offers" class="dropdown-item">Route Offers</a>
                                             <a href="/routes-list" class="dropdown-item">Orders</a>
-                                            <a href="/routes-drivers" class="dropdown-item">Drivers</a>
                                             <a href="/routes-pharmacys" class="dropdown-item">
                                                 Pharmacies
                                                 @if($get_pharmacy_route>0)
@@ -394,11 +396,26 @@
                                             </a>
                                             <a href="/delivery-calendar" class="dropdown-item">Delivery Calendar</a>
                                             <a href="/route-templates" class="dropdown-item">Route Templates</a>
-                                            <a href="/route-offers" class="dropdown-item">Route Offers</a>
                                             <a href="/hub" class="dropdown-item">Hub</a>
                                             @endif
                                         </div>
                                     </li>
+                                    {{-- The drivers and their routes have a tab of their own: this is where dispatch gives work to one driver directly. --}}
+                                    @if(! Auth::user()->hasRole('medic'))
+                                    <li class="nav-item dropdown">
+                                        <a class="nav-link dropdown-toggle arrow-none" href="/routes-drivers" id="topnav-drivers" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                            <i class="ti-id-badge"></i>
+                                            <span>Drivers</span>
+                                        </a>
+                                        <div class="dropdown-menu dropdown-menu-left" aria-labelledby="topnav-drivers">
+                                            <a href="/routes-drivers" class="dropdown-item">Drivers and their routes</a>
+                                            @if(Auth::user()->can('admin'))
+                                            <a href="/settings/drivers" class="dropdown-item">Driver accounts</a>
+                                            @endif
+                                            <a href="/hub" class="dropdown-item">Hub check-in</a>
+                                        </div>
+                                    </li>
+                                    @endif
                                     <li class="nav-item dropdown">
                                         <a class="nav-link" href="/dispatching">
                                             <i class="ti-headphone-alt"></i>Dispatching 

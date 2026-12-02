@@ -28,22 +28,23 @@ class RouteOfferController extends Controller
             return $this->forbidden();
         }
         $offers = DB::table('route_offers')->join('dispatch_zones', 'dispatch_zones.id', '=', 'route_offers.dispatch_zone_id')
-            ->where(fn ($query) => $query->where('route_offers.status', RouteOffer::OPEN)
-                ->orWhere(fn ($mine) => $mine->where('route_offers.status', RouteOffer::ACCEPTED)->where('route_offers.driver_id', $request->user()->id)))
-            ->orderBy('route_offers.delivery_date')->orderBy('route_offers.id')
+            ->where('route_offers.status', RouteOffer::OPEN)->orderBy('route_offers.delivery_date')->orderBy('route_offers.id')
             ->get(['route_offers.*', 'dispatch_zones.name as zone_name', 'dispatch_zones.state as zone_state']);
         $open = [];
-        $mine = null;
         foreach ($offers as $offer) {
-            if ($offer->status === RouteOffer::OPEN) {
-                $orders = RouteOffers::freeOrders($offer->id);
-                if ($orders->isNotEmpty()) {
-                    $open[] = RouteOffers::forDriver($offer, $orders);
-                }
-            } elseif (AcceptRouteOffer::holdsUnfinishedOffer($request->user()->id, $offer->id)) {
-                $mine = ['id' => (int) $offer->id, 'code' => $offer->code, 'name' => ($offer->name ?? null) ?: $offer->zone_name, 'zone' => $offer->zone_name, 'stops' => (int) $offer->stops, 'pay' => (float) $offer->pay, 'pay_text' => '$'.number_format((float) $offer->pay, 2)];
+            $orders = RouteOffers::freeOrders($offer->id);
+            if ($orders->isNotEmpty()) {
+                $open[] = RouteOffers::forDriver($offer, $orders);
             }
         }
+        // The route this driver took and has not finished: with a hub, until the hub closes it.
+        $offer = RouteOffers::current($request->user()->id);
+        $mine = $offer === null ? null : [
+            'id' => (int) $offer->id, 'code' => $offer->code, 'name' => ($offer->name ?? null) ?: $offer->zone_name, 'zone' => $offer->zone_name, 'stops' => (int) $offer->stops,
+            'pay' => (float) $offer->pay, 'pay_text' => '$'.number_format((float) $offer->pay, 2),
+            // Where the route stands, in the words dispatch and the hub see.
+            'status' => RouteOffers::status($offer),
+        ];
 
         return response()->json(['offers' => $open, 'mine' => $mine, 'can_accept' => $mine === null]);
     }

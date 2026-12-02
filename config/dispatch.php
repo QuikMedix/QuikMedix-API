@@ -22,4 +22,9 @@ return [
     */
     'same_day_minimum' => (int) env('SAME_DAY_MINIMUM', 5),
 
+    /*
+    | How close to a stop, in feet, the driver has to be for Arrived to be accepted.
+    */
+    'arrive_radius_feet' => (int) env('ARRIVE_RADIUS_FEET', 120),
+
 ];

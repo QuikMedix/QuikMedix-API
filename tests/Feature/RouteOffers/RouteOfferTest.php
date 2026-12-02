@@ -419,7 +419,7 @@ class RouteOfferTest extends TestCase
         $this->asDriver(21)->getJson('/api/route-offers')->assertOk()->assertExactJson(['offers' => [], 'mine' => null, 'can_accept' => true]);
         $this->asDriver(20)->getJson('/api/route-offers')->assertOk()->assertExactJson([
             'offers' => [], 'can_accept' => false,
-            'mine' => ['id' => (int) $offer->id, 'code' => 'BK-1127-01', 'name' => 'Brooklyn', 'zone' => 'Brooklyn', 'stops' => 3, 'pay' => 11.25, 'pay_text' => '$11.25'],
+            'mine' => ['id' => (int) $offer->id, 'code' => 'BK-1127-01', 'name' => 'Brooklyn', 'zone' => 'Brooklyn', 'stops' => 3, 'pay' => 11.25, 'pay_text' => '$11.25', 'status' => ['key' => 'accepted', 'label' => 'Accepted']],
         ]);
     }
 

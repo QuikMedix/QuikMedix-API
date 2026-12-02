@@ -122,7 +122,8 @@ class ScanByDriver
             RouteStop::query()->insert($stop + ['type' => 'pharmacy', 'type_id' => $order->pharmacy_id, 'priority' => $after]);
             if ($leg === RouteOffers::TO_HUB) {
                 $last = $hubStop->priority ?? (int) RouteStop::query()->where('driver_id', $driver->id)->max('priority') + 1;
-                RouteStop::query()->insert($stop + ['type' => 'office', 'type_id' => $hubId, 'priority' => $last]);
+                // The trip back to the hub is not paid.
+                RouteStop::query()->insert(RouteOffers::payFor('office') + $stop + ['type' => 'office', 'type_id' => $hubId, 'priority' => $last]);
             } else {
                 // The next stop after this pickup: an order for today does not wait behind the rest of the route.
                 $existing = RouteStop::query()->where('driver_id', $driver->id)->where('type', 'patient')->where('type_id', $order->user_id)->first();
