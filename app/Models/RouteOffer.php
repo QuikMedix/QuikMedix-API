@@ -16,9 +16,12 @@ class RouteOffer extends Model
 
     public const WITHDRAWN = 'withdrawn';
 
+    /** Checked in at the hub and closed: packages and co-pays accounted for. */
+    public const CLOSED = 'closed';
+
     protected $guarded = [];
 
-    protected $casts = ['delivery_date' => 'date', 'accepted_at' => 'datetime'];
+    protected $casts = ['delivery_date' => 'date', 'accepted_at' => 'datetime', 'closed_at' => 'datetime'];
 
     public function zone(): BelongsTo
     {

@@ -20,7 +20,7 @@ class AcceptRouteOffer
 
     public const GONE = 'This route is no longer available.';
 
-    public const BUSY = 'Finish the route you already took before taking another.';
+    public const BUSY = 'Finish the route you already took, and check in at the hub to close it, before taking another.';
 
     /**
      * @return array{accepted: bool, message: string, orders: int}
@@ -57,7 +57,8 @@ class AcceptRouteOffer
                 $priority++;
                 foreach ($stop['orders'] as $orderId) {
                     // Flat rate, with the amount still to come: dispatch pays the offer's amount when it closes the route.
-                    $stops[] = ['driver_id' => $driverId, 'order_id' => $orderId, 'type' => $stop['type'], 'type_id' => $stop['id'], 'priority' => $priority, 'type_pay' => 1, 'pay_value' => -1];
+                    // The trip back to the hub is not paid: its stop carries a fixed amount of nothing.
+                    $stops[] = ['driver_id' => $driverId, 'order_id' => $orderId, 'type' => $stop['type'], 'type_id' => $stop['id'], 'priority' => $priority] + RouteOffers::payFor($stop['type']);
                 }
             }
             RouteStop::query()->insert($stops);
@@ -85,6 +86,11 @@ class AcceptRouteOffer
      */
     public static function holdsUnfinishedOffer(int $driverId, ?int $offerId = null): bool
     {
+        // A route that works from a hub is the driver's until the hub closes it: packages and co-pays are checked in first.
+        if ($offerId === null && RouteOffers::current($driverId) !== null) {
+            return true;
+        }
+
         return DB::table('route_offers')->where('route_offers.driver_id', $driverId)->where('route_offers.status', RouteOffer::ACCEPTED)
             ->when($offerId !== null, fn ($query) => $query->where('route_offers.id', $offerId))
             ->join('route_offer_orders', 'route_offer_orders.route_offer_id', '=', 'route_offers.id')
