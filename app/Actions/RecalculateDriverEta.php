@@ -8,6 +8,7 @@ use App\Models\DriverEta;
 use App\Support\HereMaps;
 use App\Support\PatientAddress;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Recalculates a driver's ETAs from their last shared location: asks HERE to route the remaining
@@ -81,6 +82,23 @@ class RecalculateDriverEta
         }
 
         return $distance;
+    }
+
+    /**
+     * The same, for a page or an app request that must not fail because the map service did.
+     * A failure is reported and the last good arrival times stay.
+     *
+     * @return float|false|null as handle(), or null when the map service failed
+     */
+    public function attempt(int|string|null $driverId, bool $force = false): float|false|null
+    {
+        try {
+            return $this->handle($driverId, $force);
+        } catch (Throwable $problem) {
+            report($problem);
+
+            return null;
+        }
     }
 
     /**

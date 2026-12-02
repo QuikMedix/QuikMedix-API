@@ -49,6 +49,11 @@ return [
         'token' => env('POSTMARK_TOKEN'),
     ],
 
+    // Road distances for Automate route on a driver's route page. Without a key, straight-line distances are used.
+    'openrouteservice' => [
+        'key' => env('OPENROUTESERVICE_KEY', '5b3ce3597851110001cf6248d92d4ca9f6b1425e8bd2527353e736b0'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

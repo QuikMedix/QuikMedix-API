@@ -158,7 +158,9 @@ class DispatchingController extends Controller
     {
 
         if ($request->input('eta_calculate') > 0) {
-            $recalculateEta->handle($driver_id);
+            if ($recalculateEta->attempt($driver_id) === null) {
+                return redirect()->back()->with('error', RoutePlanningController::ETA_FAILED);
+            }
 
             return redirect()->back()->with('success', 'Successfully the route ETA was updated.');
         }
