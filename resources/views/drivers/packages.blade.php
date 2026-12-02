@@ -284,7 +284,8 @@
                                         </form>
                                         @endif
                                         <div class="office_block">
-                                            <button class="btn btn-danger" onclick="window.close();">Close tab</button>
+                                            {{-- Closes the tab when a script opened it; reached by scanning in the same tab, it goes back to where the user was. --}}
+                                            <button type="button" class="btn btn-danger" data-close-tab="{{ Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin') ? '/hub' : '/' }}">Close</button>
                                         </div>
                                     </div>
                                 </div>
@@ -343,6 +344,7 @@
                     </div>
 @endsection
 @section('footerScript')
+    <script src="{{ URL::asset('/js/close-tab.js?v=1') }}"></script>
     <script>
         $(document).ready(function() {
             setInterval(() => $('#qr-code0').focus(), 1000);
