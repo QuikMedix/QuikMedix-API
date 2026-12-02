@@ -318,6 +318,8 @@ class RouteOffers
             'stops' => self::stopCount($orders),
             'orders' => $orders->count(),
             'miles' => $offer->miles === null ? null : (float) $offer->miles,
+            // About how long the route takes, the time at each stop and the leg to the hub included.
+            'minutes' => ($offer->minutes ?? null) === null ? null : (int) $offer->minutes,
             'pay' => (float) $offer->pay,
             'pay_text' => '$'.number_format((float) $offer->pay, 2),
             'note' => $offer->note,
