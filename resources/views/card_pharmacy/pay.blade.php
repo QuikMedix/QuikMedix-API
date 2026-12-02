@@ -223,7 +223,10 @@
     @csrf 
     <input type="hidden" name="card" required id="card-n">
     <input type="hidden" name="pay" value="1" required>
+    {{-- Paying an invoice names it; adding money to the balance has none. --}}
+    @isset($invoice)
     <input type="hidden" name="invoice_id" value="{{$invoice->id}}" required>
+    @endisset
     <label>Cardholder name</label>
     <input style="margin-bottom:10px;" type="text" id="cardholder-name" required name="name" placeholder="Cardholder name"/>
     <label>Billing ZIP</label>

@@ -1044,6 +1044,21 @@
         "2026-12-01 HubPagesTest: 14 tests, 185 assertions pass (8 of its own). Removing the cash comparison or the unexpected-package check fails 2 tests each. 2026-12-01 Full suite: 831 tests, 4889 assertions pass."
       ],
       "notes": "driver_settlements gained route_offer_id, expected, received, unexpected, discrepancies, zero_confirmed, closed_by, closed_at; status is open, review, settled or reconciled. The page was not opened in a browser. The older Scan label page still checks packages in the old way and is not tied to this check-in."
+    },
+    {
+      "id": "no-server-errors-sweep",
+      "priority": 50,
+      "area": "platform",
+      "title": "No dashboard page answers with a server error; a record that is not there says Not found",
+      "user_visible_behavior": "A page address with a number that is no record (a driver's route, dispatching or packages page, the edit page of an order, facility order, pharmacy, pharmacy staff, tariff map, plan, delivery area or admin area) answers Not found instead of 500. The refill payment page opens. An import or facility order sent with nothing in it returns to the orders list.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: every GET page of the dashboard as superadmin and as pharmacy staff, with ids that exist and with 999999; twelve named pages answer 404; a driver's pages and API addresses over forty mixes of odd route data; the acceptance run opens eighteen pages and addresses at seven stages."
+      ],
+      "evidence": [
+        "2026-12-01 NoServerErrorsTest: 7 tests, 42 assertions pass; with the controller and view fixes removed it fails and names the pages. 2026-12-01 Full suite: 839 tests, 5066 assertions pass."
+      ],
+      "notes": "The 500 the owner reported on /routes-list/driver/9 in production was not reproduced and is not explained by these fixes. Tests run on SQLite through Tests\\Support\\SpeaksMySql, which translates MySQL-only SQL; MySQL itself was not used. /pusher/beams-auth, /quickbook and /quickbook_callback are listed in the test as expected, with the reason."
     }
   ]
 }

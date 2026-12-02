@@ -64,6 +64,7 @@ class PlanController extends Controller
      */
     public function settingsPlansEdit($plan_id) {
         $plan = DB::table('plans')->where('id', $plan_id)->first();
+        abort_if($plan === null, 404, 'Tariff plan not found');
         $res_view = view('plans.form',['plan'=>$plan,'alert'=>'','title'=>'Tariff Plan Edit','br1'=>'Tariff','br2'=>'Tariff Plan Edit']);
         return $this->page(request(), $res_view);
     }

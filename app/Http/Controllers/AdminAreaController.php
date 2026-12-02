@@ -65,6 +65,7 @@ class AdminAreaController extends Controller
      */
     public function settingsAdminAreasEdit($admin_area_id) {
         $admin_area= DB::table('admin_areas')->where('id',$admin_area_id)->first();
+        abort_if($admin_area === null, 404, 'Admin zone not found');
         $admin_area_zones = DB::table('admin_area_zones')->where('admin_area_id',$admin_area_id)->pluck("area_id")->toArray();
         $admin_area_zones2 = DB::table('admin_area_zones')->where('admin_area_id','!=',$admin_area_id)->pluck("area_id")->toArray();
         $areas = DB::table('area')->whereNotIn('id',$admin_area_zones2)->get();

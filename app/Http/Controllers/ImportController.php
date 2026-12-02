@@ -314,6 +314,7 @@ class ImportController extends Controller
                 );
             }
         }
-        return redirect("orders/$pharmacy_id?added=$id_max");
+        // Nothing was sent to make an order from: back to the list without one.
+        return redirect(isset($id_max) ? "orders/$pharmacy_id?added=$id_max" : "orders/$pharmacy_id");
     }
 }

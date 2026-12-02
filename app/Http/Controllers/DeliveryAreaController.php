@@ -76,6 +76,7 @@ class DeliveryAreaController extends Controller
      */
     public function settingsStatesEdit($area_id) {
         $area = DB::table('area')->where('id', $area_id)->select('id','name','state','tariff',DB::raw('ST_AsText(polygon) as polygon'))->first();
+        abort_if($area === null, 404, 'Area not found');
         if(!empty($area->polygon)) {
             $polygon = $this->encodePolygon($area->polygon);
         } else {

@@ -213,7 +213,8 @@ class FacilityOrderController extends Controller
                 Order::query()->where('id', $order_id)->update(['copay'=>($order->copay+$copay)]);
             }
         }
-        return redirect("orders/$pharmacy_id/facilitys_edit/$id_max");
+        // Nothing was sent to make an order from: back to the list without one.
+        return redirect(isset($id_max) ? "orders/$pharmacy_id/facilitys_edit/$id_max" : "orders/$pharmacy_id");
     }
 
     /**
@@ -224,6 +225,7 @@ class FacilityOrderController extends Controller
         Gate::authorize('access-order', $order_id);
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id) || Auth::user()->hasAnyRole('logist'), 403, AccessMessages::NO_PERMISSION);
         $order = Order::query()->where('id', $order_id)->first();
+        abort_if($order === null, 404, 'Order not found');
         $rxs = Rx::query()->where('order_id', $order_id)->get();
         $users = DB::table('users')->where('role', 'user')->where('pharmacy_id', $pharmacy_id)->select('users.id','users.name','users.last_name','users.phone')->get();
         $facilitys = DB::table('users')->where('role', 'facility')->where('pharmacy_id', $pharmacy_id)->select('users.id','users.name','users.last_name','users.phone')->get();
