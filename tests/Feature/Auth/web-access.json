@@ -502,6 +502,11 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "GET /routes/create": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /search/json": {
         "login": "guest",
         "no permission": "logist sale driver user facility",
@@ -1031,6 +1036,11 @@
         "login": "guest",
         "refused": "medic",
         "no permission": "sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /routes/preview": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /settings/admin_areas/add": {

@@ -70,6 +70,7 @@ class RouteOfferController extends Controller
                 $offer->orders_gone = $offer->status === RouteOffer::OPEN ? $orderIds->count() - RouteOffers::freeOrders($offer->id)->count() : 0;
                 // What the route holds by delivery time, as the driver is told: "5 orders: 1 ASAP, 4 Next day".
                 $offer->contents = PickupSummary::of($orderIds)['contents'];
+                $offer->standing = RouteOffers::status($offer);
             });
 
         return $this->page($request, view('routes.offers', [
@@ -85,7 +86,7 @@ class RouteOfferController extends Controller
                 ->orderByDesc('route_offers.id')->get(['route_offers.id', 'route_offers.name', 'route_offers.code', 'users.name as driver_name', 'users.last_name as driver_last_name']),
             // The hubs a route can work from: orders checked in at one are delivered from it, and next-day orders collected are brought to it.
             'hubs' => DB::table('offices')->orderBy('id')->get(['id', 'name']),
-            'title' => 'Route Offers', 'br1' => 'Routes', 'br2' => 'Route Offers',
+            'title' => 'Routes', 'br1' => 'Routes', 'br2' => 'Routes',
         ]));
     }
 

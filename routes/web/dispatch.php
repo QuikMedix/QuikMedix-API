@@ -3,6 +3,7 @@
 use App\Http\Controllers\LexaAdminApiNoAuth;
 use App\Http\Controllers\DispatchingController;
 use App\Http\Controllers\HubController;
+use App\Http\Controllers\RouteBuilderController;
 use App\Http\Controllers\RouteOfferController;
 use App\Http\Controllers\RoutePlanningController;
 use App\Http\Controllers\RouteTemplatesController;
@@ -38,6 +39,8 @@ Route::middleware('role:superadmin,admin,dispadmin,logist,medic')->group(functio
 });
 
 Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
+    Route::get('/routes/create', [RouteBuilderController::class, 'create']);
+    Route::post('/routes/preview', [RouteBuilderController::class, 'preview']);
     Route::get('/route-offers', [RouteOfferController::class, 'index']);
     Route::post('/route-offers', [RouteOfferController::class, 'store']);
     Route::post('/route-offers/add', [RouteOfferController::class, 'addToRoute']);
