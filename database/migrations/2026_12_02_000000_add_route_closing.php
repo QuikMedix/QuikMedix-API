@@ -53,6 +53,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('stop_arrivals');
+        if (Schema::hasIndex('driver_settlements', ['route_offer_id'])) {
+            Schema::table('driver_settlements', fn (Blueprint $table) => $table->dropIndex(['route_offer_id']));
+        }
         foreach (['route_offers' => ['minutes', 'closed_at', 'closed_by'], 'driver_settlements' => ['route_offer_id', 'expected', 'received', 'unexpected', 'discrepancies', 'zero_confirmed', 'closed_by', 'closed_at']] as $name => $columns) {
             foreach ($columns as $column) {
                 if (Schema::hasColumn($name, $column)) {
