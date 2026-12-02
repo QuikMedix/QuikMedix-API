@@ -104,6 +104,7 @@ class PharmacyUserController extends Controller
     public function pharmacyUsersEdit($pharmacy_id,$user_id) {
         abort_unless(Auth::user()->hasRole('medic') && Auth::user()->pharmacy_id==$pharmacy_id && User::query()->where('id', $user_id)->where('pharmacy_id', $pharmacy_id)->exists()  || (Auth::user()->can('admin')), 403, AccessMessages::NO_PERMISSION);
         $user = DB::table('users')->where('id', $user_id)->first();
+        abort_if($user === null, 404, 'User not found');
         $user_actions = ActionLog::query()->where('user_id', $user_id)->get();
         $pharmacys = Pharmacy::query()->get();
         $res_view = view('pharmacy.user_edit',['user'=> $user, 'user_actions'=>$user_actions, 'pharmacys'=>$pharmacys, 'title'=>'User Edit','br1'=>'Pharmacy','br2'=>'Users','br3'=>'User Edit','alert'=>'']);

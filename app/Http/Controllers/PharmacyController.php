@@ -136,6 +136,7 @@ class PharmacyController extends Controller
      */
     public function pharmacysListEdit($pharmacy_id) {
         $pharmacy = DB::table('pharmacys')->where('id', $pharmacy_id)->first();
+        abort_if($pharmacy === null, 404, 'Pharmacy not found');
         if(!empty($pharmacy->schedule)){
             $pharmacy->schedule=json_decode($pharmacy->schedule);
         }
@@ -442,6 +443,7 @@ class PharmacyController extends Controller
      */
     public function pharmacysTariffMap($pharmacy_id) {
         $pharmacy = Pharmacy::query()->where('id', $pharmacy_id)->first();
+        abort_if($pharmacy === null, 404, 'Pharmacy not found');
         $pharmacy_areas = Pharmacy::query()->where('id', $pharmacy_id)->get();
         $pharmacy_plan = Plan::query()->where('id', $pharmacy->plan_id)->first();
         $polygons = Area::query()->join('pharmacy_areas','pharmacy_areas.area_id',"=","area.id")->where('pharmacy_areas.pharmacy_id',$pharmacy_id)->select('area.name',DB::raw('ST_AsText(area.polygon) as polygon'),'pharmacy_areas.type')->get();

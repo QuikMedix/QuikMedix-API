@@ -88,6 +88,7 @@ class DriverController extends Controller
      */
     public function driversPackages($user_id) {
         $driver = DB::table('users')->where('id', $user_id)->first();
+        abort_if($driver === null, 404, 'Driver not found');
         if((Auth::user()->can('admin'))) {
             $routes_priority0 = DB::table('routes_priority')->select("driver_id", DB::raw("GROUP_CONCAT(order_id SEPARATOR ',') as order_id"), "type", "type_id", "priority")->where('driver_id', $user_id)->where('type', 'office')->where('type_id', Auth::user()->office_id)->groupBy("type","type_id","driver_id", "priority")->orderBy("priority","asc")->first();
             if(empty($routes_priority0)) {
