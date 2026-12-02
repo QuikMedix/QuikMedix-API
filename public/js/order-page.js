@@ -50,19 +50,32 @@ if (orderPage.hasDriver) {
         }, 300);
     });
 }
+// Whether a "lat,lng" pair was read into two numbers. A patient or pharmacy saved without
+// coordinates is left off the map; before, it stopped the map and the markers after it.
+function isPlace(latlng) {
+    return Array.isArray(latlng) && Number.isFinite(latlng[0]) && Number.isFinite(latlng[1]);
+}
 $(document).ready(function() {
-    var map = L.map(document.getElementById("map")).setView(UserLatlng, 13);
+    var center = isPlace(UserLatlng) ? UserLatlng : (isPlace(PharmasyLatlng) ? PharmasyLatlng : null);
+    if (!center) {
+        return;
+    }
+    var map = L.map(document.getElementById("map")).setView(center, 13);
     L.tileLayer(hereTileUrl).addTo(map);
-    var marker = L.marker(UserLatlng,{
-        icon: customIconUser(orderPage.id),
-    }).addTo(map);
-    marker = L.marker(PharmasyLatlng,{
-        icon: customPharmasyIcon(),
-    }).addTo(map);
-    if (orderPage.hasDriverPosition) {
-    marker = L.marker(DriverLatlng,{
-        icon: customIconDriver(),
-    }).addTo(map);
+    if (isPlace(UserLatlng)) {
+        L.marker(UserLatlng,{
+            icon: customIconUser(orderPage.id),
+        }).addTo(map);
+    }
+    if (isPlace(PharmasyLatlng)) {
+        L.marker(PharmasyLatlng,{
+            icon: customPharmasyIcon(),
+        }).addTo(map);
+    }
+    if (orderPage.hasDriverPosition && isPlace(DriverLatlng)) {
+        L.marker(DriverLatlng,{
+            icon: customIconDriver(),
+        }).addTo(map);
     }
 });
 function customIconUser(text='') {

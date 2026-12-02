@@ -421,7 +421,6 @@ label {
                     </div>
 @endsection
 @section('footerScript')
-<script src="{{ URL::asset('/js/bootstrap.bundle.min.js')}}"></script>
 <script src="{{ URL::asset('/js/bootstrap-datepicker.min.js')}}"></script>
 <script src="{{ URL::asset('/js/select2.min.js')}}"></script>
 <script src="{{ URL::asset('/js/jquery.bootstrap-touchspin.min.js')}}"></script>

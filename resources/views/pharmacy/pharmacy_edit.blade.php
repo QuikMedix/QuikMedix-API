@@ -449,6 +449,8 @@
                                 </div>
                             </div>
                         </div>
+                        {{-- The form opened in the first card takes in every field down to Save. Left open, it swallowed the forms after it on the page, the Scan label box among them. --}}
+                        </form>
 
                         <!-- end col -->
                     </div>

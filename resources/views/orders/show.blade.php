@@ -1306,8 +1306,7 @@ of coverage and/or violation of a policy condition due to the actions or conduct
         'cssUrl' => asset('css'),
     ]) }};
 </script>
-<script src="{{ URL::asset('/js/order-page.js?v=1') }}"></script>
-<script src="{{ URL::asset('/js/bootstrap.bundle.min.js')}}"></script>
+<script src="{{ URL::asset('/js/order-page.js?v=2') }}"></script>
 <script src="{{ URL::asset('/js/sweetalert2.min.js')}}"></script>
 <script>
     $("#ajax-alert").click(function(){

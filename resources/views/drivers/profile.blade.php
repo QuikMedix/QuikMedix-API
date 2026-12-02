@@ -273,7 +273,6 @@
 @endsection
 
 @section('footerScript')
-<script src="{{ URL::asset('/js/bootstrap.bundle.min.js')}}"></script>
 <script>
     $('#exampleModalScrollableOpen').on('click',function(){
         if($('#date_stat').val()!=''){

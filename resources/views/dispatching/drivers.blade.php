@@ -318,7 +318,6 @@
     $initialOrder = $orders->first();
     $initialOrderId = $initialOrder ? str_replace(',', '', $initialOrder->order_id) : null;
 @endphp
-<script src="{{ URL::asset('/js/bootstrap.bundle.min.js')}}"></script>
 <script src="{{ URL::asset('/js/bootstrap-datepicker.min.js')}}"></script>
 <script src="{{ URL::asset('/js/select2.min.js')}}"></script>
 <script src="{{ URL::asset('/js/jquery.bootstrap-touchspin.min.js')}}"></script>
