@@ -68,21 +68,26 @@ class Notifications
         if (!config('services.beams.instance_id') || !config('services.beams.secret_key')) {
             return;
         }
-        $beamsClient = new PushNotifications([
-            'instanceId' => config('services.beams.instance_id'),
-            'secretKey' => config('services.beams.secret_key'),
-        ]);
-        $beamsClient->publishToUsers($user_id,
-            [
-                "web" => array(
-                    "notification" => array(
-                        "title" => $title,
-                        "body" => $body,
-                        "icon" => asset('images/branding/quikmedix-icon-192.png?v=transparent-1'),
-                        "deep_link" => $url
+        try {
+            $beamsClient = new PushNotifications([
+                'instanceId' => config('services.beams.instance_id'),
+                'secretKey' => config('services.beams.secret_key'),
+            ]);
+            $beamsClient->publishToUsers($user_id,
+                [
+                    "web" => array(
+                        "notification" => array(
+                            "title" => $title,
+                            "body" => $body,
+                            "icon" => asset('images/branding/quikmedix-icon-192.png?v=transparent-1'),
+                            "deep_link" => $url
+                        )
                     )
-                )
-            ]
-        );
+                ]
+            );
+        } catch (\Throwable $problem) {
+            // The notice is saved for the bell either way; the action that sent it must not fail with the push service.
+            report($problem);
+        }
     }
 }
