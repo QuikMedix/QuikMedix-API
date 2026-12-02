@@ -51,17 +51,49 @@
 
                             <div class="card">
                                 <div class="card-body">
-                                    <h4 class="card-title">Driver check-out</h4>
-                                    <p class="text-muted">Drivers who still have packages to hand in at the hub, or co-pays they collected. Scan their returned packages in with Scan label as usual, then open the check-out to settle the cash and checks.</p>
+                                    <h4 class="card-title">Routes</h4>
+                                    <p class="text-muted">Where each route that works from the hub stands. Dispatch and the driver see the same words.</p>
+                                    <div class="table-responsive">
+                                        <table class="table table-striped mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Route</th>
+                                                    <th>Delivery day</th>
+                                                    <th>Driver</th>
+                                                    <th>Status</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse($today as $route)
+                                                <tr data-route="{{ $route->id }}">
+                                                    <td><strong>{{ $route->name ?: $route->code }}</strong> <span class="text-muted">{{ $route->code }}</span></td>
+                                                    <td>{{ $route->delivery_date ? date('m/d/Y', strtotime($route->delivery_date)) : '' }}</td>
+                                                    <td>@if($route->driver_id)<a href="/hub/checkout/{{ $route->driver_id }}">{{ trim($route->driver_name.' '.$route->driver_last_name) }}</a>@else<span class="text-muted">Not taken yet</span>@endif</td>
+                                                    <td><span class="badge badge-info" data-route-status="{{ $route->standing['key'] }}">{{ $route->standing['label'] }}</span></td>
+                                                </tr>
+                                                @empty
+                                                <tr>
+                                                    <td colspan="4" class="text-center text-muted">No route works from the hub right now.</td>
+                                                </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-body">
+                                    <h4 class="card-title">Driver check-in</h4>
+                                    <p class="text-muted">Drivers on a route that ends at the hub, or holding packages or co-pays. Open the check-in to scan each package received and enter the cash and checks handed over. The route closes when it all matches.</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead>
                                                 <tr>
                                                     <th>Driver</th>
-                                                    <th>Packages to hand in</th>
-                                                    <th>Stops not done</th>
-                                                    <th>Cash owed</th>
-                                                    <th>Checks owed</th>
+                                                    <th>Packages expected back</th>
+                                                    <th>Cash expected</th>
+                                                    <th>Checks expected</th>
                                                     <th class="text-right">Action</th>
                                                 </tr>
                                             </thead>
@@ -69,15 +101,14 @@
                                                 @forelse($drivers as $driver)
                                                 <tr>
                                                     <td>{{ trim($driver->name.' '.$driver->last_name) }}</td>
-                                                    <td>{{ count($driver->checkout['to_return']) }}</td>
-                                                    <td>{{ count($driver->checkout['to_deliver']) + count($driver->checkout['to_collect']) }}</td>
+                                                    <td>{{ count($driver->checkout['expected']) }}@if($driver->checkout['expected'] !== []) <span class="text-muted">(@foreach($driver->checkout['expected'] as $package)#{{ $package['order_id'] }}@if(! $loop->last), @endif @endforeach)</span>@endif</td>
                                                     <td>${{ number_format($driver->checkout['cash_expected'], 2) }}</td>
                                                     <td>${{ number_format($driver->checkout['check_expected'], 2) }}</td>
-                                                    <td class="text-right"><a href="/hub/checkout/{{ $driver->id }}" class="btn btn-primary btn-sm waves-effect">Check out</a></td>
+                                                    <td class="text-right"><a href="/hub/checkout/{{ $driver->id }}" class="btn btn-primary btn-sm waves-effect">Check in</a></td>
                                                 </tr>
                                                 @empty
                                                 <tr>
-                                                    <td colspan="6" class="text-center text-muted">No driver has anything to hand in.</td>
+                                                    <td colspan="5" class="text-center text-muted">No driver has anything to hand in.</td>
                                                 </tr>
                                                 @endforelse
                                             </tbody>
@@ -89,7 +120,7 @@
                             @if($reviews->isNotEmpty())
                             <div class="card">
                                 <div class="card-body">
-                                    <h4 class="card-title">Check-outs for a manager to review</h4>
+                                    <h4 class="card-title">Check-ins with a difference, for a manager</h4>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead>

@@ -767,6 +767,22 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "POST /hub/checkout/1/reconcile": {
+        "login": "guest",
+        "refused": "logist",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/checkout/1/scan": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/checkout/1/set-aside": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "POST /hub/sort": {
         "login": "guest",
         "no permission": "medic sale driver user facility",

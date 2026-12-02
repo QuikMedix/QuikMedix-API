@@ -46,4 +46,7 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::post('/hub/sort', [HubController::class, 'sort']);
     Route::get('/hub/checkout/{driver_id}', [HubController::class, 'checkout'])->whereNumber('driver_id');
     Route::post('/hub/checkout/{driver_id}', [HubController::class, 'settle'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}/scan', [HubController::class, 'receive'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}/set-aside', [HubController::class, 'setAside'])->whereNumber('driver_id');
+    Route::post('/hub/checkout/{driver_id}/reconcile', [HubController::class, 'reconcile'])->whereNumber('driver_id');
 });

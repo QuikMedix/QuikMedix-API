@@ -3,6 +3,10 @@
 @section('title') {{ $title }} @endsection
 
 @section('content')
+                    @php
+                        $name = trim($driver->name.' '.$driver->last_name);
+                        $money = fn ($amount) => '$'.number_format((float) $amount, 2);
+                    @endphp
                     <div class="row">
                         <div class="col-xl-12">
                             <div class="card">
@@ -11,74 +15,136 @@
                                     @if ($errors->any())
                                         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
                                     @endif
-                                    <h4 class="card-title">Check out {{ trim($driver->name.' '.$driver->last_name) }}</h4>
-                                    <p class="text-muted">Delivered today: {{ $checkout['delivered'] }}. Packages scanned in at the hub: {{ $checkout['returned'] }}.</p>
+                                    <h4 class="card-title">Check in {{ $name }}</h4>
+                                    @if($checkout['route'])
+                                    <p>Route <strong>{{ $checkout['route']->name ?: $checkout['route']->code }}</strong> <span class="text-muted">{{ $checkout['route']->code }}</span>
+                                        <span class="badge badge-info" data-route-status="{{ $checkout['status']['key'] }}">{{ $checkout['status']['label'] }}</span></p>
+                                    @else
+                                    <p class="text-muted">This driver is not on a route from Routes. Packages and co-pays can still be checked in.</p>
+                                    @endif
 
-                                    @foreach(['to_return' => ['Packages missing: expected at the hub and not scanned in', 'text-danger'], 'to_deliver' => ['Deliveries not done', 'text-warning'], 'to_collect' => ['Pickups not done', 'text-warning']] as $key => [$heading, $colour])
-                                    @if($checkout[$key] !== [])
-                                    <h5 class="{{ $colour }} mt-3">{{ $heading }}: {{ count($checkout[$key]) }}</h5>
+                                    @if($checkout['discrepancies'] !== [])
+                                    <div class="alert alert-danger" role="alert">
+                                        <strong>The route stays open until this is settled:</strong>
+                                        <ul class="mb-0">
+                                            @foreach($checkout['discrepancies'] as $problem)<li>{{ $problem }}</li>@endforeach
+                                        </ul>
+                                    </div>
+                                    @endif
+
+                                    <h5 class="mt-3">Packages expected back: {{ count($checkout['expected']) }}</h5>
+                                    <p class="text-muted">Scan each package the driver hands over. A package is received when all its bags are scanned; a bag scanned twice counts once.</p>
+                                    <form method="post" action="/hub/checkout/{{ $driver->id }}/scan" class="form-inline mb-3" autocomplete="off">
+                                        @csrf
+                                        <input type="text" name="code" class="form-control mr-2" style="width: 320px;" placeholder="Scan a package" aria-label="Package code" autofocus>
+                                        <button type="submit" class="btn btn-primary waves-effect">Receive</button>
+                                    </form>
+                                    @if($checkout['expected'] !== [])
                                     <div class="table-responsive">
                                         <table class="table table-sm mb-0">
                                             <thead>
                                                 <tr>
-                                                    <th>Order</th>
-                                                    <th>Bags</th>
+                                                    <th>Package</th>
+                                                    <th>Service</th>
+                                                    <th>Why it comes back</th>
                                                     <th>Pharmacy</th>
                                                     <th>Patient</th>
-                                                    <th>Status</th>
-                                                    <th>Why</th>
+                                                    <th>Bags scanned</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach($checkout[$key] as $package)
-                                                <tr>
-                                                    <td>#{{ $package['order_id'] }}</td>
-                                                    <td>{{ $package['bags'] }}</td>
+                                                @foreach($checkout['expected'] as $package)
+                                                <tr data-expected="{{ $package['order_id'] }}">
+                                                    <td class="font-weight-bold">#{{ $package['order_id'] }}</td>
+                                                    <td>{{ $package['service'] }}@if($package['fridge']) <span class="badge badge-info">Refrigerated</span>@endif</td>
+                                                    <td>{{ $package['reason'] }}</td>
                                                     <td>{{ $package['pharmacy'] }}</td>
                                                     <td>{{ $package['patient'] }}</td>
-                                                    <td>{{ $package['status'] }}</td>
-                                                    <td>{{ $key === 'to_return' ? $package['reason'] : '' }}</td>
+                                                    <td>{{ $package['scanned_bags'] }} of {{ $package['bags'] }}</td>
                                                 </tr>
                                                 @endforeach
                                             </tbody>
                                         </table>
                                     </div>
+                                    @else
+                                    <p class="text-success font-weight-bold">No package is expected from this driver.</p>
                                     @endif
-                                    @endforeach
-                                    @if($checkout['to_return'] === [] && $checkout['to_deliver'] === [] && $checkout['to_collect'] === [])
-                                        <p class="text-success font-weight-bold">Every package is accounted for.</p>
+                                    @if($checkout['received'] !== [])
+                                    <p class="mt-2">Received in this check-in: @foreach($checkout['received'] as $id)<span class="badge badge-success mr-1" data-received="{{ $id }}">#{{ $id }}</span>@endforeach</p>
                                     @endif
 
-                                    <h5 class="mt-4">Co-pays to hand in</h5>
-                                    <p class="text-muted">Cash and checks are counted apart. If less is handed in than was collected, the check-out goes to a manager; nothing is taken from the driver's pay here.</p>
-                                    <form method="POST" action="/hub/checkout/{{ $driver->id }}">
+                                    @if($checkout['unexpected'] !== [])
+                                    <h5 class="text-danger mt-3">Scanned but not this driver's: {{ count($checkout['unexpected']) }}</h5>
+                                    <p class="text-muted">Nothing was received for these. Put each aside to carry on.</p>
+                                    @foreach($checkout['unexpected'] as $scan)
+                                    <form method="post" action="/hub/checkout/{{ $driver->id }}/set-aside" class="form-inline mb-1">
                                         @csrf
-                                        <div class="form-row align-items-end">
+                                        <input type="hidden" name="order_id" value="{{ $scan['order_id'] }}">
+                                        <span class="font-weight-bold mr-2" data-unexpected="{{ $scan['order_id'] }}">Package #{{ $scan['order_id'] }}</span>
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm waves-effect">Set aside</button>
+                                    </form>
+                                    @endforeach
+                                    @endif
+
+                                    @if($checkout['to_collect'] !== [])
+                                    <p class="text-muted mt-3">Never collected, and released to wait for a driver when the route closes: @foreach($checkout['to_collect'] as $id)#{{ $id }} @endforeach</p>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="card">
+                                <div class="card-body">
+                                    <h4 class="card-title">Co-pays to hand in</h4>
+                                    <p>Cash expected: <strong data-cash-expected>{{ $money($checkout['cash_expected']) }}</strong>. Checks expected: <strong data-check-expected>{{ $money($checkout['check_expected']) }}</strong>.</p>
+                                    <form method="post" action="/hub/checkout/{{ $driver->id }}">
+                                        @csrf
+                                        <div class="form-row">
                                             <div class="form-group col-md-3">
-                                                <label for="cash-received">Cash received (collected: ${{ number_format($checkout['cash_expected'], 2) }})</label>
-                                                <input type="number" name="cash_received" id="cash-received" value="{{ old('cash_received', number_format($checkout['cash_expected'], 2, '.', '')) }}" min="0" step="0.01" required class="form-control">
+                                                <label for="cash_received">Cash handed in ($)</label>
+                                                <input type="number" step="0.01" min="0" class="form-control" id="cash_received" name="cash_received" value="{{ old('cash_received') }}" required>
                                             </div>
                                             <div class="form-group col-md-3">
-                                                <label for="check-received">Checks received (collected: ${{ number_format($checkout['check_expected'], 2) }})</label>
-                                                <input type="number" name="check_received" id="check-received" value="{{ old('check_received', number_format($checkout['check_expected'], 2, '.', '')) }}" min="0" step="0.01" required class="form-control">
+                                                <label for="check_received">Checks handed in ($)</label>
+                                                <input type="number" step="0.01" min="0" class="form-control" id="check_received" name="check_received" value="{{ old('check_received') }}" required>
                                             </div>
-                                            <div class="form-group col-md-4">
-                                                <label for="checkout-note">Note</label>
-                                                <input type="text" name="note" id="checkout-note" value="{{ old('note') }}" maxlength="500" class="form-control">
-                                            </div>
-                                            <div class="form-group col-md-2">
-                                                <button type="submit" class="btn btn-success btn-block waves-effect">Check out</button>
+                                            <div class="form-group col-md-6">
+                                                <label for="note">Note (optional)</label>
+                                                <input type="text" class="form-control" id="note" name="note" maxlength="500" value="{{ old('note') }}">
                                             </div>
                                         </div>
+                                        @if($checkout['nothing_expected'])
+                                        <div class="form-check mb-3">
+                                            <input type="checkbox" class="form-check-input" id="confirm_zero" name="confirm_zero" value="1">
+                                            <label class="form-check-label" for="confirm_zero">I confirm {{ $name }} has no packages, no cash and no checks to hand in.</label>
+                                        </div>
+                                        @endif
+                                        <button type="submit" class="btn btn-primary waves-effect waves-light">Confirm the handoff and close the route</button>
+                                        <span class="text-muted ml-2">It closes only when every package is scanned in and both amounts match. A difference is never taken from the driver's pay here.</span>
                                     </form>
 
-                                    @if($history->isNotEmpty())
-                                    <h5 class="mt-4">Earlier check-outs</h5>
+                                    @if($checkout['discrepancies'] !== [] && $canReconcile)
+                                    <hr>
+                                    <h5>Close with the difference</h5>
+                                    <p class="text-muted">For a manager, once the difference is settled another way. It stays on record.</p>
+                                    <form method="post" action="/hub/checkout/{{ $driver->id }}/reconcile" class="form-inline">
+                                        @csrf
+                                        <input type="text" name="reconcile_note" class="form-control mr-2" style="width: 420px;" maxlength="400" placeholder="How the difference was settled" aria-label="How the difference was settled" required>
+                                        <button type="submit" class="btn btn-outline-danger waves-effect">Reconcile and close</button>
+                                    </form>
+                                    @endif
+                                </div>
+                            </div>
+
+                            @if($history->isNotEmpty())
+                            <div class="card">
+                                <div class="card-body">
+                                    <h4 class="card-title">Earlier check-ins</h4>
                                     <div class="table-responsive">
                                         <table class="table table-sm mb-0">
                                             <thead>
                                                 <tr>
-                                                    <th>When</th>
+                                                    <th>Closed</th>
+                                                    <th>By</th>
                                                     <th>Cash</th>
                                                     <th>Checks</th>
                                                     <th>Packages missing</th>
@@ -87,23 +153,23 @@
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach($history as $settlement)
+                                                @foreach($history as $row)
                                                 <tr>
-                                                    <td>{{ \Illuminate\Support\Carbon::parse($settlement->created_at)->format('m/d/Y g:i A') }}</td>
-                                                    <td>${{ number_format((float) $settlement->cash_received, 2) }} of ${{ number_format((float) $settlement->cash_expected, 2) }}</td>
-                                                    <td>${{ number_format((float) $settlement->check_received, 2) }} of ${{ number_format((float) $settlement->check_expected, 2) }}</td>
-                                                    <td>{{ $settlement->packages_missing }}</td>
-                                                    <td>{{ $settlement->status === 'settled' ? 'Settled' : 'For review' }}</td>
-                                                    <td>{{ $settlement->note }}</td>
+                                                    <td>{{ \Illuminate\Support\Carbon::parse($row->closed_at ?? $row->created_at)->format('m/d/Y g:i A') }}</td>
+                                                    <td>{{ trim($row->closed_by_name.' '.$row->closed_by_last_name) }}</td>
+                                                    <td>{{ $money($row->cash_received) }} of {{ $money($row->cash_expected) }}</td>
+                                                    <td>{{ $money($row->check_received) }} of {{ $money($row->check_expected) }}</td>
+                                                    <td>{{ $row->packages_missing }}</td>
+                                                    <td>@if($row->status === 'settled')<span class="badge badge-success">Matched</span>@else<span class="badge badge-warning">Reconciled</span>@endif</td>
+                                                    <td>{{ $row->note }}</td>
                                                 </tr>
                                                 @endforeach
                                             </tbody>
                                         </table>
                                     </div>
-                                    @endif
-                                    <p class="mt-3 mb-0"><a href="/hub">Back to the hub</a></p>
                                 </div>
                             </div>
+                            @endif
                         </div>
                     </div>
 @endsection
