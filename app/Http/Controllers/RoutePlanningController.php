@@ -386,6 +386,7 @@ class RoutePlanningController extends Controller
      */
     private function confirmOrder(Request $request, $driver_id)
     {
+        abort_unless(DB::table('orders')->where('id', $request->input('confirm_order_id'))->exists(), 404, 'Order not found');
         Order::query()->where('id', $request->input('confirm_order_id'))->update(['driver_id'=>$driver_id,'statuse_id'=>'2','ready'=>'2']);
         $order = DB::table('orders')->where('id', $request->input('confirm_order_id'))->first();
         $types = ["pharmacy","patient"];

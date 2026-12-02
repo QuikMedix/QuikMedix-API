@@ -243,4 +243,11 @@ class AutomateDriverRouteTest extends TestCase
         $this->actingAs(User::findOrFail(1))->withSession(['user_2fa' => 1])->from('/back')
             ->post('/routes-list/driver/'.self::DRIVER, ['eta_calculate' => 1])->assertRedirect('/back')->assertSessionHas('success');
     }
+
+    public function test_adding_an_order_that_does_not_exist_to_the_route_says_not_found(): void
+    {
+        $this->app['auth']->forgetGuards();
+
+        $this->actingAs(User::findOrFail(1))->withSession(['user_2fa' => 1])->post('/routes-list/driver/'.self::DRIVER, ['confirm_order_id' => 999])->assertNotFound();
+    }
 }
