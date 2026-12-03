@@ -1058,7 +1058,22 @@
       "evidence": [
         "2026-12-01 NoServerErrorsTest: 7 tests, 42 assertions pass; with the controller and view fixes removed it fails and names the pages. 2026-12-01 Full suite: 839 tests, 5066 assertions pass."
       ],
-      "notes": "The 500 the owner reported on /routes-list/driver/9 in production was not reproduced and is not explained by these fixes. Tests run on SQLite through Tests\\Support\\SpeaksMySql, which translates MySQL-only SQL; MySQL itself was not used. /pusher/beams-auth, /quickbook and /quickbook_callback are listed in the test as expected, with the reason."
+      "notes": "The 500 the owner reported on /routes-list/driver/9 came from the Automate route button, not from opening the page; see automate-route-without-the-road-service. Tests run on SQLite through Tests\\Support\\SpeaksMySql, which translates MySQL-only SQL; MySQL itself was not used. /pusher/beams-auth, /quickbook and /quickbook_callback are listed in the test as expected, with the reason."
+    },
+    {
+      "id": "automate-route-without-the-road-service",
+      "priority": 51,
+      "area": "dispatch",
+      "title": "Automate route gives a route whatever the road distance service answers",
+      "user_visible_behavior": "On a driver's route page, Automate route puts the stops in order, nearest next, from the driver's last location. When the road distance service refuses, fails or answers with anything but a full table, straight-line distances are used and the page says so; it no longer answers 500. A delivery is not placed before the pharmacy stop on the route that holds its order, the hub of a route taken from the offers stays last, and stops with no map position keep their order after the placed ones. Refresh ETA and saving a route say that arrival times could not be refreshed when the map service fails, instead of 500.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: six kinds of answer that are no table, an unreachable service, a road table with a pair that cannot be routed, bicycle, First point, no key, nothing to order, the route kept when HERE fails, Refresh ETA on two pages when HERE fails, an unknown order added to the route."
+      ],
+      "evidence": [
+        "2026-12-01 AutomateDriverRouteTest: 17 tests pass. Removing the fallback, the hub rule or the pickup rule each fails it. 2026-12-01 Full suite: 858 tests, 5158 assertions pass."
+      ],
+      "notes": "Not pressed on production. What openrouteservice answered there is not known; after deploy the log holds its status and answer. The key is services.openrouteservice.key (OPENROUTESERVICE_KEY), defaulting to the key that was written in the controller."
     }
   ]
 }

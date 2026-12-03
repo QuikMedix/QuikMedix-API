@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use App\Support\AccessMessages;
+use App\Actions\AutomateDriverRoute;
 use App\Actions\RecalculateDriverEta;
 
 /**
@@ -35,6 +36,9 @@ class RoutePlanningController extends Controller
     private const FULL_SHIFT_PAY = 180.0;
 
     use RendersPages;
+
+    /** Said when a refresh of arrival times was asked for and the map service failed. */
+    public const string ETA_FAILED = 'Arrival times could not be refreshed: the map service did not answer. Please try again in a minute.';
 
 
     public function orders() {
@@ -382,6 +386,7 @@ class RoutePlanningController extends Controller
      */
     private function confirmOrder(Request $request, $driver_id)
     {
+        abort_unless(DB::table('orders')->where('id', $request->input('confirm_order_id'))->exists(), 404, 'Order not found');
         Order::query()->where('id', $request->input('confirm_order_id'))->update(['driver_id'=>$driver_id,'statuse_id'=>'2','ready'=>'2']);
         $order = DB::table('orders')->where('id', $request->input('confirm_order_id'))->first();
         $types = ["pharmacy","patient"];
@@ -464,122 +469,9 @@ class RoutePlanningController extends Controller
      */
     private function buildRouteAutomatically(Request $request, $driver_id)
     {
-        $locations = [];
-        $routesL = [];
-        $type_route = $request->input('type');
-        $driver_location_value = DB::table('locations')->where('user_id', $driver_id)->orderBy("id","desc")->value('location');
-        $driver_location = explode(",", (string) $driver_location_value);
-        if(count($driver_location) < 2) {
-            return redirect()->back()->with('error', 'The driver does not have a valid current location.');
-        }
-        array_push($locations,[(float)$driver_location[1],(float)$driver_location[0]]);
-        array_push($routesL,"driver");
-        $routes_priority1 = DB::table('routes_priority')->select("driver_id", DB::raw("GROUP_CONCAT(order_id SEPARATOR ',') as order_id"), "type", "type_id", DB::raw("min(priority) as priority"))->where('driver_id', $driver_id)->where('type', '!=', 'office')->groupBy("type","type_id","driver_id")->orderBy("priority","asc")->get();
-        $routes_priority0 = DB::table('routes_priority')->select("driver_id", DB::raw("GROUP_CONCAT(order_id SEPARATOR ',') as order_id"), "type", "type_id", "priority")->where('driver_id', $driver_id)->where('type', 'office')->groupBy("type","type_id","driver_id", "priority")->orderBy("priority","asc")->get();
-        $routes_priority = array();
-        foreach ($routes_priority1 as $key => $value) {
-            array_push($routes_priority,$value);
-        }
-        foreach ($routes_priority0 as $key => $value) {
-            array_push($routes_priority,$value);
-        }
-        usort($routes_priority, function($a, $b){
-            return ($a->priority - $b->priority);
-        });
-        if(!empty($routes_priority)) {
-            foreach($routes_priority as $key => $routes_priorit){
-                if($routes_priorit->type=='pharmacy') {
-                    $dot = DB::table('pharmacys')->where("id",$routes_priorit->type_id)->first();
-                    if(!empty($dot) && !empty($dot->location)) {
-                        $location = explode(",",$dot->location);
-                        if(count($location) >= 2) {
-                            array_push($locations,[(float)$location[1],(float)$location[0]]);
-                            array_push($routesL,$routes_priorit);
-                        }
-                    }
-                }
-                if($routes_priorit->type=='patient') {
-                    $dot = DB::table('users')->where("id",$routes_priorit->type_id)->first();
-                    if(!empty($dot) && !empty($dot->location)) {
-                        $location = explode(",",$dot->location);
-                        if(count($location) >= 2) {
-                            array_push($locations,[(float)$location[1],(float)$location[0]]);
-                            array_push($routesL,$routes_priorit);
-                        }
-                    }
-                }
-                if($routes_priorit->type=='office') {
-                    $dot = DB::table('offices')->where("id",$routes_priorit->type_id)->first();
-                    if(!empty($dot) && !empty($dot->location)) {
-                        $location = explode(",",$dot->location);
-                        if(count($location) >= 2) {
-                            array_push($locations,[(float)$location[1],(float)$location[0]]);
-                            array_push($routesL,$routes_priorit);
-                        }
-                    }
-                }
-            }
-            $driver = DB::table('users')->where('id',$driver_id)->first();
-            if(empty($driver)) {
-                return redirect()->back()->with('error', 'Driver not found.');
-            }
-            if($driver->transport=='2') {
-                $transport = "cycling-regular";
-            } else {
-                $transport = "driving-car";
-            }
-            $json = json_encode(array("locations"=>$locations,"metrics"=>["distance"]));
-            $curl = curl_init();
-            curl_setopt_array($curl, array(
-                CURLOPT_URL => "https://api.openrouteservice.org/v2/matrix/$transport",
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_ENCODING => "",
-                CURLOPT_MAXREDIRS => 10,
-                CURLOPT_TIMEOUT => 30,
-                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-                CURLOPT_CUSTOMREQUEST => "POST",
-                CURLOPT_POSTFIELDS => $json,
-                CURLOPT_HTTPHEADER => array(
-                    "authorization: 5b3ce3597851110001cf6248d92d4ca9f6b1425e8bd2527353e736b0",
-                    "cache-control: no-cache",
-                    "content-type: application/json",
-                ),
-            ));
-            $response = json_decode(curl_exec($curl));
-            $err = curl_error($curl);
-            if ($err) {
-                return redirect()->back()->with('error', 'Oh no, error automatically built');
-            } else {
-                $distances = $response->distances;
-                $routes_res = [];
-                $used_keys = [];
-                $next_key = 0;
-                while(count($used_keys)<count($routesL)) {
-                    $min_val = null; $min_key = null;
-                    array_push($used_keys,$next_key);
-                    foreach($distances[$next_key] as $key => $val) {
-                        if(($val < $min_val || $min_val===null) && !in_array($key,$used_keys)) {
-                            $min_val = $val;
-                            $min_key = $key;
-                        }
-                        if($type_route=="first" && $next_key==0) {
-                            $min_key = 1;
-                        }
-                    }
-                    if($min_key!==null) {
-                        array_push($routes_res,$routesL[$min_key]);
-                        $next_key = $min_key;
-                    } else {
-                        break;
-                    }
-                }
-                foreach($routes_res as $key => $routes_priorit){
-                    RouteStop::query()->where('driver_id', $driver_id)->where("type",$routes_priorit->type)->where("type_id",$routes_priorit->type_id)->where("priority",$routes_priorit->priority)->update(["priority"=>$key]);
-                }
-                app(RecalculateDriverEta::class)->handle($driver_id,TRUE);
-                return redirect()->back()->with('success', "Successfully the route is automatically built.");
-            }
-        }
+        $result = app(AutomateDriverRoute::class)->handle($driver_id, $request->input('type') === 'first');
+
+        return redirect()->back()->with($result['ok'] ? 'success' : 'error', $result['message']);
     }
 
     /**
@@ -590,7 +482,9 @@ class RoutePlanningController extends Controller
      */
     private function refreshEta(Request $request, $driver_id)
     {
-        app(RecalculateDriverEta::class)->handle($driver_id,TRUE);
+        if (app(RecalculateDriverEta::class)->attempt($driver_id, true) === null) {
+            return redirect()->back()->with('error', self::ETA_FAILED);
+        }
         return redirect()->back()->with('success', "Successfully the route ETA was updated.");
     }
 
@@ -764,7 +658,7 @@ class RoutePlanningController extends Controller
             };
             RouteStop::query()->where('driver_id', $driver_id)->update(['type_pay' => $typePay, 'pay_value' => $payValue]);
         });
-        app(RecalculateDriverEta::class)->handle($driver_id);
+        app(RecalculateDriverEta::class)->attempt($driver_id);
         Notifications::send_push($driver_id,"QuikMedix","Your schedule was updated! Please check");
     }
 

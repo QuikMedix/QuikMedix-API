@@ -432,7 +432,9 @@ class OrderController extends Controller
         }
         if($request->input('eta_calculate')>0) {
             if($order->driver_id>0) {
-                app(RecalculateDriverEta::class)->handle($order->driver_id,true);
+                if (app(RecalculateDriverEta::class)->attempt($order->driver_id, true) === null) {
+                    return redirect()->back()->with('error', RoutePlanningController::ETA_FAILED);
+                }
             }
             return redirect()->back()->with('success', "Successfully the route ETA was updated.");
         }
