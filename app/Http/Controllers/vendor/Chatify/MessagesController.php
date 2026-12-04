@@ -148,6 +148,8 @@ class MessagesController extends Controller
                     'message' => Chatify::messageCard($messageData, true),
                     'data' => $messageData
                 ]);
+                // A driver reads this chat in the app; their phone is told that dispatch wrote.
+                \App\Actions\DispatchChat::tellDriver(Auth::user()->id, $request['id']);
             }
         }
 
