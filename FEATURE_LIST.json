@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-01",
+  "last_updated": "2026-12-03",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1074,6 +1074,21 @@
         "2026-12-01 AutomateDriverRouteTest: 17 tests pass. Removing the fallback, the hub rule or the pickup rule each fails it. 2026-12-01 Full suite: 858 tests, 5158 assertions pass."
       ],
       "notes": "Not pressed on production. What openrouteservice answered there is not known; after deploy the log holds its status and answer. The key is services.openrouteservice.key (OPENROUTESERVICE_KEY), defaulting to the key that was written in the controller."
+    },
+    {
+      "id": "driver-dispatch-chat",
+      "priority": 52,
+      "area": "driver-app",
+      "title": "The driver app has a chat with dispatch",
+      "user_visible_behavior": "A driver reads and writes to dispatch in the app. It is the dashboard's Internal chat: a delivery report (patient unavailable, refused) shows in the conversation, the dispatcher's answer arrives there, and what the driver writes goes to every active dispatcher. The driver's phone gets a push when a dispatcher answers, without the words of the message. Unread messages are counted for a badge.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: a message goes to every active dispatcher and shows once; the conversation holds only the driver and dispatch, in order, with copies merged; opening it reads dispatch's messages and nothing else; the unread count reads nothing; attachments; the latest 200; validation; no active dispatcher; drivers only; a failing dashboard push loses nothing; a dispatcher's answer pushes to the driver's phone without the words."
+      ],
+      "evidence": [
+        "2026-12-03 DispatchChatTest: 10 tests, 75 assertions pass; removing the merging of copies or the scoping of read marks fails it. 2026-12-03 Full suite: 868 tests, 5233 assertions pass."
+      ],
+      "notes": "Server side tested on SQLite only. The iOS screen is in the driver app's folder, which is not a git repository. Not exchanged with a real dashboard chat by the session. A dispatcher does not see another dispatcher's answer to the driver."
     }
   ]
 }
