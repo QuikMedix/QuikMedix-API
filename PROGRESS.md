@@ -849,3 +849,26 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `FridgePhotoTest` 7 tests of its own (13 with the inherited ones) pass; `HubPagesTest` has the menu test. Full suite 882 tests, 5379 assertions pass; all 15 Node smoke scripts pass.
 - Commit status: three commits on `feature/navbar-and-fridge-photo`, which starts from `main` after PR #55. Not pushed by the session.
 - Next action: owner to push, merge, deploy and run the migration; then scan a fridge order in the driver app and look at its page as pharmacy staff.
+
+## Session log — 2026-12-04 (second): driver check-in at the hub, license scan, bin scan, attendance
+
+- Goal (owner's request, with a shared ChatGPT write-up titled "Driver Check In Workflow"): a driver checks in at the hub, scans their driver's license, scans the QR code of their bin, scans every package; check-out covers undelivered orders, pharmacy pickups and co-pays; management sees attendance.
+- What was already there and was reused: sorting into route bins at the hub, the driver's scan of every package when loading, the hub as the last stop, the unpaid hub legs, and the hub's count of returned packages, cash and checks with a manager's reconciliation (`HubCheckout`). That count is what the write-up calls check-out; it was called check-in on the hub pages. It is renamed: Driver check-out, Check-outs to review, route status "Hub check-out: discrepancy".
+- New (branch `feature/driver-hub-session`):
+  - `2026_12_05_000000_create_driver_sessions`: one row per check-in with the time of each step. NEEDS `php artisan migrate --force`. Until then nothing is asked for and routes start as before (tested).
+  - `App\Actions\DriverSession`, `Api\DriverSessionController`: `GET /api/driver/session`, `POST /api/driver/session/check-in`, `/license`, `/bin`. `GET /api/routes/start` answers 409 with the reasons while a step is open.
+  - `App\Support\DriverLicenseBarcode`: reads the AAMVA barcode text (name, expiry; US and Canadian date order).
+  - `DriverAttendanceController`, `hub/attendance.blade.php`: Hub, Driver attendance: counts (Checked in, On route, Pending check-out, Checked out), the day's check-ins, export as CSV, check a driver in by hand (reason required), accept a license or a short load (managers, reason required), check out a driver with nothing to hand in.
+  - The time of the hub's check-out is written to the attendance record when staff submit the count, whether or not it matched; a difference shows as Pending reconciliation until a manager settles it.
+- Decisions taken, for the owner to confirm:
+  - The steps are required for a route that LOADS AT THE HUB (has packages waiting there or a bin). A route that only collects at pharmacies and ends at the hub starts as before; its driver may still check in. Requiring the hub steps for those too would send a driver to the hub before the first pickup.
+  - Check-in is accepted within 500 feet of the hub (`HUB_RADIUS_FEET`). Outside, hub staff check the driver in by hand with a reason.
+  - License: the name on the card must be the account's name (family name and first given name) and the card must not have expired. Only the outcome and the expiry date are kept: no picture, no number, no date of birth. The barcode cannot prove the card is genuine or the license not suspended. A scan is asked for at every check-in.
+  - Management is told when a verified license expires within 30 days (`LICENSE_WARNING_DAYS`).
+  - `HUB_CHECK_IN_REQUIRED=false` turns the rule off. It is on by default: a driver app without the Hub check-in screen cannot start a route that loads at the hub.
+- Not built from the write-up: offline scanning with later synchronisation; printable bin labels (not checked whether they exist); a separate hub-employee portal (hub staff use the Hub pages with the dispatch roles); tips. The chain of custody is the existing `packages_transitions` record; no new view of it was made.
+- Driver iOS app (edited in place): `QuikMedix/DriverHubSessionViewController.swift` (Hub check-in screen, a one-code camera scanner for the license's PDF417 barcode and the bin's QR code), a Hub check-in card on the Routes tab until the route has started, a dashboard shortcut, Start route shows the server's reason, README paragraph.
+- Not verified: anything on production or MySQL; the license barcode of a real card (tested with a made-up AAMVA text); the phone's position check at a real hub; the app's screens in use.
+- Evidence: `DriverSessionTest` 11 tests of its own (17 with the inherited ones), 247 assertions pass. Full suite 899 tests, 5626 assertions pass; all 15 Node smoke scripts pass.
+- Commit status: three commits on `feature/driver-hub-session`, which starts from `main` after PR #56. Not pushed by the session.
+- Next action: owner to push, merge, deploy and run the migration; then walk one route that loads at the hub through the steps with the driver app.

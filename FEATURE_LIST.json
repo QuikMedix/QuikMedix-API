@@ -1119,6 +1119,21 @@
         "2026-12-04 FridgePhotoTest passes (7 tests of its own)."
       ],
       "notes": "Needs migration 2026_12_04_000000_add_fridge_photo_to_orders. The iOS side is in the driver app's folder, not a git repository; the camera and upload were not exercised on a phone by the session. When the photo is taken (after collecting) and that it is not enforced are the session's reading, to be confirmed by the owner."
+    },
+    {
+      "id": "driver-hub-session",
+      "priority": 55,
+      "area": "hub",
+      "title": "A driver checks in at the hub, is verified and loads before a hub route starts; attendance is recorded",
+      "user_visible_behavior": "For a route that loads at the hub the driver checks in at the hub in the app, scans the barcode of their driver's license, scans the QR code of the route's bin and scans every package; only then does Start route work. Hub staff check the driver out when the route's packages, cash and checks are counted. Hub, Driver attendance shows who checked in on a day, where each driver stands, and exports the day. Hub staff can check a driver in by hand, and a manager can accept a license or a short load, each with a written reason.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the route starts only after every step; check-in only at the hub and only once; a license in another name, expired or unreadable; nothing of the license kept but outcome and expiry; management told of a license expiring soon; the wrong bin refused; by-hand check-in and manager acceptances with reasons and roles; return and check-out times, counts, the attendance page and its export; a driver with nothing to hand in; a route that loads nothing at the hub and the rule switched off; before the migration; who may use what."
+      ],
+      "evidence": [
+        "2026-12-04 DriverSessionTest passes (11 tests of its own, 247 assertions with the inherited ones)."
+      ],
+      "notes": "Needs migration 2026_12_05_000000_create_driver_sessions. On by default (HUB_CHECK_IN_REQUIRED). Applies to routes that load at the hub; that scope, the 500 ft radius and the license rules are the session's reading, to be confirmed. The license check reads the barcode only and cannot prove a card genuine. Not built: offline scanning, bin label printing, a separate hub-employee portal. The iOS screen was not exercised on a phone by the session."
     }
   ]
 }
