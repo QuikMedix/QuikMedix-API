@@ -35,6 +35,8 @@ class HubRouteTest extends TestCase
             $this->speakMySql();
         }
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        // The distances these tests are written for, whatever the defaults are set to for a trial.
+        config(['dispatch.arrive_radius_feet' => 120, 'dispatch.hub_radius_feet' => 500]);
         Redis::shouldReceive('get')->andReturn(null);
         Redis::shouldReceive('setex')->andReturn(true);
         config(['services.fcm.credentials' => null, 'services.beams.instance_id' => null, 'branding.download_url' => 'https://quikmedix.example/app']);
