@@ -50,7 +50,7 @@ class HubController extends Controller
         $reviews = DB::table('driver_settlements')->where('driver_settlements.status', 'review')->join('users', 'users.id', '=', 'driver_settlements.driver_id')
             ->orderByDesc('driver_settlements.id')->limit(50)->get(['driver_settlements.*', 'users.name', 'users.last_name']);
 
-        return $this->page($request, view('hub.index', ['routes' => $routes, 'drivers' => $drivers, 'today' => $today, 'reviews' => $reviews, 'title' => 'Hub', 'br1' => 'Routes', 'br2' => 'Hub']));
+        return $this->page($request, view('hub.index', ['routes' => $routes, 'drivers' => $drivers, 'today' => $today, 'reviews' => $reviews, 'title' => 'Hub', 'br1' => 'Hub', 'br2' => 'Overview']));
     }
 
     /**

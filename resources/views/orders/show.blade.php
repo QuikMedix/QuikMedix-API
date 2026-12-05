@@ -168,6 +168,26 @@ audio {
 									<b>Options:</b> {{$order->delivery_method}}<br>
 									<b>Time:</b> {{$order->delivery_time}}<br>
 									<b>Fridge:</b> {{($order->fridge>0)?'yes':'no'}}<br>
+                                    @if($order->fridge>0)
+                                    {{-- A fridge order: the driver's photo of the medication inside the portable fridge, for the pharmacy to see. --}}
+                                    @php
+                                    $fridgePhoto = \App\Actions\FridgePhoto::of((int) $order->id);
+                                    @endphp
+                                    @if($fridgePhoto !== null)
+                                    <div id="fridge-photo" style="margin: 6px 0 10px;">
+                                        <b>Fridge photo:</b>
+                                        @if(! empty($fridgePhoto->fridge_photo))
+                                        taken by {{ trim($fridgePhoto->driver_name.' '.$fridgePhoto->driver_last_name) ?: 'the driver' }}@if($fridgePhoto->fridge_photo_at), {{ \Illuminate\Support\Carbon::parse($fridgePhoto->fridge_photo_at)->format('m/d/Y g:i A') }}@endif
+                                        <div class="zoom-gallery">
+                                            <a href="{{ $fridgePhoto->fridge_photo }}" title="Medication in the portable fridge"><img src="{{ $fridgePhoto->fridge_photo }}" alt="Medication in the portable fridge" height="120" style="margin: 6px 0;"></a>
+                                        </div>
+                                        @else
+                                        <span class="badge badge-warning">Not taken yet</span>
+                                        <small class="text-muted">The driver photographs the medication inside the portable fridge after collecting it.</small>
+                                        @endif
+                                    </div>
+                                    @endif
+                                    @endif
                                     @if((Auth::user()->hasRole('medic') || (Auth::user()->hasAnyRole('superadmin', 'admin'))) && ($order->statuse_id==4))
                                     <b>Customer rating:</b> <div class="rating">
                                     @if(empty($order->rating))

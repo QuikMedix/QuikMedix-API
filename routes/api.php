@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\RouteController;
 use App\Http\Controllers\Api\DispatchChatController;
 use App\Http\Controllers\Api\DriverRouteController;
+use App\Http\Controllers\Api\FridgePhotoController;
 use App\Http\Controllers\Api\RefillController;
 use App\Http\Controllers\Api\RouteOfferController;
 use App\Http\Controllers\Api\PaymentController;
@@ -113,6 +114,8 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/orders/drop_off_qr2', [DeliveryController::class, 'orderPatientQr2']);
     Route::post('/orders/drop_off', [DeliveryController::class, 'drop_offHandler']);
     Route::post('/orders/signature', [DeliveryController::class, 'signatureHandler']);
+    // A fridge order: the driver's photo of the medication in the portable fridge, for the pharmacy.
+    Route::post('/orders/fridge_photo', [FridgePhotoController::class, 'store']);
     Route::post('/orders/update_status', [OrderController::class, 'update_status']);
     Route::post('/orders/{order_id}/add_note', [OrderFeedbackController::class, 'storeNote']);
     Route::post('/orders/{order_id}/rating', [OrderFeedbackController::class, 'storeRating']);

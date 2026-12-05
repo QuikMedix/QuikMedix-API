@@ -67,6 +67,8 @@ class DriverPackages
                 'for_hub' => $carried->where('statuse_id', OrderStatus::PICKED_UP)->whereIn('id', $forHub)->count(),
                 'unsuccessful' => $carried->whereIn('statuse_id', [OrderStatus::PATIENT_UNAVAILABLE, 9])->whereIn('id', $forHub)->count(),
             ],
+            // Fridge orders in the vehicle with no photo of them in the portable fridge yet.
+            'fridge_photos_needed' => FridgePhoto::needed($driverId),
         ];
     }
 
