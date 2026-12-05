@@ -78,7 +78,7 @@ class DriverSessionTest extends HubRouteTest
         $this->assertNotSame('started', DB::table('users')->where('id', 20)->value('route_status'));
 
         // 1. Check in, at the hub.
-        $this->checkIn()->assertCreated()->assertJsonPath('message', 'Checked in at Brooklyn Hub at 8:00 AM.')->assertJsonPath('status.label', 'Checked in');
+        $this->checkIn()->assertCreated()->assertJsonPath('message', 'Checked in at Brooklyn Hub at 8:00 AM.')->assertJsonPath('status.label', 'Checked in')->assertJsonPath('ok', true);
         $session = DB::table('driver_sessions')->first();
         $this->assertSame([20, self::HUB, (int) $route->id, '2026-12-05 08:00:00', self::AT_HUB, null], [(int) $session->driver_id, (int) $session->hub_office_id, (int) $session->route_offer_id, $session->checked_in_at, $session->check_in_location, $session->check_in_by]);
         $this->assertLessThan(100, $session->check_in_distance_feet);
@@ -117,7 +117,7 @@ class DriverSessionTest extends HubRouteTest
 
         $this->asDriver()->postJson('/api/driver/session/check-in')->assertStatus(422)->assertJsonPath('message', 'Turn on location to check in.');
         // About a mile and a half north of the hub.
-        $far = $this->checkIn('40.6620,-73.9400')->assertStatus(422);
+        $far = $this->checkIn('40.6620,-73.9400')->assertStatus(422)->assertJsonPath('ok', false);
         $this->assertSame('You are about 1.5 miles from Brooklyn Hub. Check in when you are there, or ask hub staff to check you in.', $far->json('message'));
         $this->assertSame(500, $far->json('radius_feet'));
         $this->assertDatabaseCount('driver_sessions', 0);

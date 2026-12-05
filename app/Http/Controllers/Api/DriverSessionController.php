@@ -33,7 +33,8 @@ class DriverSessionController extends Controller
         $location = isset($data['latitude'], $data['longitude']) ? $data['latitude'].','.$data['longitude'] : null;
         [$status, $answer] = DriverSession::checkIn($request->user()->id, $location);
 
-        return response()->json($answer, $status);
+        // "ok" says in one word whether the step was taken; the app has no other way to tell.
+        return response()->json($answer + ['ok' => $status < 300], $status);
     }
 
     public function license(Request $request): JsonResponse
@@ -45,7 +46,8 @@ class DriverSessionController extends Controller
         $data = $request->validate(['barcode' => ['required', 'string', 'max:4000']]);
         [$status, $answer] = DriverSession::verifyLicense($request->user()->id, $data['barcode']);
 
-        return response()->json($answer, $status);
+        // "ok" says in one word whether the step was taken; the app has no other way to tell.
+        return response()->json($answer + ['ok' => $status < 300], $status);
     }
 
     public function bin(Request $request): JsonResponse
@@ -56,6 +58,7 @@ class DriverSessionController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'max:40']]);
         [$status, $answer] = DriverSession::scanBin($request->user()->id, $data['code']);
 
-        return response()->json($answer, $status);
+        // "ok" says in one word whether the step was taken; the app has no other way to tell.
+        return response()->json($answer + ['ok' => $status < 300], $status);
     }
 }
