@@ -82,10 +82,10 @@
                                 </div>
                             </div>
 
-                            <div class="card" id="hub-check-in">
+                            <div class="card" id="hub-check-out">
                                 <div class="card-body">
-                                    <h4 class="card-title">Driver check-in</h4>
-                                    <p class="text-muted">Drivers on a route that ends at the hub, or holding packages or co-pays. Open the check-in to scan each package received and enter the cash and checks handed over. The route closes when it all matches.</p>
+                                    <h4 class="card-title">Driver check-out</h4>
+                                    <p class="text-muted">Drivers on a route that ends at the hub, or holding packages or co-pays. Open the check-out to scan each package received and enter the cash and checks handed over. The route closes when it all matches.</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead>
@@ -104,7 +104,7 @@
                                                     <td>{{ count($driver->checkout['expected']) }}@if($driver->checkout['expected'] !== []) <span class="text-muted">(@foreach($driver->checkout['expected'] as $package)#{{ $package['order_id'] }}@if(! $loop->last), @endif @endforeach)</span>@endif</td>
                                                     <td>${{ number_format($driver->checkout['cash_expected'], 2) }}</td>
                                                     <td>${{ number_format($driver->checkout['check_expected'], 2) }}</td>
-                                                    <td class="text-right"><a href="/hub/checkout/{{ $driver->id }}" class="btn btn-primary btn-sm waves-effect">Check in</a></td>
+                                                    <td class="text-right"><a href="/hub/checkout/{{ $driver->id }}" class="btn btn-primary btn-sm waves-effect">Check out</a></td>
                                                 </tr>
                                                 @empty
                                                 <tr>
@@ -119,9 +119,9 @@
 
                             <div class="card" id="hub-reviews">
                                 <div class="card-body">
-                                    <h4 class="card-title">Check-ins with a difference, for a manager</h4>
+                                    <h4 class="card-title">Check-outs with a difference, for a manager</h4>
                                     @if($reviews->isEmpty())
-                                    <p class="text-muted mb-0">No check-in is waiting for a manager.</p>
+                                    <p class="text-muted mb-0">No check-out is waiting for a manager.</p>
                                     @else
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">

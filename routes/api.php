@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\DeliveryController;
 use App\Http\Controllers\Api\RouteController;
 use App\Http\Controllers\Api\DispatchChatController;
 use App\Http\Controllers\Api\DriverRouteController;
+use App\Http\Controllers\Api\DriverSessionController;
 use App\Http\Controllers\Api\FridgePhotoController;
 use App\Http\Controllers\Api\RefillController;
 use App\Http\Controllers\Api\RouteOfferController;
@@ -129,6 +130,11 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::get('/driver/packages', [DeliveryController::class, 'packages']);
     Route::get('/driver/manifest', [DriverRouteController::class, 'manifest']);
     Route::post('/driver/arrived', [DriverRouteController::class, 'arrived']);
+    // Hub check-in: the driver's day at the hub, step by step.
+    Route::get('/driver/session', [DriverSessionController::class, 'show']);
+    Route::post('/driver/session/check-in', [DriverSessionController::class, 'checkIn']);
+    Route::post('/driver/session/license', [DriverSessionController::class, 'license']);
+    Route::post('/driver/session/bin', [DriverSessionController::class, 'bin']);
     // The driver app's chat with dispatch: the dashboard's Internal chat, as one conversation.
     Route::get('/dispatch-chat', [DispatchChatController::class, 'index']);
     Route::post('/dispatch-chat', [DispatchChatController::class, 'store']);

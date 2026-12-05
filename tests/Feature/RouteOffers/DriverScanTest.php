@@ -159,6 +159,8 @@ class DriverScanTest extends HubRouteTest
 
     public function test_starting_the_route_orders_the_stops_from_where_the_driver_is_and_tells_patients_once(): void
     {
+        // This is about the order of the stops; the steps at the hub before a start have a test of their own.
+        config(['dispatch.hub_check_in' => false]);
         $this->order(30, 101, ['statuse_id' => 7]);                 // near the hub
         $this->order(31, 104, ['statuse_id' => 7]);                 // far
         $this->order(32, 102, ['delivery_time_id' => 2]);            // still at the pharmacy

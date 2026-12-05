@@ -35,7 +35,7 @@ class HubController extends Controller
                 $route->bags = (int) $packages->sum(fn (object $package): int => max(1, (int) $package->count_bags));
                 $route->sorted_bags = (int) $packages->sum('sorted_bags');
             });
-        // Drivers to check in: on a route that works from a hub, carrying a package for it, or holding co-pays.
+        // Drivers to check out: on a route that works from a hub, carrying a package for it, or holding co-pays.
         $driverIds = DB::table('route_offers')->where('status', RouteOffer::ACCEPTED)->whereNotNull('hub_office_id')->pluck('driver_id')
             ->merge(DB::table('routes_priority')->where('type', 'office')->pluck('driver_id'))
             ->merge(DB::table('cash_log')->where('return', '0')->pluck('driver_id'))->filter()->unique();
@@ -65,7 +65,7 @@ class HubController extends Controller
     }
 
     /**
-     * The check-in of one driver: the packages expected back by number, each scanned in here,
+     * The check-out of one driver: the packages expected back by number, each scanned in here,
      * and the cash and checks to hand over.
      */
     public function checkout(Request $request, int $driverId)
@@ -77,7 +77,7 @@ class HubController extends Controller
 
         return $this->page($request, view('hub.checkout', [
             'driver' => $driver, 'checkout' => HubCheckout::for($driverId), 'history' => $history, 'canReconcile' => Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin'),
-            'title' => 'Driver check-in', 'br1' => 'Hub', 'br2' => 'Driver check-in',
+            'title' => 'Driver check-out', 'br1' => 'Hub', 'br2' => 'Driver check-out',
         ]));
     }
 
@@ -94,7 +94,7 @@ class HubController extends Controller
     }
 
     /**
-     * A package scanned by mistake is put aside and no longer held against the check-in.
+     * A package scanned by mistake is put aside and no longer held against the check-out.
      */
     public function setAside(Request $request, int $driverId): RedirectResponse
     {
@@ -102,7 +102,7 @@ class HubController extends Controller
         $data = $request->validate(['order_id' => ['required', 'integer']]);
         HubCheckout::setAside($driverId, (int) $data['order_id'], Auth::user());
 
-        return redirect('/hub/checkout/'.$driverId)->with('success', "Package #{$data['order_id']} was set aside. It is not part of this check-in.");
+        return redirect('/hub/checkout/'.$driverId)->with('success', "Package #{$data['order_id']} was set aside. It is not part of this check-out.");
     }
 
     /**
@@ -120,14 +120,14 @@ class HubController extends Controller
         $settlement = HubCheckout::settle($driverId, (float) $data['cash_received'], (float) $data['check_received'], $request->boolean('confirm_zero'), $data['note'] ?? null, Auth::user());
         $name = trim($driver->name.' '.$driver->last_name);
         if ($settlement->status === 'settled') {
-            return redirect('/hub/checkout/'.$driverId)->with('success', "$name is checked in and the route is closed. Everything is accounted for.");
+            return redirect('/hub/checkout/'.$driverId)->with('success', "$name is checked out and the route is closed. Everything is accounted for.");
         }
 
         return redirect('/hub/checkout/'.$driverId)->with('error', 'The route stays open: '.implode(' ', json_decode((string) $settlement->discrepancies, true) ?: []));
     }
 
     /**
-     * A manager closes a check-in that does not match, with the reason written down.
+     * A manager closes a check-out that does not match, with the reason written down.
      */
     public function reconcile(Request $request, int $driverId): RedirectResponse
     {
@@ -137,7 +137,7 @@ class HubController extends Controller
         $settlement = HubCheckout::reconcile($driverId, $data['reconcile_note'], Auth::user());
 
         return redirect('/hub/checkout/'.$driverId)->with($settlement === null ? 'error' : 'success', $settlement === null
-            ? 'There is no check-in with a difference to reconcile.'
-            : trim($driver->name.' '.$driver->last_name).' is checked in and the route is closed. The difference stays on record; nothing was taken from the driver\'s pay.');
+            ? 'There is no check-out with a difference to reconcile.'
+            : trim($driver->name.' '.$driver->last_name).' is checked out and the route is closed. The difference stays on record; nothing was taken from the driver\'s pay.');
     }
 }

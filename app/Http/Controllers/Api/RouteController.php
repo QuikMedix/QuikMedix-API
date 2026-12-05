@@ -266,7 +266,13 @@ class RouteController extends Controller
 
     public function startRoute() {
         if(Auth::user()->hasAnyRole('admin', 'driver')) {
+            // A route that loads at the hub waits for the check-in, the license, the bin and every package.
+            $blockers = \App\Actions\DriverSession::blockers(Auth::user()->id);
+            if ($blockers !== []) {
+                return response()->json(['message' => 'The route cannot start yet. '.implode(' ', $blockers), 'errors' => 'Conflict', 'blockers' => $blockers], 409);
+            }
             DB::table('users')->where('id', Auth::user()->id)->update(['route_status'=>'started']);
+            \App\Actions\DriverSession::started(Auth::user()->id);
             try {
                 // A route taken from the offers is put in order from where the driver is, and its patients are told.
                 app(\App\Actions\StartRoute::class)->handle((int) Auth::user()->id);

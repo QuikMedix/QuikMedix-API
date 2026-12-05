@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\LexaAdminApiNoAuth;
 use App\Http\Controllers\DispatchingController;
+use App\Http\Controllers\DriverAttendanceController;
 use App\Http\Controllers\HubController;
 use App\Http\Controllers\RouteBuilderController;
 use App\Http\Controllers\RouteOfferController;
@@ -52,4 +53,11 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::post('/hub/checkout/{driver_id}/scan', [HubController::class, 'receive'])->whereNumber('driver_id');
     Route::post('/hub/checkout/{driver_id}/set-aside', [HubController::class, 'setAside'])->whereNumber('driver_id');
     Route::post('/hub/checkout/{driver_id}/reconcile', [HubController::class, 'reconcile'])->whereNumber('driver_id');
+    // Driver attendance: the day's check-ins, and what hub staff and managers do by hand.
+    Route::get('/hub/attendance', [DriverAttendanceController::class, 'index']);
+    Route::get('/hub/attendance/export', [DriverAttendanceController::class, 'export']);
+    Route::post('/hub/attendance/check-in', [DriverAttendanceController::class, 'checkIn']);
+    Route::post('/hub/attendance/{session_id}/license', [DriverAttendanceController::class, 'acceptLicense'])->whereNumber('session_id');
+    Route::post('/hub/attendance/{session_id}/load', [DriverAttendanceController::class, 'acceptLoad'])->whereNumber('session_id');
+    Route::post('/hub/attendance/{session_id}/check-out', [DriverAttendanceController::class, 'checkOut'])->whereNumber('session_id');
 });

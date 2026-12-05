@@ -20,7 +20,7 @@ class AcceptRouteOffer
 
     public const GONE = 'This route is no longer available.';
 
-    public const BUSY = 'Finish the route you already took, and check in at the hub to close it, before taking another.';
+    public const BUSY = 'Finish the route you already took, and be checked out at the hub to close it, before taking another.';
 
     /**
      * @return array{accepted: bool, message: string, orders: int}
