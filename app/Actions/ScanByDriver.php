@@ -92,6 +92,8 @@ class ScanByDriver
             'delivery_time' => $time,
             'deliver_today' => $today,
             'fridge' => (int) $order->fridge === 1,
+            // A fridge order with no photo of it in the portable fridge yet: the app asks for one now.
+            'fridge_photo_needed' => FridgePhoto::neededFor((int) $order->id),
             'destination' => $toHub ? 'hub' : 'patient',
             // What to do with the package, and the colour the app shows it in.
             'instruction' => $toHub ? 'Bring to hub' : ((int) $order->delivery_time_id >= 3 ? 'Priority delivery' : ($today ? 'Deliver today' : 'Deliver')),
