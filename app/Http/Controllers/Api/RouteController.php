@@ -99,9 +99,23 @@ class RouteController extends Controller
                     $routes[$key]->order=$order;
                     $routes[$key]->order->delivery_time=DB::table('delivery_times')->where('id',$order->delivery_time_id)->value('name') ?? '';
                     $routes[$key]->order->delivery_method=DB::table('delivery_methods')->where('id',$order->delivery_method_id)->value('name') ?? '';
-                    $routes[$key]->order->count_scanned=PackageTransition::query()->where('order_id',$value->order_id)->where('user_id',$value->type_id)->where('driver_id',Auth::user()->id)->count();
+                    $routes[$key]->order->count_scanned=PackageTransition::query()->where('order_id',$order->id)->where('user_id',$value->type_id)->where('driver_id',Auth::user()->id)->count();
                     // What the patient asked of the driver, such as where to leave the order.
                     $routes[$key]->order->customer_note=\App\Support\DeliveryProgress::patientNote($order->id);
+                    // A patient with several orders on the route is one stop. "order" above is the first of them;
+                    // "orders" is every one, each with its own bags, co-pay and notes, so each is handed over on its own.
+                    $routes[$key]->orders = DB::table('orders')->whereIn('id', explode(',', (string) $value->order_id))->orderBy('id')->get()
+                        ->map(function (object $each) use ($value) {
+                            if ($each->statuse_copay == 6) {
+                                $each->statuse_copay = 4;
+                            }
+                            $each->delivery_time = DB::table('delivery_times')->where('id', $each->delivery_time_id)->value('name') ?? '';
+                            $each->delivery_method = DB::table('delivery_methods')->where('id', $each->delivery_method_id)->value('name') ?? '';
+                            $each->count_scanned = PackageTransition::query()->where('order_id', $each->id)->where('user_id', $value->type_id)->where('driver_id', Auth::user()->id)->count();
+                            $each->customer_note = \App\Support\DeliveryProgress::patientNote($each->id);
+
+                            return $each;
+                        })->all();
                 }
                 if($value->type=='office') {
                     $office = DB::table('offices')->where('id',$value->type_id)->first();

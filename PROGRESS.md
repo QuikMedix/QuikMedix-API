@@ -872,3 +872,15 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `DriverSessionTest` 11 tests of its own (17 with the inherited ones), 247 assertions pass. Full suite 899 tests, 5626 assertions pass; all 15 Node smoke scripts pass.
 - Commit status: three commits on `feature/driver-hub-session`, which starts from `main` after PR #56. Not pushed by the session.
 - Next action: owner to push, merge, deploy and run the migration; then walk one route that loads at the hub through the steps with the driver app.
+
+## Session log — 2026-12-04 (third): a patient with several orders at one stop could not be delivered to
+
+- Goal (owner's report, with a screenshot of the driver app): delivering to Test Patient, the scan of the bag's label (order 14) was refused with "This bag belongs to a different order" although it was the right bag.
+- Cause, found in the code: `GET /api/routes` makes one stop of all the orders a driver has for the same patient, with `order_id` holding every number ("14,16") and `order` only the first. The app compared the scanned label's order number with that whole text, so with two or more orders for one patient no label could ever match. Which orders the test driver's route held was not looked up (production data is not read); if the stop held a single other order of the same patient, the refusal was right and only its wording was unhelpful.
+- Server (branch `fix/multi-order-stop`, no migration): a patient stop also carries `orders`, every order of the stop in the same shape as `order`, each with its own `count_scanned`, co-pay state, delivery time and method and the patient's note. `order` is unchanged; its `count_scanned` is now counted by its own number instead of by the joined text.
+- Driver iOS app (edited in place): the scan accepts a label of any order at the stop and narrows the stop to that order (`Route.handingOver`), so its own bags, co-pay and notes are shown and sent; each order is delivered on its own. A label of an order not at the stop is refused naming both numbers. The scan screen and the stop's card say how many orders the stop has. README paragraph.
+- Not verified: on a phone; on production. The delivery of the second order of a stop after the first was not exercised end to end.
+- Found on `main`: two commits by the owner ("Update dispatch.php") changed the DEFAULTS in `config/dispatch.php` to 30,000,000 feet for both `arrive_radius_feet` (was 120) and `hub_radius_feet` (was 500), to test far from the hub. With these defaults Arrived and the hub check-in are accepted from anywhere, for every driver. They are left as the owner set them and MUST go back to 120 and 500 before real drivers use it. Two tests assumed the old defaults and failed on `main`; the hub tests now set the distances they are written for themselves.
+- Evidence: `MultiOrderStopTest` passes (1 test of its own). Full suite: 906 tests, 5672 assertions pass.
+- Commit status: three commits on `fix/multi-order-stop`, which starts from `main` at the owner's second "Update dispatch.php". Not pushed by the session.
+- Next action: owner to push, merge and deploy, then scan the label again.
