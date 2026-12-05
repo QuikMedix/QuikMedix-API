@@ -1134,6 +1134,21 @@
         "2026-12-04 DriverSessionTest passes (11 tests of its own, 247 assertions with the inherited ones)."
       ],
       "notes": "Needs migration 2026_12_05_000000_create_driver_sessions. On by default (HUB_CHECK_IN_REQUIRED). Applies to routes that load at the hub; that scope, the 500 ft radius and the license rules are the session's reading, to be confirmed. The license check reads the barcode only and cannot prove a card genuine. Not built: offline scanning, bin label printing, a separate hub-employee portal. The iOS screen was not exercised on a phone by the session."
+    },
+    {
+      "id": "several-orders-one-patient-stop",
+      "priority": 56,
+      "area": "driver-app",
+      "title": "A patient with several orders on the route can be delivered to, one order at a time",
+      "user_visible_behavior": "When a driver has more than one order for the same patient, the stop lists every order. At the door the driver scans a bag of the order being handed over and completes that order with its own bags, co-pay and notes; the stop stays until the last order is delivered. A label of an order that is not at the stop is refused with both order numbers named.",
+      "status": "passing",
+      "verification_steps": [
+        "Test: a stop with two orders for one patient gives both orders in full, each with its own scanned count, and a stop with one order gives the one."
+      ],
+      "evidence": [
+        "2026-12-04 MultiOrderStopTest passes."
+      ],
+      "notes": "The app side is in the driver app's folder, not a git repository, and was not exercised on a phone by the session. Before this, no label could be accepted at a stop with two or more orders."
     }
   ]
 }
