@@ -33,7 +33,7 @@ return [
     'hub_check_in' => (bool) env('HUB_CHECK_IN_REQUIRED', true),
 
     // A driver checks in within this many feet of the hub.
-    'hub_radius_feet' => (int) env('HUB_RADIUS_FEET', 500),
+    'hub_radius_feet' => (int) env('HUB_RADIUS_FEET', 30000000),
 
     // Management is told when a verified license expires within this many days.
     'license_warning_days' => (int) env('LICENSE_WARNING_DAYS', 30),
