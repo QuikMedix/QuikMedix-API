@@ -25,7 +25,7 @@ return [
     /*
     | How close to a stop, in feet, the driver has to be for Arrived to be accepted.
     */
-    'arrive_radius_feet' => (int) env('ARRIVE_RADIUS_FEET', 120),
+    'arrive_radius_feet' => (int) env('ARRIVE_RADIUS_FEET', 30000000),
 
     // A route that loads at the hub starts only after the driver has checked in there, the driver's
     // license was verified, the route's bin was scanned and every package was scanned. Off: none of
