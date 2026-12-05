@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-03",
+  "last_updated": "2026-12-04",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1089,6 +1089,36 @@
         "2026-12-03 DispatchChatTest: 10 tests, 75 assertions pass; removing the merging of copies or the scoping of read marks fails it. 2026-12-03 Full suite: 868 tests, 5233 assertions pass."
       ],
       "notes": "Server side tested on SQLite only. The iOS screen is in the driver app's folder, which is not a git repository. Not exchanged with a real dashboard chat by the session. A dispatcher does not see another dispatcher's answer to the driver."
+    },
+    {
+      "id": "menu-drivers-link-and-hub-tab",
+      "priority": 53,
+      "area": "dashboard",
+      "title": "Drivers is a link, and the hub has its own tab in the menu",
+      "user_visible_behavior": "Pressing Drivers opens the drivers and their routes at once. Driver accounts are under Settings, Drivers, and no longer under the Drivers tab. A Hub tab holds the hub overview, sorting, hub routes, driver check-in, check-ins to review and, for the superadmin, the hub locations.",
+      "status": "passing",
+      "verification_steps": [
+        "Test: the menu as a superadmin, a dispatcher and pharmacy staff; the anchors exist on the Hub page; Hub is not in the Routes menu."
+      ],
+      "evidence": [
+        "2026-12-04 HubPagesTest::test_the_menu_has_drivers_as_a_link_and_everything_of_the_hub_under_hub passes."
+      ],
+      "notes": "Not looked at in a browser by the session."
+    },
+    {
+      "id": "fridge-photo",
+      "priority": 54,
+      "area": "driver-app",
+      "title": "A fridge order is photographed inside the portable fridge, and the pharmacy sees the photo",
+      "user_visible_behavior": "When a driver scans a fridge order the app asks for a photo of the medication inside the portable fridge, and keeps showing the order as waiting for its photo until one is sent. The pharmacy's staff get a notice and see the photo on the order's page, with who took it and when; a fridge order without one says Not taken yet. A delivery is not refused without the photo.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the scan asks and stops asking once a photo is sent; the driver's packages list the waiting orders; the photo is saved, the order unchanged, the right pharmacy told; the order's page with and without a photo; a new photo replaces the last; only a fridge order on the driver's own open route; before the migration nothing is asked and nothing breaks."
+      ],
+      "evidence": [
+        "2026-12-04 FridgePhotoTest passes (7 tests of its own)."
+      ],
+      "notes": "Needs migration 2026_12_04_000000_add_fridge_photo_to_orders. The iOS side is in the driver app's folder, not a git repository; the camera and upload were not exercised on a phone by the session. When the photo is taken (after collecting) and that it is not enforced are the session's reading, to be confirmed by the owner."
     }
   ]
 }
