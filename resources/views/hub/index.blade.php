@@ -5,7 +5,7 @@
 @section('content')
                     <div class="row">
                         <div class="col-xl-12">
-                            <div class="card">
+                            <div class="card" id="hub-sorting">
                                 <div class="card-body">
                                     <x-flash-messages />
                                     <h4 class="card-title">Sort packages into route bins</h4>
@@ -49,7 +49,7 @@
                                 </div>
                             </div>
 
-                            <div class="card">
+                            <div class="card" id="hub-routes">
                                 <div class="card-body">
                                     <h4 class="card-title">Routes</h4>
                                     <p class="text-muted">Where each route that works from the hub stands. Dispatch and the driver see the same words.</p>
@@ -82,7 +82,7 @@
                                 </div>
                             </div>
 
-                            <div class="card">
+                            <div class="card" id="hub-check-in">
                                 <div class="card-body">
                                     <h4 class="card-title">Driver check-in</h4>
                                     <p class="text-muted">Drivers on a route that ends at the hub, or holding packages or co-pays. Open the check-in to scan each package received and enter the cash and checks handed over. The route closes when it all matches.</p>
@@ -117,10 +117,12 @@
                                 </div>
                             </div>
 
-                            @if($reviews->isNotEmpty())
-                            <div class="card">
+                            <div class="card" id="hub-reviews">
                                 <div class="card-body">
                                     <h4 class="card-title">Check-ins with a difference, for a manager</h4>
+                                    @if($reviews->isEmpty())
+                                    <p class="text-muted mb-0">No check-in is waiting for a manager.</p>
+                                    @else
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead>
@@ -147,9 +149,9 @@
                                             </tbody>
                                         </table>
                                     </div>
+                                    @endif
                                 </div>
                             </div>
-                            @endif
                         </div>
                     </div>
 @endsection

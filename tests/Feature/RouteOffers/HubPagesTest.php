@@ -268,4 +268,30 @@ class HubPagesTest extends HubRouteTest
         $this->asDispatch()->post('/hub/checkout/20/reconcile', ['reconcile_note' => 'No reason'])->assertForbidden();
         $this->assertSame(0, DB::table('driver_settlements')->count());
     }
+
+    public function test_the_menu_has_drivers_as_a_link_and_everything_of_the_hub_under_hub(): void
+    {
+        $page = $this->asDispatch()->get('/hub')->assertOk();
+
+        // Drivers goes straight to the drivers and their routes: a link, with no menu under it.
+        $page->assertSee('<a class="nav-link" href="/routes-drivers" id="topnav-drivers">', false);
+        $page->assertDontSee('Driver accounts')->assertDontSee('Drivers and their routes')->assertDontSee('aria-labelledby="topnav-drivers"', false);
+        // Driver accounts stay where the other accounts are, under Settings.
+        $page->assertSee('<a href="/settings/drivers" class="dropdown-item">Drivers</a>', false);
+        // Hub has a tab of its own, and each entry leads to its part of the page.
+        $page->assertSeeInOrder(['id="topnav-hub"', 'href="/hub" class="dropdown-item">Hub overview', 'href="/hub#hub-sorting" class="dropdown-item">Sort packages into bins',
+            'href="/hub#hub-routes" class="dropdown-item">Hub routes', 'href="/hub#hub-check-in" class="dropdown-item">Driver check-in',
+            'href="/hub#hub-reviews" class="dropdown-item">Check-ins to review', 'href="/offices" class="dropdown-item">Hub locations', 'href="/dispatching"'], false);
+        $page->assertSeeInOrder(['id="hub-sorting"', 'id="hub-routes"', 'id="hub-check-in"', 'id="hub-reviews"', 'No check-in is waiting for a manager.'], false);
+        // Hub is no longer an entry of the Routes menu.
+        $page->assertDontSee('<a href="/hub" class="dropdown-item">Hub</a>', false);
+
+        // Hub locations are for the superadmin, as the Offices page is; pharmacy staff have no Hub tab.
+        $this->add('users', ['id' => 2, 'name' => 'Lee', 'email' => 'lee@example.test', 'phone' => '2', 'role' => 'logist', 'isactive' => 1, 'isblocked' => 0]);
+        $this->add('users', ['id' => 3, 'name' => 'Pat', 'email' => 'pat@example.test', 'phone' => '3', 'role' => 'medic', 'pharmacy_id' => 1, 'isactive' => 1, 'isblocked' => 0]);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::findOrFail(2))->withSession(['user_2fa' => 2])->get('/hub')->assertOk()->assertSee('id="topnav-hub"', false)->assertDontSee('Hub locations');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs(User::findOrFail(3))->withSession(['user_2fa' => 3])->get('/orders/1')->assertOk()->assertDontSee('id="topnav-hub"', false)->assertDontSee('id="topnav-drivers"', false);
+    }
 }

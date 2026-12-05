@@ -110,7 +110,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
 
         // --- Dispatch: Routes, Drivers and Dispatching are tabs of their own, and Routes has the button. ---
         $routes = $this->asDispatch()->get('/route-offers')->assertOk();
-        $routes->assertSeeInOrder(['href="/routes/create" class="dropdown-item font-weight-bold">+ Create Routes', 'id="topnav-drivers"', 'Drivers and their routes', 'href="/dispatching"'], false);
+        $routes->assertSeeInOrder(['href="/routes/create" class="dropdown-item font-weight-bold">+ Create Routes', 'href="/routes-drivers" id="topnav-drivers"', 'id="topnav-hub"', 'href="/dispatching"'], false);
         $routes->assertSeeInOrder(['id="create-routes"', 'Create Routes', 'Route Templates', 'Delivery Calendar', 'Hub'], false);
 
         // --- The map shows the pharmacy with its three packages, each with its service level, and the hub. ---
