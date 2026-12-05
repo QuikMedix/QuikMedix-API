@@ -225,7 +225,7 @@
                                                         @elseif($offer->driver_id)
                                                             <a href="/routes-list/driver/{{ $offer->driver_id }}" class="btn btn-primary btn-sm waves-effect">Driver's route</a>
                                                             @if($offer->status === 'accepted' && $offer->hub_office_id)
-                                                            <a href="/hub/checkout/{{ $offer->driver_id }}" class="btn btn-outline-primary btn-sm waves-effect">Hub check-in</a>
+                                                            <a href="/hub/checkout/{{ $offer->driver_id }}" class="btn btn-outline-primary btn-sm waves-effect">Hub check-out</a>
                                                             @endif
                                                         @endif
                                                     </td>

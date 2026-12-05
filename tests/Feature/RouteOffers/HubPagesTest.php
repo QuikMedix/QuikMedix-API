@@ -104,12 +104,12 @@ class HubPagesTest extends HubRouteTest
             array_column($checkout['expected'], 'order_id'), array_column($checkout['expected'], 'reason'), array_column($checkout['expected'], 'service'),
             $checkout['to_collect'], $checkout['cash_expected'], $checkout['check_expected'], $checkout['nothing_expected'],
         ] === [[31, 32], ['Next-day pickup, for sorting', 'Not delivered yet'], ['Next day', 'Same day'], [33], 25.5, 40.0, false]);
-        $page->assertSeeInOrder(['Check in Dee Driver', 'In progress', 'Packages expected back: 2', '#31', 'Next-day pickup, for sorting', '#32', 'Refrigerated', 'Not delivered yet', '0 of 1', '$25.50', '$40.00'], false);
+        $page->assertSeeInOrder(['Check out Dee Driver', 'In progress', 'Packages expected back: 2', '#31', 'Next-day pickup, for sorting', '#32', 'Refrigerated', 'Not delivered yet', '0 of 1', '$25.50', '$40.00'], false);
         $page->assertDontSee('confirm_zero');
         // Opening the page records nothing.
         $this->assertSame(0, DB::table('driver_settlements')->count());
         // The hub page lists the driver with the same packages and figures.
-        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['Driver check-in', 'Dee Driver', '#31', '#32', '$25.50', '$40.00', '/hub/checkout/20'], false);
+        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['Driver check-out', 'Dee Driver', '#31', '#32', '$25.50', '$40.00', '/hub/checkout/20'], false);
     }
 
     public function test_each_package_is_scanned_in_and_the_route_closes_when_everything_matches(): void
@@ -139,12 +139,12 @@ class HubPagesTest extends HubRouteTest
         // One package is still out: the route stays open and says which.
         $this->checkIn(['cash_received' => '10', 'check_received' => '0'])->assertSessionHas('error', 'The route stays open: Package #32 (Next day, Next-day pickup, for sorting) was expected and not scanned in.');
         $this->assertSame(['review', 'accepted', '0'], [DB::table('driver_settlements')->value('status'), DB::table('route_offers')->where('id', $offer->id)->value('status'), (string) DB::table('cash_log')->value('return')]);
-        $this->asDispatch()->get('/hub/checkout/20')->assertOk()->assertSeeInOrder(['Hub check-in: discrepancy', 'The route stays open until this is settled', 'Package #32', 'Received in this check-in', '#31'], false);
+        $this->asDispatch()->get('/hub/checkout/20')->assertOk()->assertSeeInOrder(['Hub check-out: discrepancy', 'The route stays open until this is settled', 'Package #32', 'Received in this check-out', '#31'], false);
 
         $this->receive('32_1')->assertSessionHas('success', 'Package #32 received at the hub.');
         $this->travel(5)->minutes();
         $this->checkIn(['cash_received' => '10.00', 'check_received' => '0', 'note' => 'All good'])
-            ->assertRedirect('/hub/checkout/20')->assertSessionHas('success', 'Dee Driver is checked in and the route is closed. Everything is accounted for.');
+            ->assertRedirect('/hub/checkout/20')->assertSessionHas('success', 'Dee Driver is checked out and the route is closed. Everything is accounted for.');
 
         $settlement = DB::table('driver_settlements')->sole();
         $this->assertSame([20, (int) $offer->id, self::HUB, 10.0, 0.0, 10.0, 0.0, 0, 'All good', 'settled', 1, 1, '2026-11-27 09:05:00', '{"31":2,"32":1}', '{"31":[1,2],"32":[1]}', '[]'], [
@@ -156,7 +156,7 @@ class HubPagesTest extends HubRouteTest
         $this->assertSame(['1', 1], [(string) DB::table('cash_log')->value('return'), (int) DB::table('cash_log')->value('admin_id')]);
         $closed = DB::table('route_offers')->where('id', $offer->id)->first();
         $this->assertSame(['closed', 1, '2026-11-27 09:05:00'], [$closed->status, (int) $closed->closed_by, $closed->closed_at]);
-        $this->asDispatch()->get('/hub/checkout/20')->assertOk()->assertSeeInOrder(['Earlier check-ins', 'Root', '$10.00 of $10.00', 'Matched', 'All good'], false);
+        $this->asDispatch()->get('/hub/checkout/20')->assertOk()->assertSeeInOrder(['Earlier check-outs', 'Root', '$10.00 of $10.00', 'Matched', 'All good'], false);
         // Both orders wait for a route again, and the driver can take another route.
         $this->assertSame([31, 32], \App\Support\RouteOffers::waitingOrders()->orderBy('orders.id')->pluck('orders.id')->all());
         $this->assertFalse(\App\Actions\AcceptRouteOffer::holdsUnfinishedOffer(20));
@@ -193,11 +193,11 @@ class HubPagesTest extends HubRouteTest
         $this->assertSame(['0', '0'], DB::table('cash_log')->pluck('return')->map(fn ($value) => (string) $value)->all());
         // No difference is taken from the driver's pay.
         $this->assertEquals($payouts, DB::table('payouts_driver')->where('amount', '!=', 0)->get()->toArray());
-        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['Hub check-in: discrepancy', 'Check-ins with a difference, for a manager', 'Dee Driver', '$5.00 of $10.00', '$35.00 of $30.00'], false);
+        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['Hub check-out: discrepancy', 'Check-outs with a difference, for a manager', 'Dee Driver', '$5.00 of $10.00', '$35.00 of $30.00'], false);
         // The driver cannot take another route while this one is open.
         $this->assertTrue(\App\Actions\AcceptRouteOffer::holdsUnfinishedOffer(20));
 
-        // The right amounts close it; one check-in was recorded throughout.
+        // The right amounts close it; one check-out was recorded throughout.
         $this->checkIn(['cash_received' => '10', 'check_received' => '30'])->assertSessionHas('success');
         $this->assertSame(['settled', 'closed', 1], [DB::table('driver_settlements')->value('status'), DB::table('route_offers')->where('id', $offer->id)->value('status'), DB::table('driver_settlements')->count()]);
 
@@ -229,7 +229,7 @@ class HubPagesTest extends HubRouteTest
         $this->assertSame('closed', DB::table('route_offers')->where('id', $offer->id)->value('status'));
         // The package that was not handed in is still under the driver's name.
         $this->assertSame([6, 20], [(int) DB::table('orders')->where('id', 31)->value('statuse_id'), (int) DB::table('orders')->where('id', 31)->value('driver_id')]);
-        $this->asDispatch()->get('/hub/checkout/20')->assertOk()->assertSeeInOrder(['Earlier check-ins', 'Reconciled', 'Driver brings the rest tomorrow'], false);
+        $this->asDispatch()->get('/hub/checkout/20')->assertOk()->assertSeeInOrder(['Earlier check-outs', 'Reconciled', 'Driver brings the rest tomorrow'], false);
     }
 
     public function test_a_driver_with_nothing_to_hand_in_is_closed_only_with_an_explicit_confirmation(): void
@@ -280,9 +280,9 @@ class HubPagesTest extends HubRouteTest
         $page->assertSee('<a href="/settings/drivers" class="dropdown-item">Drivers</a>', false);
         // Hub has a tab of its own, and each entry leads to its part of the page.
         $page->assertSeeInOrder(['id="topnav-hub"', 'href="/hub" class="dropdown-item">Hub overview', 'href="/hub#hub-sorting" class="dropdown-item">Sort packages into bins',
-            'href="/hub#hub-routes" class="dropdown-item">Hub routes', 'href="/hub#hub-check-in" class="dropdown-item">Driver check-in',
-            'href="/hub#hub-reviews" class="dropdown-item">Check-ins to review', 'href="/offices" class="dropdown-item">Hub locations', 'href="/dispatching"'], false);
-        $page->assertSeeInOrder(['id="hub-sorting"', 'id="hub-routes"', 'id="hub-check-in"', 'id="hub-reviews"', 'No check-in is waiting for a manager.'], false);
+            'href="/hub#hub-routes" class="dropdown-item">Hub routes', 'href="/hub#hub-check-out" class="dropdown-item">Driver check-out',
+            'href="/hub#hub-reviews" class="dropdown-item">Check-outs to review', 'href="/offices" class="dropdown-item">Hub locations', 'href="/dispatching"'], false);
+        $page->assertSeeInOrder(['id="hub-sorting"', 'id="hub-routes"', 'id="hub-check-out"', 'id="hub-reviews"', 'No check-out is waiting for a manager.'], false);
         // Hub is no longer an entry of the Routes menu.
         $page->assertDontSee('<a href="/hub" class="dropdown-item">Hub</a>', false);
 

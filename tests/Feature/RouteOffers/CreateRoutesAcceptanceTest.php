@@ -239,17 +239,17 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->asDispatch()->post('/hub/checkout/20/scan', ['code' => self::NEXT_DAY.'_1'])->assertSessionHas('success');
         $this->asDispatch()->post('/hub/checkout/20', ['cash_received' => '10', 'check_received' => '0'])
             ->assertSessionHas('error', "The route stays open: Package #40 was scanned but is not one of this driver's packages.");
-        $this->assertSame(['Hub check-in: discrepancy', 'Hub check-in: discrepancy', 'Hub check-in: discrepancy'], $this->statusEverywhere($offer->id));
+        $this->assertSame(['Hub check-out: discrepancy', 'Hub check-out: discrepancy', 'Hub check-out: discrepancy'], $this->statusEverywhere($offer->id));
         $this->asDispatch()->post('/hub/checkout/20/set-aside', ['order_id' => 40])->assertSessionHas('success');
 
         $this->everythingOpens('with a discrepancy');
         // --- A $5 cash handoff flags a discrepancy. ---
         $this->asDispatch()->post('/hub/checkout/20', ['cash_received' => '5', 'check_received' => '0'])->assertSessionHas('error', 'The route stays open: Cash: $10.00 expected, $5.00 handed in.');
         $this->assertSame(['accepted', 'review', '0'], [DB::table('route_offers')->value('status'), DB::table('driver_settlements')->value('status'), (string) DB::table('cash_log')->value('return')]);
-        $this->assertSame(['Hub check-in: discrepancy', 'Hub check-in: discrepancy', 'Hub check-in: discrepancy'], $this->statusEverywhere($offer->id));
+        $this->assertSame(['Hub check-out: discrepancy', 'Hub check-out: discrepancy', 'Hub check-out: discrepancy'], $this->statusEverywhere($offer->id));
 
         // --- The correct handoff closes the route. ---
-        $this->asDispatch()->post('/hub/checkout/20', ['cash_received' => '10', 'check_received' => '0'])->assertSessionHas('success', 'Dee Driver is checked in and the route is closed. Everything is accounted for.');
+        $this->asDispatch()->post('/hub/checkout/20', ['cash_received' => '10', 'check_received' => '0'])->assertSessionHas('success', 'Dee Driver is checked out and the route is closed. Everything is accounted for.');
         $closed = DB::table('route_offers')->sole();
         $settlement = DB::table('driver_settlements')->sole();
         $this->assertSame(['closed', 1, 'settled', 1, 10.0, 0.0, '{"32":[1],"33":[1]}'], [$closed->status, (int) $closed->closed_by, $settlement->status, (int) $settlement->closed_by, (float) $settlement->cash_received, (float) $settlement->check_received, $settlement->received]);

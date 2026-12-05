@@ -161,6 +161,16 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "GET /hub/attendance": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/attendance/export": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /hub/checkout/1": {
         "login": "guest",
         "no permission": "medic sale driver user facility",
@@ -765,6 +775,28 @@
     "POST /faq/add": {
         "login": "guest",
         "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/attendance/1/check-out": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/attendance/1/license": {
+        "login": "guest",
+        "refused": "logist",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/attendance/1/load": {
+        "login": "guest",
+        "refused": "logist",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/attendance/check-in": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /hub/checkout/1": {

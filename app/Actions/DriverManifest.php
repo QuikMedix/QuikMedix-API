@@ -154,6 +154,10 @@ class DriverManifest
             }
         }
         DB::table('stop_arrivals')->insert(['driver_id' => $driverId, 'type' => $type, 'type_id' => $id, 'location' => $location, 'distance_feet' => $feet, 'created_at' => now()]);
+        if ($type === 'office') {
+            // Back at the hub: the attendance record says so.
+            DriverSession::returned($driverId);
+        }
 
         return [200, ['arrived' => true, 'arrived_at' => now()->toDateTimeString(), 'distance_feet' => $feet, 'radius_feet' => $radius, 'message' => 'Arrival recorded.']];
     }

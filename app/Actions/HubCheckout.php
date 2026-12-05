@@ -14,7 +14,7 @@ use App\Support\RouteOffers;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A driver's check-in at the hub at the end of a route. The hub is told exactly which packages
+ * A driver's check-out at the hub at the end of a route. The hub is told exactly which packages
  * the driver still carries and what cash and checks they collected; staff scan each package
  * received and enter the amounts handed over; the route is closed only when all of it matches,
  * or when a manager reconciles what does not.
@@ -24,7 +24,7 @@ class HubCheckout
     /** A package with one of these statuses, under the driver's name, is in the driver's hands. */
     private const array IN_HAND = [OrderStatus::ON_THE_WAY, OrderStatus::PICKED_UP, OrderStatus::PATIENT_UNAVAILABLE, OrderStatus::REFUSED];
 
-    /** A check-in that is being worked on: begun, or tried and found not to match. */
+    /** A check-out that is being worked on: begun, or tried and found not to match. */
     private const array WORKING = ['open', 'review'];
 
     /**
@@ -59,7 +59,7 @@ class HubCheckout
                     default => 'Undelivered: '.OrderStatus::label($order->statuse_id, $order->status),
                 },
             ])->all(),
-            // Scanned in during this check-in and no longer with the driver.
+            // Scanned in during this check-out and no longer with the driver.
             'received' => collect($scanned)->keys()->map(intval(...))->reject(fn (int $id): bool => $inHand->contains('id', $id))->values()->all(),
             'unexpected' => array_values(array_filter(self::decode($working->unexpected ?? null), fn (array $scan): bool => empty($scan['set_aside_at']))),
             // Pickups of the route that were never collected: nothing to hand in, released when the route closes.
@@ -123,7 +123,7 @@ class HubCheckout
     }
 
     /**
-     * Staff put a package that was scanned by mistake aside: it is no longer held against the check-in.
+     * Staff put a package that was scanned by mistake aside: it is no longer held against the check-out.
      */
     public static function setAside(int $driverId, int $orderId, object $staff): void
     {
@@ -145,6 +145,9 @@ class HubCheckout
      */
     public static function settle(int $driverId, float $cash, float $checks, bool $zeroConfirmed, ?string $note, object $staff): object
     {
+        // The time of the check-out is written down whether or not everything matches.
+        DriverSession::checkedOut($driverId, $staff);
+
         return DB::transaction(function () use ($driverId, $cash, $checks, $zeroConfirmed, $note, $staff): object {
             $working = self::begin($driverId, $staff);
             $state = self::for($driverId);
@@ -179,7 +182,7 @@ class HubCheckout
     }
 
     /**
-     * A manager closes a check-in that does not match, with the reason written down. What was
+     * A manager closes a check-out that does not match, with the reason written down. What was
      * missing or short stays on record; nothing is taken from the driver's pay here.
      */
     public static function reconcile(int $driverId, string $note, object $staff): ?object
@@ -197,16 +200,18 @@ class HubCheckout
     }
 
     /**
-     * The check-in being worked on for the driver, or null.
+     * The check-out being worked on for the driver, or null.
      */
     public static function working(int $driverId): ?object
     {
-        // A row from before check-ins listed packages has no list and is left as it was.
+        // A row from before check-outs listed packages has no list and is left as it was.
         return DB::table('driver_settlements')->where('driver_id', $driverId)->whereIn('status', self::WORKING)->whereNotNull('expected')->orderByDesc('id')->first();
     }
 
     private static function begin(int $driverId, object $staff): object
     {
+        // Hub staff have the driver in front of them: the driver is back.
+        DriverSession::returned($driverId);
         $working = self::working($driverId);
         if ($working !== null) {
             return $working;
@@ -215,7 +220,7 @@ class HubCheckout
         $id = DB::table('driver_settlements')->insertGetId([
             'driver_id' => $driverId, 'route_offer_id' => $state['route']->id ?? null, 'office_id' => $state['route']->hub_office_id ?? ($staff->office_id ?? null),
             'cash_expected' => $state['cash_expected'], 'check_expected' => $state['check_expected'],
-            // The packages expected when the check-in began, by number, with their bags.
+            // The packages expected when the check-out began, by number, with their bags.
             'expected' => json_encode(collect($state['expected'])->mapWithKeys(fn (array $package): array => [$package['order_id'] => $package['bags']])->all(), JSON_FORCE_OBJECT),
             'received' => json_encode([], JSON_FORCE_OBJECT), 'unexpected' => json_encode([]), 'status' => 'open', 'created_by' => $staff->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -241,7 +246,7 @@ class HubCheckout
     }
 
     /**
-     * Closes the check-in and the route: the co-pays are taken as handed in, who closed it and
+     * Closes the check-out and the route: the co-pays are taken as handed in, who closed it and
      * when is recorded, and pickups that were never collected wait for a driver again.
      */
     private static function close(object $working, string $status, object $staff): void

@@ -27,4 +27,15 @@ return [
     */
     'arrive_radius_feet' => (int) env('ARRIVE_RADIUS_FEET', 120),
 
+    // A route that loads at the hub starts only after the driver has checked in there, the driver's
+    // license was verified, the route's bin was scanned and every package was scanned. Off: none of
+    // that is asked for and the route starts as before.
+    'hub_check_in' => (bool) env('HUB_CHECK_IN_REQUIRED', true),
+
+    // A driver checks in within this many feet of the hub.
+    'hub_radius_feet' => (int) env('HUB_RADIUS_FEET', 500),
+
+    // Management is told when a verified license expires within this many days.
+    'license_warning_days' => (int) env('LICENSE_WARNING_DAYS', 30),
+
 ];

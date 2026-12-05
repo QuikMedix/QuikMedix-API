@@ -15,12 +15,12 @@
                                     @if ($errors->any())
                                         <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
                                     @endif
-                                    <h4 class="card-title">Check in {{ $name }}</h4>
+                                    <h4 class="card-title">Check out {{ $name }}</h4>
                                     @if($checkout['route'])
                                     <p>Route <strong>{{ $checkout['route']->name ?: $checkout['route']->code }}</strong> <span class="text-muted">{{ $checkout['route']->code }}</span>
                                         <span class="badge badge-info" data-route-status="{{ $checkout['status']['key'] }}">{{ $checkout['status']['label'] }}</span></p>
                                     @else
-                                    <p class="text-muted">This driver is not on a route from Routes. Packages and co-pays can still be checked in.</p>
+                                    <p class="text-muted">This driver is not on a route from Routes. Packages and co-pays can still be handed in.</p>
                                     @endif
 
                                     @if($checkout['discrepancies'] !== [])
@@ -70,7 +70,7 @@
                                     <p class="text-success font-weight-bold">No package is expected from this driver.</p>
                                     @endif
                                     @if($checkout['received'] !== [])
-                                    <p class="mt-2">Received in this check-in: @foreach($checkout['received'] as $id)<span class="badge badge-success mr-1" data-received="{{ $id }}">#{{ $id }}</span>@endforeach</p>
+                                    <p class="mt-2">Received in this check-out: @foreach($checkout['received'] as $id)<span class="badge badge-success mr-1" data-received="{{ $id }}">#{{ $id }}</span>@endforeach</p>
                                     @endif
 
                                     @if($checkout['unexpected'] !== [])
@@ -138,7 +138,7 @@
                             @if($history->isNotEmpty())
                             <div class="card">
                                 <div class="card-body">
-                                    <h4 class="card-title">Earlier check-ins</h4>
+                                    <h4 class="card-title">Earlier check-outs</h4>
                                     <div class="table-responsive">
                                         <table class="table table-sm mb-0">
                                             <thead>

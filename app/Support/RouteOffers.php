@@ -278,7 +278,7 @@ class RouteOffers
             $review = null;
         }
         if ($review === 'review') {
-            return ['key' => 'discrepancy', 'label' => 'Hub check-in: discrepancy'];
+            return ['key' => 'discrepancy', 'label' => 'Hub check-out: discrepancy'];
         }
         $orderIds = DB::table('route_offer_orders')->where('route_offer_id', $offer->id)->pluck('order_id');
         $toDo = DB::table('routes_priority')->where('driver_id', $offer->driver_id)->whereIn('order_id', $orderIds)->whereIn('type', ['pharmacy', 'patient'])->count();
