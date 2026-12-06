@@ -114,6 +114,20 @@
             }
         }
 
+        // What everyone at the table has sorted, read again every few seconds: the counts on this
+        // page follow the other scanners too, and a route added in Dispatch is noticed.
+        function follow() {
+            var url = form.getAttribute('data-progress-url');
+            if (mode !== 'sort' || !url) { return; }
+            fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (now) {
+                if (!now) { return; }
+                apply(document, now);
+            }).catch(function () { /* the next round tries again */ });
+        }
+        if (window.setInterval) { window.setInterval(follow, 8000); }
+
         form.addEventListener('submit', function (event) {
             event.preventDefault();
             var step = read(mode, state, box.value);
@@ -150,5 +164,28 @@
         });
     }
 
-    return { read: read, show: show, percent: percent, start: start };
+    // Puts the server's counts on the page. Answers whether a route is on the page that the
+    // server no longer lists, or the other way round: the page then asks to be opened again.
+    function apply(document, now) {
+        var stale = false;
+        (now.routes || []).forEach(function (route) {
+            var row = document.querySelector('tr[data-route="' + route.id + '"]');
+            if (!row) { stale = true; return; }
+            row.querySelector('.hub-sorted-count').textContent = String(route.sorted);
+            row.querySelector('.hub-ready-badge').hidden = !(route.bags > 0 && route.sorted >= route.bags);
+        });
+        var sorted = document.getElementById('hub-progress-sorted');
+        var total = document.getElementById('hub-progress-total');
+        var bar = document.getElementById('hub-progress-bar');
+        if (sorted && total && bar) {
+            sorted.textContent = String(now.sorted);
+            total.textContent = String(now.bags);
+            bar.style.width = percent(now.sorted, now.bags) + '%';
+        }
+        var note = document.getElementById('hub-progress-stale');
+        if (note) { note.hidden = !stale; }
+        return stale;
+    }
+
+    return { read: read, show: show, percent: percent, apply: apply, start: start };
 });

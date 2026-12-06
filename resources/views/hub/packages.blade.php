@@ -12,7 +12,7 @@
                                     @if($tab === 'receive' || $tab === 'sort')
                                     <h4 class="card-title">{{ $tab === 'receive' ? 'Receive packages' : 'Sort packages into route bins' }}</h4>
                                     <p class="text-muted">@if($tab === 'receive')Scan each package as it comes in. It is taken from the driver who carries it and counted in that driver's check-out, and the page says where it goes next. Keep scanning: there is nothing to click.@else Scan a package: the page shows its bin and shelf. Put it there and scan the bin's code to confirm. The page is then ready for the next package. A package scanned into the wrong bin is refused.@endif</p>
-                                    <form id="hub-scan" action="{{ $tab === 'receive' ? '/hub/receive-scan' : '/hub/sort' }}" data-mode="{{ $tab }}" autocomplete="off" class="mb-3">
+                                    <form id="hub-scan" action="{{ $tab === 'receive' ? '/hub/receive-scan' : '/hub/sort' }}" data-mode="{{ $tab }}" data-progress-url="/hub/progress" autocomplete="off" class="mb-3">
                                         @csrf
                                         <div class="input-group">
                                             <input type="text" id="hub-scan-code" class="form-control hub-scan-box" placeholder="{{ $tab === 'receive' ? 'Scan a package' : 'Scan a package, then its bin' }}" aria-label="Scan" autofocus>
@@ -30,12 +30,13 @@
                                         <div class="d-flex justify-content-between"><strong>Sorting progress</strong><span><span id="hub-progress-sorted">{{ $sorted }}</span> of <span id="hub-progress-total">{{ $bags }}</span> bags in their bins</span></div>
                                         <div class="progress" style="height: 14px;"><div class="progress-bar bg-danger" id="hub-progress-bar" role="progressbar" style="width: {{ $bags > 0 ? round($sorted * 100 / $bags) : 0 }}%;" aria-valuenow="{{ $sorted }}" aria-valuemin="0" aria-valuemax="{{ $bags }}"></div></div>
                                     </div>
+                                    <p class="text-danger font-weight-bold" id="hub-progress-stale" hidden>A route was added in Dispatch. <a href="/hub/packages?tab=sort">Open the page again</a> to see its bin.</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead><tr><th>Bin</th><th>Shelf</th><th>Bin code</th><th>Route</th><th>Delivery day</th><th>Sorted</th><th>Driver</th></tr></thead>
                                             <tbody>
                                                 @forelse($routes as $route)
-                                                <tr data-bin="{{ $route->bin }}" data-bags="{{ $route->bags }}">
+                                                <tr data-bin="{{ $route->bin }}" data-route="{{ $route->id }}" data-bags="{{ $route->bags }}">
                                                     <td class="hub-bin">{{ $route->bin }}</td>
                                                     <td>{{ $route->shelf ?? '—' }}</td>
                                                     <td><img src="data:image/png;base64,{{ DNS2D::getBarcodePNG('BIN-'.$route->bin, 'QRCODE', 4, 4, [0, 0, 0], [255, 255, 255]) }}" alt="BIN-{{ $route->bin }}" width="64" height="64"></td>
@@ -86,7 +87,7 @@
 
                                     @if($tab === 'exceptions')
                                     <h4 class="card-title">Packages that need attention</h4>
-                                    <p class="text-muted">In the building with no route, refrigerated, or with a delivery report still waiting for dispatch. A scan that is refused says where to put the package.</p>
+                                    <p class="text-muted">In the building with no route, refrigerated, or with a delivery report still waiting for dispatch. A scan that is refused says where to put the package, and is listed below with who made it.</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead><tr><th>Order</th><th>Service</th><th>Pharmacy</th><th>Bin</th><th>Why</th></tr></thead>
@@ -105,6 +106,26 @@
                                             </tbody>
                                         </table>
                                     </div>
+                                    @if($refused->isNotEmpty())
+                                    <h4 class="card-title mt-4">Scans refused today: {{ $refused->count() }}</h4>
+                                    <p class="text-muted">A wrong bin, a package that is not the driver's, a package nobody carries. Nothing was moved by these scans.</p>
+                                    <div class="table-responsive">
+                                        <table class="table table-striped mb-0" id="hub-refused">
+                                            <thead><tr><th>Time</th><th>Where</th><th>Scanned</th><th>By</th><th>What the page said</th></tr></thead>
+                                            <tbody>
+                                                @foreach($refused as $scan)
+                                                <tr>
+                                                    <td>{{ \Illuminate\Support\Carbon::parse($scan->created_at)->format('g:i A') }}</td>
+                                                    <td>{{ ['receive' => 'Receiving', 'sort' => 'Sorting', 'checkout' => 'Check-out', 'bin_return' => 'Bin return'][$scan->action] ?? $scan->action }}</td>
+                                                    <td><strong>{{ $scan->code }}</strong></td>
+                                                    <td>{{ trim($scan->staff_name.' '.$scan->staff_last_name) }}</td>
+                                                    <td>{{ $scan->message }}</td>
+                                                </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    @endif
                                     @endif
                                 </div>
                             </div>
@@ -113,5 +134,5 @@
 @endsection
 
 @section('footerScript')
-    <script src="{{ URL::asset('/js/hub-scan.js?v=1') }}"></script>
+    <script src="{{ URL::asset('/js/hub-scan.js?v=2') }}"></script>
 @endsection

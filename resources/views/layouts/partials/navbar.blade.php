@@ -45,10 +45,14 @@
                             <p class="role-line">Hello, Patient</p>
                         @elseif(Auth::user()->hasRole('sale'))
                             <p class="role-line">Hello, Sale Manager</p>
+                        @elseif(Auth::user()->hasRole('hub'))
+                            <p class="role-line">Hello, Hub</p>
                         @else
                             <p class="role-line">Hello, {{ Auth::user()->role }}</p>
                         @endif
                         </div>
+                        {{-- Search and notices lead to pages a hub employee cannot open. --}}
+                        @unless(Auth::user()->hasRole('hub'))
                         <!-- App Search-->
                         <div class="dropdown d-none d-lg-inline-block ">
                             <button type="button" class="btn header-item noti-icon waves-effect searchnew" data-bs-toggle="modal" data-bs-target="#searchmodal">
@@ -182,6 +186,7 @@
                                 </div>
                             </div>
                         </div>
+                        @endunless
     
                         <div class="dropdown d-inline-block">
                             <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown"
@@ -276,6 +281,13 @@
 
                         <div class="collapse navbar-collapse" id="topnav-menu-content">
                             <ul class="navbar-nav">
+                                {{-- A hub employee works at the hub and sees nothing else. --}}
+                                @if(Auth::user()->hasRole('hub'))
+                                <li class="nav-item"><a class="nav-link" href="/hub" id="topnav-hub-overview"><i class="ti-dashboard"></i><span>Overview</span></a></li>
+                                <li class="nav-item"><a class="nav-link" href="/hub/packages"><i class="ti-package"></i><span>Packages &amp; Sorting</span></a></li>
+                                <li class="nav-item"><a class="nav-link" href="/hub/routes"><i class="ti-layout-grid2"></i><span>Routes &amp; Bins</span></a></li>
+                                <li class="nav-item"><a class="nav-link" href="/hub/drivers"><i class="ti-id-badge"></i><span>Driver Check-In / Out</span></a></li>
+                                @else
                                 <li class="nav-item">
                                     <a class="nav-link" href="/">
                                         <i class="ti-dashboard"></i>Dashboard
@@ -545,6 +557,7 @@
                                     </a>
                                 </li>   
                                 @endif -->
+                                @endif
                             </ul>
                             @if(Request::is('routes-list/driver/*'))
                                 <div class="trash_block"><i class="ti-trash"></i> Trash</div>

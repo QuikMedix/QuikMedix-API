@@ -19,7 +19,7 @@
                                             <tbody>
                                                 @forelse($sessions as $session)
                                                 <tr data-session="{{ $session->id }}">
-                                                    <td><a href="/routes-list/driver/{{ $session->driver_id }}">{{ $session->driver }}</a> <span class="text-muted">#{{ $session->driver_id }}</span></td>
+                                                    <td>@if(Auth::user()->hasRole('hub')){{ $session->driver }}@else<a href="/routes-list/driver/{{ $session->driver_id }}">{{ $session->driver }}</a>@endif <span class="text-muted">#{{ $session->driver_id }}</span></td>
                                                     <td>{{ $session->hub }}</td>
                                                     <td>{{ $session->route }}@if($session->bin) <span class="text-muted">bin {{ $session->bin }}</span>@endif</td>
                                                     <td>{{ \Illuminate\Support\Carbon::parse($session->checked_in_at)->format('g:i A') }}@if($session->check_in_by)<br><small class="text-muted">by {{ $session->checked_in_by_name }}: {{ $session->check_in_note }}</small>@elseif($session->check_in_distance_feet !== null)<br><small class="text-muted">{{ $session->check_in_distance_feet }} ft from the hub</small>@endif</td>

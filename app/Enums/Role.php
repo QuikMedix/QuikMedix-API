@@ -17,6 +17,8 @@ enum Role: string
     case Driver = 'driver';
     case User = 'user';
     case Facility = 'facility';
+    // Works at the hub: receiving, sorting, bins and driver check-in and check-out. Sees nothing else.
+    case Hub = 'hub';
 
     /**
      * QuikMedix administration staff: superadmin, admin and dispatch admin.

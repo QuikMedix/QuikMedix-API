@@ -47,6 +47,10 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::post('/route-offers', [RouteOfferController::class, 'store']);
     Route::post('/route-offers/add', [RouteOfferController::class, 'addToRoute']);
     Route::post('/route-offers/{offer_id}/withdraw', [RouteOfferController::class, 'withdraw'])->whereNumber('offer_id');
+});
+
+// The hub. Hub employees work here and nowhere else; dispatch and managers can do everything a hub employee can.
+Route::middleware('role:superadmin,admin,dispadmin,logist,hub')->group(function () {
     Route::get('/hub', [HubController::class, 'index']);
     Route::post('/hub/sort', [HubController::class, 'sort']);
     Route::get('/hub/checkout/{driver_id}', [HubController::class, 'checkout'])->whereNumber('driver_id');
@@ -60,6 +64,8 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::get('/hub/packages', [HubController::class, 'packages']);
     Route::post('/hub/receive-scan', [HubController::class, 'receiveScan']);
     Route::get('/hub/routes', [HubController::class, 'routes']);
+    Route::post('/hub/bins/return', [HubController::class, 'returnBin']);
+    Route::get('/hub/progress', [HubController::class, 'progress']);
     Route::get('/hub/drivers', [HubController::class, 'drivers']);
     Route::middleware('role:superadmin,admin,dispadmin')->group(function () {
         Route::get('/hub/settings', [HubSettingsController::class, 'index']);
@@ -68,6 +74,9 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
         Route::post('/hub/settings/bins', [HubSettingsController::class, 'addBins']);
         Route::post('/hub/settings/bins/{bin_id}', [HubSettingsController::class, 'updateBin'])->whereNumber('bin_id');
         Route::post('/hub/settings/operations', [HubSettingsController::class, 'saveOperations']);
+        Route::get('/hub/settings/bin-labels', [HubSettingsController::class, 'binLabels']);
+        Route::post('/hub/settings/employees', [HubSettingsController::class, 'addEmployee']);
+        Route::post('/hub/settings/employees/{user_id}/remove', [HubSettingsController::class, 'removeEmployee'])->whereNumber('user_id');
     });
     Route::get('/hub/attendance', [DriverAttendanceController::class, 'index']);
     Route::get('/hub/attendance/export', [DriverAttendanceController::class, 'export']);

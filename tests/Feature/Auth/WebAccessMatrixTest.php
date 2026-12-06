@@ -20,7 +20,7 @@ class WebAccessMatrixTest extends TestCase
 {
     use InsertsRows;
 
-    private const ROLES = ['guest', 'superadmin', 'admin', 'dispadmin', 'logist', 'medic', 'sale', 'driver', 'user', 'facility', 'blocked'];
+    private const ROLES = ['guest', 'superadmin', 'admin', 'dispadmin', 'logist', 'medic', 'sale', 'driver', 'user', 'facility', 'hub', 'blocked'];
 
     private const FILE = __DIR__.'/web-access.json';
 
