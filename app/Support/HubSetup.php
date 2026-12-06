@@ -66,7 +66,9 @@ final class HubSetup
         if (! self::logsScans()) {
             return;
         }
-        rescue(fn () => DB::table('hub_scans')->insert([
+        // The hub the person is working at, when they chose one.
+        $hub = self::has('scan hub', fn (): bool => Schema::hasColumn('hub_scans', 'hub_office_id')) ? ['hub_office_id' => HubFilter::current()] : [];
+        rescue(fn () => DB::table('hub_scans')->insert($hub + [
             'staff_id' => $staff->id ?? null, 'action' => $action, 'code' => mb_substr(trim($code), 0, 40), 'order_id' => $answer['order_id'] ?? null,
             'result' => $status >= 400 ? 'refused' : (in_array($answer['result'] ?? '', ['duplicate'], true) || ! empty($answer['duplicate']) ? 'duplicate' : 'ok'),
             'message' => mb_substr((string) ($answer['message'] ?? ''), 0, 255), 'created_at' => now(),

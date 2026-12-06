@@ -19,21 +19,22 @@ final class HubBoard
      *
      * @return array<string, int|null>
      */
-    public static function counts(): array
+    public static function counts(?int $hubId = null): array
     {
-        $routes = self::routes();
-        $atHub = self::inventory();
-        $sessions = self::sessions(today());
+        $routes = self::routes($hubId);
+        $atHub = self::inventory($hubId);
+        $sessions = self::sessions(today(), $hubId);
         $standing = fn (array $keys): int => $sessions->filter(fn (object $session): bool => in_array($session->standing['key'], $keys, true))->count();
-        $held = self::holding($routes);
+        // The bins this hub's routes hold, and this hub's bins that were not brought back.
+        $held = self::holding($routes)->filter(fn (object $route): bool => $hubId === null || (int) $route->hub_office_id === $hubId);
         $occupied = $held->count();
-        $configured = HubSetup::ready() ? DB::table('hub_bins')->where('active', 1)->get(['hub_office_id', 'code']) : collect();
+        $configured = HubSetup::ready() ? DB::table('hub_bins')->where('active', 1)->when($hubId !== null, fn ($query) => $query->where('hub_office_id', $hubId))->get(['hub_office_id', 'code']) : collect();
         $free = $configured->reject(fn (object $bin): bool => $held->has($bin->hub_office_id.':'.$bin->code))->count();
-        $reviews = rescue(fn () => DB::table('driver_settlements')->where('status', 'review')->get(['packages_missing', 'cash_expected', 'cash_received', 'check_expected', 'check_received']), collect(), false);
+        $reviews = rescue(fn () => DB::table('driver_settlements')->where('status', 'review')->when($hubId !== null, fn ($query) => $query->where('office_id', $hubId))->get(['packages_missing', 'cash_expected', 'cash_received', 'check_expected', 'check_received']), collect(), false);
 
         return [
-            'received' => self::scansToday('in'),
-            'sorted' => self::scansToday('bin'),
+            'received' => self::scansToday('in', $hubId),
+            'sorted' => self::scansToday('bin', $hubId),
             'awaiting' => (int) $atHub->sum(fn (object $package): int => max(0, $package->bags - $package->sorted_bags)),
             'routes_ready' => $routes->where('stage', 'ready')->where('bags', '>', 0)->count(),
             'bins_available' => $configured->isNotEmpty() ? $free : null,
@@ -52,9 +53,10 @@ final class HubBoard
      *
      * @return Collection<int, object>
      */
-    public static function routes(): Collection
+    public static function routes(?int $hubId = null): Collection
     {
         return DB::table('route_offers')->whereNotNull('route_offers.hub_office_id')->where('route_offers.status', '!=', RouteOffer::WITHDRAWN)
+            ->when($hubId !== null, fn ($query) => $query->where('route_offers.hub_office_id', $hubId))
             ->where(fn ($query) => $query->whereIn('route_offers.status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])->orWhere('route_offers.updated_at', '>=', now()->subDays(7)))
             ->leftJoin('users', 'users.id', '=', 'route_offers.driver_id')->leftJoin('dispatch_zones', 'dispatch_zones.id', '=', 'route_offers.dispatch_zone_id')
             ->orderByDesc('route_offers.id')->limit(300)
@@ -85,13 +87,13 @@ final class HubBoard
      *
      * @return Collection<int, object>
      */
-    public static function inventory(): Collection
+    public static function inventory(?int $hubId = null): Collection
     {
         return DB::table('orders')->where('orders.statuse_id', OrderStatus::HUB)
             ->leftJoin('pharmacys', 'pharmacys.id', '=', 'orders.pharmacy_id')->leftJoin('delivery_times', 'delivery_times.id', '=', 'orders.delivery_time_id')
             ->orderBy('orders.id')->limit(1000)
             ->get(['orders.id', 'orders.count_bags', 'orders.fridge', 'orders.delivery_date', 'pharmacys.name as pharmacy', 'delivery_times.name as service'])
-            ->each(function (object $package): void {
+            ->each(function (object $package) use ($hubId): void {
                 $place = DB::table('route_offer_orders')->join('route_offers', 'route_offers.id', '=', 'route_offer_orders.route_offer_id')
                     ->where('route_offer_orders.order_id', $package->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->whereIn('route_offers.status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])
                     ->orderByDesc('route_offers.id')->first(['route_offers.id', 'route_offers.bin', 'route_offers.code', 'route_offers.name', 'route_offers.hub_office_id', 'route_offer_orders.sorted_bags']);
@@ -105,7 +107,12 @@ final class HubBoard
                     $package->sorted_bags >= $package->bags => 'In its bin',
                     default => 'Awaiting sorting',
                 };
-            });
+                // The hub it is at: the hub of its route, or else the hub it was last scanned in at. Looked up only when a hub is asked for.
+                $package->hub_office_id = $place->hub_office_id ?? ($hubId === null ? null
+                    : DB::table('packages_transitions')->where('order_id', $package->id)->where('target', 'in')->whereNotNull('office_id')->orderByDesc('id')->value('office_id'));
+            })
+            // A package nobody scanned in and no route claims could be at any hub: every hub lists it.
+            ->filter(fn (object $package): bool => $hubId === null || $package->hub_office_id === null || (int) $package->hub_office_id === $hubId)->values();
     }
 
     /**
@@ -114,13 +121,13 @@ final class HubBoard
      *
      * @return Collection<int, object>
      */
-    public static function exceptions(): Collection
+    public static function exceptions(?int $hubId = null): Collection
     {
         $reported = rescue(fn () => DB::table('order_exceptions')->where('status', 'pending')->pluck('order_id')->flip(), collect(), false);
-        $fridge = HubSetup::storage(null, 'fridge');
-        $aside = HubSetup::storage(null, 'exception');
+        $fridge = HubSetup::storage($hubId, 'fridge');
+        $aside = HubSetup::storage($hubId, 'exception');
 
-        return self::inventory()->map(function (object $package) use ($reported, $fridge, $aside): object {
+        return self::inventory($hubId)->map(function (object $package) use ($reported, $fridge, $aside): object {
             $package->reasons = array_values(array_filter([
                 $package->route === null ? 'No route yet'.($aside ? ": keep on $aside" : '') : null,
                 (int) $package->fridge === 1 ? 'Refrigerated'.($fridge ? ": keep in $fridge" : ': keep cold') : null,
@@ -136,13 +143,14 @@ final class HubBoard
      *
      * @return Collection<int, object>
      */
-    public static function sessions(Carbon $day): Collection
+    public static function sessions(Carbon $day, ?int $hubId = null): Collection
     {
         if (! DriverSession::ready()) {
             return collect();
         }
 
         return DB::table('driver_sessions')->whereBetween('driver_sessions.checked_in_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+            ->when($hubId !== null, fn ($query) => $query->where('driver_sessions.hub_office_id', $hubId))
             ->leftJoin('users as driver', 'driver.id', '=', 'driver_sessions.driver_id')->leftJoin('offices', 'offices.id', '=', 'driver_sessions.hub_office_id')
             ->leftJoin('route_offers', 'route_offers.id', '=', 'driver_sessions.route_offer_id')
             ->leftJoin('users as in_by', 'in_by.id', '=', 'driver_sessions.check_in_by')->leftJoin('users as out_by', 'out_by.id', '=', 'driver_sessions.checked_out_by')
@@ -217,11 +225,11 @@ final class HubBoard
      *
      * @return Collection<int, object>
      */
-    public static function bins(): Collection
+    public static function bins(?int $hubId = null): Collection
     {
-        $inUse = self::holding();
+        $inUse = self::holding()->filter(fn (object $route): bool => $hubId === null || (int) $route->hub_office_id === $hubId);
         $hubs = DB::table('offices')->pluck('name', 'id');
-        $configured = HubSetup::ready() ? DB::table('hub_bins')->leftJoin('hub_shelves', 'hub_shelves.id', '=', 'hub_bins.shelf_id')->orderBy('hub_bins.hub_office_id')->orderBy('hub_bins.code')
+        $configured = HubSetup::ready() ? DB::table('hub_bins')->leftJoin('hub_shelves', 'hub_shelves.id', '=', 'hub_bins.shelf_id')->when($hubId !== null, fn ($query) => $query->where('hub_bins.hub_office_id', $hubId))->orderBy('hub_bins.hub_office_id')->orderBy('hub_bins.code')
             ->get(['hub_bins.id', 'hub_bins.hub_office_id', 'hub_bins.code', 'hub_bins.shelf_id', 'hub_bins.active', 'hub_shelves.name as shelf']) : collect();
         $bins = $configured->map(function (object $bin) use ($inUse, $hubs): object {
             $bin->route = $inUse->get($bin->hub_office_id.':'.$bin->code);
@@ -245,20 +253,24 @@ final class HubBoard
      *
      * @return Collection<int, object>
      */
-    public static function refusedScans(): Collection
+    public static function refusedScans(?int $hubId = null): Collection
     {
         if (! HubSetup::logsScans()) {
             return collect();
         }
 
+        // A scan made while every hub was shown names no hub, and is listed at each.
+        $byHub = $hubId !== null && rescue(fn () => \Illuminate\Support\Facades\Schema::hasColumn('hub_scans', 'hub_office_id'), false, false);
+
         return DB::table('hub_scans')->where('hub_scans.result', 'refused')->where('hub_scans.created_at', '>=', today())
+            ->when($byHub, fn ($query) => $query->where(fn ($at) => $at->where('hub_scans.hub_office_id', $hubId)->orWhereNull('hub_scans.hub_office_id')))
             ->leftJoin('users', 'users.id', '=', 'hub_scans.staff_id')->orderByDesc('hub_scans.id')->limit(100)
             ->get(['hub_scans.*', 'users.name as staff_name', 'users.last_name as staff_last_name']);
     }
 
     /** Bags scanned in at a hub ("in") or into a bin ("bin") today. */
-    private static function scansToday(string $target): int
+    private static function scansToday(string $target, ?int $hubId = null): int
     {
-        return DB::table('packages_transitions')->where('target', $target)->whereNotNull('office_id')->where('created', '>=', today())->count();
+        return DB::table('packages_transitions')->where('target', $target)->whereNotNull('office_id')->when($hubId !== null, fn ($query) => $query->where('office_id', $hubId))->where('created', '>=', today())->count();
     }
 }

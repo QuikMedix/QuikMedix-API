@@ -33,7 +33,7 @@ class DriverAttendanceController extends Controller
         $time = fn (?string $at): string => $at === null ? '' : Carbon::parse($at)->format('Y-m-d H:i');
         $out = fopen('php://temp', 'w+');
         fputcsv($out, ['Driver ID', 'Driver', 'Hub', 'Route', 'Checked in', 'Checked in by', 'License', 'License expires', 'Bin', 'Started', 'Returned', 'Checked out', 'Checked out by', 'Hours', 'Status', 'Notes']);
-        foreach (HubBoard::sessions($day) as $session) {
+        foreach (HubBoard::sessions($day, \App\Support\HubFilter::current()) as $session) {
             fputcsv($out, [
                 $session->driver_id, $session->driver, $session->hub, $session->route, $time($session->checked_in_at), $session->checked_in_by_name ?: 'Driver',
                 $session->license_accepted_by ? 'Accepted by a manager' : ($session->license_result ?? ''), $session->license_expires_on ?? '', $session->bin ?? '',

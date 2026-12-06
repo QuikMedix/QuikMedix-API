@@ -19,7 +19,26 @@
     .hub-big.hub-good { color: #0f7550; }
     .hub-big.hub-bad { color: #b9052c; }
     .hub-bin { font-size: 28px; font-weight: 800; }
+    .hub-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; }
+    .hub-filter .hub-filter-label { font-weight: 700; color: #1a1a1a; margin-right: 4px; }
+    .hub-filter a { padding: 5px 12px; border-radius: 16px; border: 1px solid #c9c9c9; color: #1a1a1a; background: #fff; font-size: 14px; }
+    .hub-filter a.active { background: #1a1a1a; border-color: #1a1a1a; color: #fff; }
+    .hub-filter a:hover { text-decoration: none; border-color: #1a1a1a; }
 </style>
+{{-- With more than one hub: which hub the pages show. The choice stays until it is changed. --}}
+@php
+    $hubChoices = ($hubFilter ?? true) ? \App\Support\HubFilter::hubs() : collect();
+    $hubNow = \App\Support\HubFilter::current();
+@endphp
+@if($hubChoices->count() > 1)
+<div class="hub-filter" id="hub-filter" role="group" aria-label="Hub shown">
+    <span class="hub-filter-label">Hub</span>
+    <a href="{{ $base }}?hub=all{{ $tab !== '' ? '&tab='.$tab : '' }}" class="{{ $hubNow === null ? 'active' : '' }}" data-hub="all" @if($hubNow === null) aria-current="true" @endif>All hubs</a>
+    @foreach($hubChoices as $hubId => $hubName)
+    <a href="{{ $base }}?hub={{ $hubId }}{{ $tab !== '' ? '&tab='.$tab : '' }}" class="{{ $hubNow === $hubId ? 'active' : '' }}" data-hub="{{ $hubId }}" @if($hubNow === $hubId) aria-current="true" @endif>{{ $hubName }}</a>
+    @endforeach
+</div>
+@endif
 <div class="hub-tabs" role="tablist">
     @foreach($tabs as $key => $label)
     <a href="{{ $base }}?tab={{ $key }}" class="{{ $tab === $key ? 'active' : '' }}" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" data-hub-tab="{{ $key }}">{{ $label }}@isset($badges[$key])@if($badges[$key] > 0)<span class="hub-tab-count">{{ $badges[$key] }}</span>@endif @endisset</a>
