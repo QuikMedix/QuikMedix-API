@@ -933,3 +933,25 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - NEEDS `php artisan migrate --force` (2026_12_07_000000_add_hub_bin_return_and_scans).
 - Commit status: commits on `feature/hub-brief-gaps`. Not pushed by the session.
 - Next action: owner to push, merge, deploy and migrate; print the bin labels; make one account a hub employee and sign in with it.
+
+## Session log — 2026-12-06: a route that needs more than one bin
+
+- Goal: the owner confirmed that a route has one bin, the driver takes it and brings it back, and asked for the case left open: a route with more packages than one bin holds, where staff had nowhere to put the rest because sorting refuses every bin but the route's own.
+- Built (branch `feature/route-extra-bins`, from `main` after PR #60):
+  - `2026_12_08_000000_create_route_offer_bins`: the bins a route was given after its first. NEEDS `php artisan migrate --force`. The first bin stays in `route_offers.bin` with its return columns.
+  - `App\Support\RouteBins`: the one place that answers which bins a route has (`of`, `codes`, `current`, `words`), adds one (`add`, the hub's next free bin), takes an empty one off (`remove`), and records a bin back or missing. `PublishRouteOffer::freeBin` is public for it.
+  - Sorting (`SortPackage`): a package is sent to the bin added last and accepted in any of the route's bins; another bin is refused and the message names all of them; a bag already in one of them counts once and stays where it is. The answer has `bins` and `route_id`.
+  - `POST /hub/routes/{route_id}/bins` ("Bin full: add a bin", on the sorting page and Routes & Bins) while the route is Preparing or Ready; `POST /hub/routes/{route_id}/bins/{row_id}/remove` while nothing was scanned into the bin. Hub staff, hub employees included.
+  - `HubBoard`: a route carries `bins`; `holding()` holds each bin on its own, so one of two can be back, out or missing. All Bins' "The bin is back" names the bin.
+  - Driver (`DriverSession`): the bin step lists every bin and is done when each was scanned; `driver_sessions.bin` keeps the ones scanned, comma-separated; the start is refused with the bins still to scan.
+  - Check-out (`HubCheckout::binsDue`): each bin is listed and scanned back in; the route does not close while one is out; a reconcile marks only the ones not back as missing.
+  - `hub-scan.js`: the route's row is found by the route, and the page says it is behind when a bin was added at another scanner.
+- Read as, for the owner to confirm:
+  - Staff decide that a bin is full, by pressing the button. The system does not count how much fits in a bin.
+  - Packages after that go to the newest bin, but a bag that still fits in an earlier one may be put there.
+  - The driver has to scan every bin of the route in the morning, not one of them.
+- Not changed: the driver app. It was read: its bin step repeats until the server says the step is done, so two bins should work without a new build. Not run on a phone.
+- Not verified: a phone, a handheld scanner, MySQL, production.
+- Evidence: full suite 947 tests, 6463 assertions pass; 15 smoke scripts pass (`hub-scan.js` 22 checks); `RouteBinsTest` 5 tests of its own; four mutation checks failed as they should; the sorting page with a two-bin route driven in headless Chrome, four pages at 1366 and 390 px.
+- Commit status: commits on `feature/route-extra-bins`. Not pushed by the session.
+- Next action: owner to push, merge, deploy and migrate; then press "Bin full: add a bin" on a test route and walk it through the driver's morning and the check-out.
