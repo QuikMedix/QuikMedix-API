@@ -237,6 +237,8 @@ class HubPagesTest extends HubRouteTest
 
     public function test_a_driver_with_nothing_to_hand_in_is_closed_only_with_an_explicit_confirmation(): void
     {
+        // At this hub the bins stay in the building, so no bin is expected back either.
+        config(['dispatch.hub_bin_return' => false]);
         $this->order(30, 101, ['statuse_id' => 7]);
         $this->order(33, 104);
         $offer = $this->routeWithPackages([30, 33], ['30_1']);

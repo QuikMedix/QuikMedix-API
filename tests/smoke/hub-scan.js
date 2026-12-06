@@ -28,4 +28,15 @@ same(HubScan.show('receive', false, false, {}).big, 'STOP', 'a refused package')
 
 same([HubScan.percent(0, 0), HubScan.percent(1, 3), HubScan.percent(3, 3), HubScan.percent(5, 3)], [0, 33, 100, 100], 'progress in percent');
 
+// Following the other scanners: the server's counts are put on the page.
+const cell = () => ({ textContent: '0', hidden: true, style: {} });
+const row = { count: cell(), badge: cell(), querySelector(what) { return what === '.hub-sorted-count' ? this.count : this.badge; } };
+const parts = { 'hub-progress-sorted': cell(), 'hub-progress-total': cell(), 'hub-progress-bar': cell(), 'hub-progress-stale': cell() };
+const page = { querySelector: (what) => (what === 'tr[data-route="7"]' ? row : null), getElementById: (id) => parts[id] };
+same(HubScan.apply(page, { sorted: 3, bags: 4, routes: [{ id: 7, bin: 'A01', sorted: 3, bags: 3 }] }), false, 'every route of the server is on the page');
+same([row.count.textContent, row.badge.hidden, parts['hub-progress-sorted'].textContent, parts['hub-progress-total'].textContent, parts['hub-progress-bar'].style.width, parts['hub-progress-stale'].hidden],
+    ['3', false, '3', '4', '75%', true], 'the counts, the Ready badge and the bar follow');
+same(HubScan.apply(page, { sorted: 3, bags: 6, routes: [{ id: 7, bin: 'A01', sorted: 3, bags: 3 }, { id: 8, bin: 'A02', sorted: 0, bags: 2 }] }), true, 'a route made since the page was opened');
+same(parts['hub-progress-stale'].hidden, false, 'the page says to open it again');
+
 console.log(`hub-scan: ${checks} checks passed`);
