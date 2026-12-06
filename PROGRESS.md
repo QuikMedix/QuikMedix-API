@@ -884,3 +884,27 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `MultiOrderStopTest` passes (1 test of its own). Full suite: 906 tests, 5672 assertions pass.
 - Commit status: three commits on `fix/multi-order-stop`, which starts from `main` at the owner's second "Update dispatch.php". Not pushed by the session.
 - Next action: owner to push, merge and deploy, then scan the label again.
+
+## Session log — 2026-12-05: the Hub in five sections
+
+- Goal (owner's brief "Simplify and Reorganize Hub Management"): replace the Hub menu's seven entries by five sections with tabs (Overview; Packages & Sorting; Routes & Bins; Driver Check-In / Out; Hub Settings), continuous scanning with the bin and shelf in large text, bins and shelves that can be set up, and settings for managers. Reuse what works; keep the records.
+- What was there: one Hub page with four parts (sorting, hub routes, check-out list, check-outs to review), the attendance page, the check-out page of one driver, and Offices under Settings. Bins were named A01, A02 as routes were made; there were no shelves and no "receive" step apart from the driver's check-out.
+- Built (branch `feature/hub-five-sections`):
+  - `2026_12_06_000000_create_hub_setup`: `hub_shelves` (regular, fridge, exception), `hub_bins` (code, shelf, in use), `hub_settings`. NEEDS `php artisan migrate --force`. Until then the hub works as before and Hub Settings says it cannot save (tested).
+  - `App\Support\HubSetup` (bins, shelves, storage places, saved settings put over `config('dispatch.*')` on each request, kept in the cache), `App\Support\HubBoard` (the overview's counts, routes with their stage, inventory, exceptions, bins, a day's check-ins), `App\Actions\ReceivePackage`.
+  - Pages: `/hub` (overview, `/hub/counts` for its refresh), `/hub/packages`, `/hub/routes`, `/hub/drivers`, `/hub/settings` with its five POSTs (managers). `/hub/attendance` redirects to the history tab; its export and by-hand actions are unchanged. `public/js/hub-scan.js` replaces `hub-sort.js`; `public/js/hub-overview.js` refreshes the counts.
+  - Sorting: the answer has the bin's `shelf`, `fridge` and the cold `storage`, `duplicate`; a package with no route is sent to the exceptions place; a package not at the hub is refused (409).
+  - Bins: a route takes the first free bin of those set up for its hub; without any set up, bins are named as before. Bins belong to routes.
+  - Operational Settings: the hub check-in rule, the check-in distance, the Arrived distance and the license warning, saved by a manager and applied from the next request.
+- Readings taken, for the owner to confirm:
+  - Receive Packages takes a package only from the driver who carries it, and counts it in that driver's check-out (one record, not two). A package that no driver carries is refused and put aside.
+  - A route is Ready for Pickup when every package it loads was scanned into its bin; a route that loads nothing counts as ready. In Transit and Completed follow the route's status as dispatch sees it. Completed shows the last seven days.
+  - Exceptions are packages in the building with no route, refrigerated ones, and ones with a delivery report waiting for dispatch. Refused scans are not kept as a list.
+  - Hub Employees is a read-only list of the accounts with a hub role; accounts are still made under Settings. Hub Locations lists the hubs; adding or changing one stays on the Offices page (superadmin).
+  - "Packages awaiting sorting" counts every bag at the hub that is not in a bin, including packages with no route yet.
+- Not built: a separate role for hub employees (the dispatch roles use the hub); returned-bin verification at check-out (a bin is free again when its route has left; nothing scans the empty bin back); offline scanning.
+- The defaults in `config/dispatch.php` are still the owner's 30,000,000 feet. With Operational Settings a manager can now set the two distances from the dashboard instead; the defaults should go back to 500 and 120.
+- Not verified: the pages with the theme's styles (the workspace has no theme CSS, so they were seen unstyled only); the scanner's sound; a handheld scanner; MySQL; production.
+- Evidence: full suite 921 tests, 5969 assertions pass; 15 Node smoke scripts pass (`hub-scan.js`, 16 checks, replaces `hub-sort.js`). `HubSectionsTest` 9 tests of its own.
+- Commit status: three commits on `feature/hub-five-sections`, which starts from `main` after PR #58. Not pushed by the session.
+- Next action: owner to push, merge, deploy, run the migration, then set up shelves and bins under Hub Settings and walk a route through receiving, sorting and pickup.

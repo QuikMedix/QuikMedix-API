@@ -32,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // What a manager saved under Hub Settings goes over the configuration files.
+        \App\Support\HubSetup::apply();
+
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
 
         RateLimiter::for('password-reset', function (Request $request): array {

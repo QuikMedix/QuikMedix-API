@@ -3,6 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\HubCheckout;
+use Illuminate\Support\Carbon;
+use App\Support\HubBoard;
+use App\Actions\ReceivePackage;
+use App\Actions\DriverSession;
 use App\Actions\SortPackage;
 use App\Http\Controllers\Concerns\RendersPages;
 use App\Models\RouteOffer;
@@ -22,35 +26,92 @@ class HubController extends Controller
 {
     use RendersPages;
 
+    private const array MANAGERS = ['superadmin', 'admin', 'dispadmin'];
+
+    /** Overview: the day's numbers and the four things staff do most. */
     public function index(Request $request)
     {
-        // Routes that load at the hub and have not left yet, with how far their packages are sorted.
-        $routes = DB::table('route_offers')->whereNotNull('route_offers.bin')->whereIn('route_offers.status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])
-            ->where(fn ($query) => $query->where('route_offers.status', RouteOffer::OPEN)->orWhere('route_offers.updated_at', '>=', now()->subDay()))
-            ->leftJoin('users', 'users.id', '=', 'route_offers.driver_id')->orderBy('route_offers.bin')
-            ->get(['route_offers.id', 'route_offers.name', 'route_offers.code', 'route_offers.bin', 'route_offers.status', 'route_offers.delivery_date', 'users.name as driver_name', 'users.last_name as driver_last_name'])
-            ->each(function (object $route): void {
-                $packages = DB::table('route_offer_orders')->join('orders', 'orders.id', '=', 'route_offer_orders.order_id')
-                    ->where('route_offer_orders.route_offer_id', $route->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->get(['orders.count_bags', 'route_offer_orders.sorted_bags']);
-                $route->bags = (int) $packages->sum(fn (object $package): int => max(1, (int) $package->count_bags));
-                $route->sorted_bags = (int) $packages->sum('sorted_bags');
-            });
+        return $this->page($request, view('hub.overview', ['counts' => HubBoard::counts(), 'title' => 'Hub', 'br1' => 'Hub', 'br2' => 'Overview']));
+    }
+
+    /** The overview's numbers again, for the page to refresh itself. */
+    public function counts(): JsonResponse
+    {
+        return response()->json(HubBoard::counts());
+    }
+
+    /** Packages & Sorting: receive, sort, what is in the building, and what needs attention. */
+    public function packages(Request $request)
+    {
+        $tab = $this->tab($request, ['receive', 'sort', 'inventory', 'exceptions']);
+        $routes = HubBoard::routes()->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->sortBy('bin')->values();
+        $search = trim((string) $request->query('q', ''));
+        $inventory = HubBoard::inventory()->when($search !== '', fn ($packages) => $packages->filter(
+            fn (object $package): bool => str_contains(strtolower($package->id.' '.$package->bin.' '.$package->route.' '.$package->pharmacy.' '.$package->service.' '.$package->state), strtolower($search))))->values();
+
+        return $this->page($request, view('hub.packages', [
+            'tab' => $tab, 'routes' => $routes, 'inventory' => $inventory, 'exceptions' => HubBoard::exceptions(), 'search' => $search,
+            'bags' => (int) $routes->sum('bags'), 'sorted' => (int) $routes->sum('sorted_bags'),
+            'title' => 'Packages & Sorting', 'br1' => 'Hub', 'br2' => 'Packages & Sorting',
+        ]));
+    }
+
+    /** One scan at the receiving table. */
+    public function receiveScan(Request $request, ReceivePackage $receive): JsonResponse
+    {
+        $data = $request->validate(['code' => ['required', 'string', 'max:40']]);
+        [$status, $answer] = $receive->handle($data['code'], Auth::user());
+
+        return response()->json($answer, $status);
+    }
+
+    /** Routes & Bins: each route's bin and how far it is prepared. Routes themselves are made in Dispatch. */
+    public function routes(Request $request)
+    {
+        $tab = $this->tab($request, ['preparing', 'ready', 'transit', 'completed', 'bins']);
+        $routes = HubBoard::routes();
+        $search = strtolower(trim((string) $request->query('q', '')));
+
+        return $this->page($request, view('hub.routes', [
+            'tab' => $tab, 'search' => $search, 'bins' => HubBoard::bins(),
+            'counts' => ['preparing' => $routes->where('stage', 'preparing')->count(), 'ready' => $routes->where('stage', 'ready')->count(), 'transit' => $routes->where('stage', 'transit')->count(), 'completed' => $routes->where('stage', 'completed')->count()],
+            'routes' => $routes->where('stage', $tab)->when($search !== '', fn ($list) => $list->filter(
+                fn (object $route): bool => str_contains(strtolower($route->code.' '.$route->name.' '.$route->area.' '.$route->bin.' '.$route->shelf.' '.$route->driver), $search)))->values(),
+            'title' => 'Routes & Bins', 'br1' => 'Hub', 'br2' => 'Routes & Bins',
+        ]));
+    }
+
+    /** Driver Check-In / Out: the morning's check-ins, the evening's check-outs, what waits for a manager, and the history. */
+    public function drivers(Request $request)
+    {
+        $tab = $this->tab($request, ['check-in', 'check-out', 'review', 'history']);
+        $asked = (string) $request->query('date', '');
+        $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $asked) === 1 ? Carbon::parse($asked)->startOfDay() : today();
         // Drivers to check out: on a route that works from a hub, carrying a package for it, or holding co-pays.
         $driverIds = DB::table('route_offers')->where('status', RouteOffer::ACCEPTED)->whereNotNull('hub_office_id')->pluck('driver_id')
             ->merge(DB::table('routes_priority')->where('type', 'office')->pluck('driver_id'))
             ->merge(DB::table('cash_log')->where('return', '0')->pluck('driver_id'))->filter()->unique();
-        $drivers = User::query()->whereIn('id', $driverIds)->orderBy('name')->get(['id', 'name', 'last_name'])
-            ->each(fn (User $driver) => $driver->checkout = HubCheckout::for((int) $driver->id));
-        // Where each of the day's routes stands, in the words dispatch and the driver see.
-        $today = DB::table('route_offers')->whereNotNull('hub_office_id')->where('status', '!=', RouteOffer::WITHDRAWN)
-            ->where(fn ($query) => $query->whereIn('status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])->orWhere('closed_at', '>=', today()))
-            ->leftJoin('users', 'users.id', '=', 'route_offers.driver_id')->orderByDesc('route_offers.id')->limit(100)
-            ->get(['route_offers.*', 'users.name as driver_name', 'users.last_name as driver_last_name'])
-            ->each(fn (object $route) => $route->standing = RouteOffers::status($route));
         $reviews = DB::table('driver_settlements')->where('driver_settlements.status', 'review')->join('users', 'users.id', '=', 'driver_settlements.driver_id')
             ->orderByDesc('driver_settlements.id')->limit(50)->get(['driver_settlements.*', 'users.name', 'users.last_name']);
 
-        return $this->page($request, view('hub.index', ['routes' => $routes, 'drivers' => $drivers, 'today' => $today, 'reviews' => $reviews, 'title' => 'Hub', 'br1' => 'Hub', 'br2' => 'Overview']));
+        return $this->page($request, view('hub.drivers', [
+            'tab' => $tab, 'day' => $day, 'ready' => DriverSession::ready(), 'manager' => Auth::user()->hasAnyRole(...self::MANAGERS),
+            'sessions' => HubBoard::sessions($tab === 'history' ? $day : today()),
+            'checkouts' => User::query()->whereIn('id', $driverIds)->orderBy('name')->get(['id', 'name', 'last_name'])->each(fn (User $driver) => $driver->checkout = HubCheckout::for((int) $driver->id)),
+            'reviews' => $reviews,
+            'drivers' => User::query()->where('role', 'driver')->where('isactive', 1)->where('isblocked', 0)->orderBy('name')->get(['id', 'name', 'last_name']),
+            'title' => 'Driver Check-In / Out', 'br1' => 'Hub', 'br2' => 'Driver Check-In / Out',
+        ]));
+    }
+
+    /**
+     * @param  list<string>  $tabs  the first is shown when none is asked for
+     */
+    private function tab(Request $request, array $tabs): string
+    {
+        $asked = (string) $request->query('tab', '');
+
+        return in_array($asked, $tabs, true) ? $asked : $tabs[0];
     }
 
     /**
@@ -76,7 +137,7 @@ class HubController extends Controller
             ->get(['driver_settlements.*', 'users.name as closed_by_name', 'users.last_name as closed_by_last_name']);
 
         return $this->page($request, view('hub.checkout', [
-            'driver' => $driver, 'checkout' => HubCheckout::for($driverId), 'history' => $history, 'canReconcile' => Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin'),
+            'driver' => $driver, 'checkout' => HubCheckout::for($driverId), 'history' => $history, 'canReconcile' => Auth::user()->hasAnyRole(...self::MANAGERS),
             'title' => 'Driver check-out', 'br1' => 'Hub', 'br2' => 'Driver check-out',
         ]));
     }

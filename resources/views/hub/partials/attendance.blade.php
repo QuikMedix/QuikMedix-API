@@ -1,45 +1,4 @@
-@extends('layouts.master')
-
-@section('title') {{ $title }} @endsection
-
-@section('content')
-                    <div class="row">
-                        <div class="col-xl-12">
-                            <div class="card">
-                                <div class="card-body">
-                                    <x-flash-messages />
-                                    @foreach($errors->all() as $error)
-                                    <div class="alert alert-danger" role="alert">{{ $error }}</div>
-                                    @endforeach
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between mb-2">
-                                        <h4 class="card-title mb-2">Driver attendance, {{ $day->format('m/d/Y') }}</h4>
-                                        <form method="GET" action="/hub/attendance" class="form-inline mb-2">
-                                            <label for="attendance-date" class="mr-2">Day</label>
-                                            <input type="date" id="attendance-date" name="date" class="form-control mr-2" value="{{ $day->format('Y-m-d') }}">
-                                            <button type="submit" class="btn btn-outline-secondary waves-effect mr-2">Show</button>
-                                            <a href="/hub/attendance/export?date={{ $day->format('Y-m-d') }}" class="btn btn-outline-primary waves-effect" id="attendance-export">Export</a>
-                                        </form>
-                                    </div>
-                                    <p class="text-muted">Each driver checks in at the hub in the app, has their driver's license scanned, scans the bin of their route and every package in it, and starts the route. Back at the hub, staff check the driver out. Nothing of a license is kept but the outcome and the day it expires.</p>
-                                    @unless($ready)
-                                    <div class="alert alert-warning" role="alert">Attendance is not set up yet: the database migration has not run.</div>
-                                    @endunless
-                                    <div class="row text-center" id="attendance-counts">
-                                        @foreach($counts as $label => $count)
-                                        <div class="col-6 col-md-3 mb-2">
-                                            <div class="border rounded p-3">
-                                                <div class="font-size-24 font-weight-bold">{{ $count }}</div>
-                                                <div class="text-muted">{{ $label }}</div>
-                                            </div>
-                                        </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="card">
-                                <div class="card-body">
-                                    <h4 class="card-title">Check-ins</h4>
+{{-- A day's driver check-ins. $sessions, $manager. --}}
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead>
@@ -103,26 +62,3 @@
                                             </tbody>
                                         </table>
                                     </div>
-                                </div>
-                            </div>
-
-                            <div class="card" id="attendance-by-hand">
-                                <div class="card-body">
-                                    <h4 class="card-title">Check a driver in by hand</h4>
-                                    <p class="text-muted">For a driver whose phone is off or places them outside the hub. The reason is kept with the check-in.</p>
-                                    <form method="POST" action="/hub/attendance/check-in" class="form-inline">
-                                        @csrf
-                                        <select name="driver_id" class="form-control mr-2 mb-2" required aria-label="Driver">
-                                            <option value="">Driver</option>
-                                            @foreach($drivers as $driver)
-                                            <option value="{{ $driver->id }}">{{ trim($driver->name.' '.$driver->last_name) }} #{{ $driver->id }}</option>
-                                            @endforeach
-                                        </select>
-                                        <input type="text" name="note" class="form-control mr-2 mb-2" style="width: 320px;" placeholder="Reason" required minlength="5" maxlength="400" aria-label="Reason">
-                                        <button type="submit" class="btn btn-primary waves-effect mb-2">Check in</button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-@endsection

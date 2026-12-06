@@ -41,7 +41,7 @@ class HubPagesTest extends HubRouteTest
         $this->assertSame([30 => 2, 31 => 0], DB::table('route_offer_orders')->orderBy('order_id')->pluck('sorted_bags', 'order_id')->map(fn ($bags) => (int) $bags)->all());
         $this->assertSame([[30, 1, self::HUB, 'bin', 'A01'], [30, 2, self::HUB, 'bin', 'A01']], DB::table('packages_transitions')->orderBy('bag')->get()->map(fn ($row) => [(int) $row->order_id, (int) $row->bag, (int) $row->office_id, $row->target, $row->location])->all());
         // The page lists the bins with how far each is sorted, and marks the finished one.
-        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['A01', 'BIN-A01', 'Brooklyn north', 'Ready', '2', 'of 2 bags', 'A02', 'Brooklyn south', '0', 'of 1 bags'], false);
+        $this->asDispatch()->get('/hub/packages?tab=sort')->assertOk()->assertSeeInOrder(['2</span> of <span id="hub-progress-total">3</span> bags in their bins', 'A01', 'BIN-A01', 'Brooklyn north', 'Ready', '2</span> of 2', 'A02', 'Brooklyn south', '0</span> of 1'], false);
     }
 
     public function test_the_wrong_bin_and_a_package_without_a_route_are_refused(): void
@@ -109,7 +109,7 @@ class HubPagesTest extends HubRouteTest
         // Opening the page records nothing.
         $this->assertSame(0, DB::table('driver_settlements')->count());
         // The hub page lists the driver with the same packages and figures.
-        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['Driver check-out', 'Dee Driver', '#31', '#32', '$25.50', '$40.00', '/hub/checkout/20'], false);
+        $this->asDispatch()->get('/hub/drivers?tab=check-out')->assertOk()->assertSeeInOrder(['Evening: drivers to check out', 'Dee Driver', '#31', '#32', '$25.50', '$40.00', '/hub/checkout/20'], false);
     }
 
     public function test_each_package_is_scanned_in_and_the_route_closes_when_everything_matches(): void
@@ -193,7 +193,10 @@ class HubPagesTest extends HubRouteTest
         $this->assertSame(['0', '0'], DB::table('cash_log')->pluck('return')->map(fn ($value) => (string) $value)->all());
         // No difference is taken from the driver's pay.
         $this->assertEquals($payouts, DB::table('payouts_driver')->where('amount', '!=', 0)->get()->toArray());
-        $this->asDispatch()->get('/hub')->assertOk()->assertSeeInOrder(['Hub check-out: discrepancy', 'Check-outs with a difference, for a manager', 'Dee Driver', '$5.00 of $10.00', '$35.00 of $30.00'], false);
+        $this->asDispatch()->get('/hub/drivers?tab=review')->assertOk()->assertSeeInOrder(['Check-outs with a difference, for a manager', 'Dee Driver', '$5.00 of $10.00', '$35.00 of $30.00', '/hub/checkout/20'], false);
+        $this->asDispatch()->get('/hub/routes?tab=transit')->assertOk()->assertSee('Hub check-out: discrepancy');
+        // The overview counts the difference in the co-pays; every expected package came back, so none is missing.
+        $this->assertSame([0, 1], [\App\Support\HubBoard::counts()['missing_packages'], \App\Support\HubBoard::counts()['copay_discrepancies']]);
         // The driver cannot take another route while this one is open.
         $this->assertTrue(\App\Actions\AcceptRouteOffer::holdsUnfinishedOffer(20));
 
@@ -278,19 +281,19 @@ class HubPagesTest extends HubRouteTest
         $page->assertDontSee('Driver accounts')->assertDontSee('Drivers and their routes')->assertDontSee('aria-labelledby="topnav-drivers"', false);
         // Driver accounts stay where the other accounts are, under Settings.
         $page->assertSee('<a href="/settings/drivers" class="dropdown-item">Drivers</a>', false);
-        // Hub has a tab of its own, and each entry leads to its part of the page.
-        $page->assertSeeInOrder(['id="topnav-hub"', 'href="/hub" class="dropdown-item">Hub overview', 'href="/hub#hub-sorting" class="dropdown-item">Sort packages into bins',
-            'href="/hub#hub-routes" class="dropdown-item">Hub routes', 'href="/hub#hub-check-out" class="dropdown-item">Driver check-out',
-            'href="/hub#hub-reviews" class="dropdown-item">Check-outs to review', 'href="/offices" class="dropdown-item">Hub locations', 'href="/dispatching"'], false);
-        $page->assertSeeInOrder(['id="hub-sorting"', 'id="hub-routes"', 'id="hub-check-out"', 'id="hub-reviews"', 'No check-out is waiting for a manager.'], false);
+        // Hub has a tab of its own with five entries and no more; the last is for managers.
+        $page->assertSeeInOrder(['id="topnav-hub"', 'href="/hub" class="dropdown-item">Overview', 'href="/hub/packages" class="dropdown-item">Packages &amp; Sorting',
+            'href="/hub/routes" class="dropdown-item">Routes &amp; Bins', 'href="/hub/drivers" class="dropdown-item">Driver Check-In / Out',
+            'href="/hub/settings" class="dropdown-item">Hub Settings', 'href="/dispatching"'], false);
+        $this->assertSame(5, substr_count(\Illuminate\Support\Str::between($page->getContent(), 'aria-labelledby="topnav-hub"', 'href="/dispatching"'), 'dropdown-item'));
         // Hub is no longer an entry of the Routes menu.
         $page->assertDontSee('<a href="/hub" class="dropdown-item">Hub</a>', false);
 
-        // Hub locations are for the superadmin, as the Offices page is; pharmacy staff have no Hub tab.
+        // Hub Settings are for managers; a dispatcher has the other four; pharmacy staff have no Hub tab.
         $this->add('users', ['id' => 2, 'name' => 'Lee', 'email' => 'lee@example.test', 'phone' => '2', 'role' => 'logist', 'isactive' => 1, 'isblocked' => 0]);
         $this->add('users', ['id' => 3, 'name' => 'Pat', 'email' => 'pat@example.test', 'phone' => '3', 'role' => 'medic', 'pharmacy_id' => 1, 'isactive' => 1, 'isblocked' => 0]);
         $this->app['auth']->forgetGuards();
-        $this->actingAs(User::findOrFail(2))->withSession(['user_2fa' => 2])->get('/hub')->assertOk()->assertSee('id="topnav-hub"', false)->assertDontSee('Hub locations');
+        $this->actingAs(User::findOrFail(2))->withSession(['user_2fa' => 2])->get('/hub')->assertOk()->assertSee('id="topnav-hub"', false)->assertDontSee('href="/hub/settings"', false);
         $this->app['auth']->forgetGuards();
         $this->actingAs(User::findOrFail(3))->withSession(['user_2fa' => 3])->get('/orders/1')->assertOk()->assertDontSee('id="topnav-hub"', false)->assertDontSee('id="topnav-drivers"', false);
     }

@@ -77,7 +77,8 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $key = fn (string $html): ?string => preg_match('/data-route-status="([a-z_]+)"/', $html, $found) ? $found[1] : null;
         $dispatch = $this->asDispatch()->get('/route-offers')->assertOk()->viewData('offers')->firstWhere('id', $offerId)->standing['label'];
         $driver = $this->asDriver()->getJson('/api/driver/manifest')->assertOk()->json('route.status.label');
-        $hub = $this->asDispatch()->get('/hub')->assertOk()->viewData('today')->firstWhere('id', $offerId)?->standing['label'];
+        // The hub's Routes & Bins page is drawn from this list.
+        $hub = \App\Support\HubBoard::routes()->firstWhere('id', $offerId)?->standing['label'];
 
         return [$dispatch, $driver, $hub];
     }
@@ -89,7 +90,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
      */
     private function everythingOpens(string $when): void
     {
-        foreach (['/routes-list/driver/20', '/routes-drivers', '/dispatching', '/dispatching/show/20', '/drivers/20/packages', '/hub', '/hub/checkout/20', '/route-offers', '/routes/create', '/routes-list', '/orders/1', '/'] as $page) {
+        foreach (['/routes-list/driver/20', '/routes-drivers', '/dispatching', '/dispatching/show/20', '/drivers/20/packages', '/hub', '/hub/packages?tab=sort', '/hub/packages?tab=inventory', '/hub/packages?tab=exceptions', '/hub/routes', '/hub/routes?tab=bins', '/hub/drivers', '/hub/drivers?tab=check-out', '/hub/drivers?tab=review', '/hub/drivers?tab=history', '/hub/settings', '/hub/settings?tab=bins', '/hub/settings?tab=operations', '/hub/checkout/20', '/route-offers', '/routes/create', '/routes-list', '/orders/1', '/'] as $page) {
             $response = $this->asDispatch()->get($page);
             $this->assertSame(200, $response->getStatusCode(), "$page $when: ".($response->exception?->getMessage() ?? ''));
         }
@@ -259,7 +260,7 @@ class CreateRoutesAcceptanceTest extends HubRouteTest
         $this->everythingOpens('closed');
         // --- Dispatch, the driver and the hub all show the route closed. ---
         $this->assertSame('Closed', $this->asDispatch()->get('/route-offers')->viewData('offers')->firstWhere('id', $offer->id)->standing['label']);
-        $this->assertSame('Closed', $this->asDispatch()->get('/hub')->viewData('today')->firstWhere('id', $offer->id)->standing['label']);
+        $this->asDispatch()->get('/hub/routes?tab=completed')->assertOk()->assertSee($offer->code)->assertSee('Closed');
         $this->asDriver()->getJson('/api/driver/manifest')->assertOk()->assertJsonPath('route', null)->assertJsonPath('stops', []);
         $this->asDriver()->getJson('/api/route-offers')->assertJsonPath('mine', null)->assertJsonPath('can_accept', true);
 
