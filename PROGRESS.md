@@ -908,3 +908,28 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: full suite 921 tests, 5969 assertions pass; 15 Node smoke scripts pass (`hub-scan.js`, 16 checks, replaces `hub-sort.js`). `HubSectionsTest` 9 tests of its own.
 - Commit status: three commits on `feature/hub-five-sections`, which starts from `main` after PR #58. Not pushed by the session.
 - Next action: owner to push, merge, deploy, run the migration, then set up shelves and bins under Hub Settings and walk a route through receiving, sorting and pickup.
+
+## Session log — 2026-12-06: the hub brief, what the first delivery missed
+
+- Goal: the owner pasted the brief again and asked what was missed. PR #59 was read against it line by line, on the code.
+- Missed, and built now (branch `feature/hub-brief-gaps`, from `main` after PR #59):
+  - "Returned bin verification" (evening workflow). The brief hands prepared bins to drivers, so the bin leaves and has to come back. `HubCheckout`: the route's bin is due once the route has begun; it is scanned in the check-out's own box (`BIN-A01`); a wrong bin is refused; the route does not close without it; a manager's reconcile closes it and marks the bin missing (`route_offers.bin_missing_at`). `HubBoard::holding()` is the one answer to "which bins are held": occupied while prepared, out with the driver, missing; `PublishRouteOffer::freeBin` uses it. All Bins shows the state and has "The bin is back" (`POST /hub/bins/return`). Setting `hub_bin_return` (Operational Settings, `HUB_BIN_RETURN`) for hubs whose bins stay in the building.
+  - Hub employees. The brief names them throughout and asks for permissions to be updated; the first delivery only listed dispatch accounts. New role `hub` (`Role::Hub`). `KeepHubEmployeeAtTheHub`, in the web group, refuses a hub employee every address but `hub`, `hub/*`, the profile and signing in and out, so pages without a `role:` of their own and the chat are closed too, and a page added later is closed until listed. The hub routes are a group of their own (`role:superadmin,admin,dispadmin,logist,hub`); Hub Settings, reconcile, accept-license and allow-start stay managers'. Hub Settings, Hub Employees: make an existing account (role user without orders as a patient, or dispatcher) a hub employee with its hub, or remove it (back to `user`). The menu of a hub employee is the four sections; search and notices are hidden for them.
+  - "Prevent ... unauthorized package movements": refusing was there; nothing was kept. Table `hub_scans`: every scan that moves or refuses a package at receiving, sorting, check-out or bin return, with who made it. Today's refused ones are listed under Exceptions.
+  - "Display sorting progress in real time": the page only counted its own scans. `GET /hub/progress`, read every 8 seconds by `hub-scan.js` (`apply`), and a note when a route was added since the page was opened.
+  - "Scan the destination bin QR code": the code was only shown small in tables. `GET /hub/settings/bin-labels` prints one large label a bin.
+  - "Move Hub Locations into Hub Settings": the tab now has Add a hub and Change for each hub (superadmin, the existing office form) and counts each hub's shelves and bins. The form itself and Settings, Offices are unchanged.
+  - The check-out page overflowed sideways at 390 px (a fixed-width input); fixed.
+- Read as, for the owner to confirm:
+  - The bin is due back only once the route has begun (a package loaded or the route started). Bin return is on by default.
+  - A hub employee can do everything at the hub that a dispatcher can, including confirming a check-out that matches. Only a manager closes one with a difference.
+  - Removing a hub employee makes the account an ordinary `user` account again; it is not deleted or blocked.
+  - Only a superadmin adds or changes a hub, as before.
+- Still not built: more than one bin for a route (the brief says "assigned bins"; a route has one); a filter by hub (every hub's routes and bins are listed together); offline scanning (not in this brief; it came from the earlier driver workflow write-up).
+- Found and not fixed: for a superadmin at 1366 px the top menu no longer fits since the Hub entry was added in PR #56: "Internal chat" hangs outside the white bar.
+- Correction to the entry above: the pages can be seen with the theme's styles here when a test renders them and `public/` is served; that was done this time.
+- Evidence: full suite 936 tests, 6263 assertions pass; 15 smoke scripts pass (`hub-scan.js` 20 checks); `HubCompleteTest` 9 tests of its own including one whole day at the hub with test records; four mutation checks failed as they should; sorting page driven in headless Chrome.
+- Not verified: the scanner's sound, a handheld scanner, MySQL, production, a real hub employee signing in.
+- NEEDS `php artisan migrate --force` (2026_12_07_000000_add_hub_bin_return_and_scans).
+- Commit status: commits on `feature/hub-brief-gaps`. Not pushed by the session.
+- Next action: owner to push, merge, deploy and migrate; print the bin labels; make one account a hub employee and sign in with it.
