@@ -9,6 +9,7 @@ use App\Models\PackageTransition;
 use App\Models\RouteOffer;
 use App\Models\RouteStop;
 use App\Models\RouteStopLog;
+use App\Support\HubSetup;
 use App\Support\OrderStatus;
 use App\Support\RouteOffers;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class HubCheckout
      * What the hub expects from the driver now.
      *
      * @return array{route: ?object, status: ?array{key: string, label: string}, expected: list<array<string, mixed>>, received: list<int>, unexpected: list<array<string, mixed>>,
-     *     to_collect: list<int>, cash_expected: float, check_expected: float, discrepancies: list<string>, nothing_expected: bool, working: ?object}
+     *     to_collect: list<int>, bin: ?array{code: string, shelf: ?string, returned: bool}, cash_expected: float, check_expected: float, discrepancies: list<string>, nothing_expected: bool, working: ?object}
      */
     public static function for(int $driverId): array
     {
@@ -43,6 +44,7 @@ class HubCheckout
             ->leftJoin('users', 'users.id', '=', 'orders.user_id')->leftJoin('delivery_times', 'delivery_times.id', '=', 'orders.delivery_time_id')->orderBy('orders.id')
             ->get(['orders.id', 'orders.count_bags', 'orders.statuse_id', 'orders.fridge', 'pharmacys.name as pharmacy', 'statuses.name as status', 'users.name', 'users.last_name', 'delivery_times.name as service']);
         $owed = CashLog::query()->where('driver_id', $driverId)->where('return', '0')->get(['copay', 'method']);
+        $bin = self::binDue($route);
         $cash = round((float) $owed->where('method', '!=', 'check')->sum('copay'), 2);
         $checks = round((float) $owed->where('method', 'check')->sum('copay'), 2);
 
@@ -68,7 +70,9 @@ class HubCheckout
             'cash_expected' => $cash,
             'check_expected' => $checks,
             'discrepancies' => ($working->status ?? null) === 'review' ? self::decode($working->discrepancies) : [],
-            'nothing_expected' => $inHand->isEmpty() && $cash == 0.0 && $checks == 0.0 && $scanned === [],
+            // The route's bin, when it went out with the driver: scanned back in like a package.
+            'bin' => $bin,
+            'nothing_expected' => $inHand->isEmpty() && $cash == 0.0 && $checks == 0.0 && $scanned === [] && $bin === null,
             'working' => $working,
         ];
     }
@@ -82,6 +86,9 @@ class HubCheckout
      */
     public static function scan(int $driverId, string $code, object $staff): array
     {
+        if (preg_match('/^BIN/i', trim($code)) === 1) {
+            return self::returnBin($driverId, $code, $staff);
+        }
         $parts = explode('_', preg_replace('/^QM-/i', '', trim($code)));
         $orderId = (int) $parts[0];
         $bag = max(1, (int) ($parts[1] ?? 1));
@@ -159,6 +166,9 @@ class HubCheckout
             foreach ($state['unexpected'] as $scan) {
                 $problems[] = "Package #{$scan['order_id']} was scanned but is not one of this driver's packages.";
             }
+            if ($state['bin'] !== null && ! $state['bin']['returned']) {
+                $problems[] = "Bin {$state['bin']['code']} went out with the driver and was not scanned back in.";
+            }
             if (abs($cash - $state['cash_expected']) > 0.005) {
                 $problems[] = "Cash: {$money($state['cash_expected'])} expected, {$money($cash)} handed in.";
             }
@@ -197,6 +207,59 @@ class HubCheckout
 
             return DB::table('driver_settlements')->where('id', $working->id)->first();
         });
+    }
+
+    /**
+     * The bin the driver has to bring back, or null when none is due: the hub hands bins to
+     * drivers, the route has one, and the route has begun, so the bin left the building.
+     *
+     * @return array{code: string, shelf: ?string, returned: bool}|null
+     */
+    public static function binDue(?object $route): ?array
+    {
+        if ($route === null || empty($route->bin) || ! HubSetup::binsReturn()) {
+            return null;
+        }
+        $returned = ! empty($route->bin_returned_at);
+        if (! $returned && RouteOffers::status($route)['key'] === 'accepted') {
+            return null;
+        }
+
+        return ['code' => (string) $route->bin, 'shelf' => HubSetup::shelf((int) $route->hub_office_id, $route->bin), 'returned' => $returned];
+    }
+
+    /**
+     * The driver's bin scanned back in at the check-out. Another bin is refused.
+     *
+     * @return array{0: int, 1: array<string, mixed>} the HTTP status and the answer
+     */
+    private static function returnBin(int $driverId, string $code, object $staff): array
+    {
+        $scanned = (string) preg_replace('/^BIN[-_ ]?/', '', strtoupper(trim($code)));
+        $route = RouteOffers::current($driverId);
+        $bin = self::binDue($route);
+        if ($bin === null) {
+            return [422, ['result' => 'no_bin', 'message' => "No bin is expected back from this driver. Bin $scanned was not taken in here."]];
+        }
+        if ($scanned !== strtoupper($bin['code'])) {
+            return [422, ['result' => 'wrong_bin', 'bin' => $bin['code'], 'message' => "That is bin $scanned. This driver's route went out with bin {$bin['code']}."]];
+        }
+        if ($bin['returned']) {
+            return [200, ['result' => 'duplicate', 'bin' => $bin['code'], 'message' => "Bin {$bin['code']} was already scanned back in. It counts once."]];
+        }
+        self::begin($driverId, $staff);
+        self::bringBack((int) $route->id, $staff);
+
+        return [200, ['result' => 'bin_returned', 'bin' => $bin['code'], 'message' => "Bin {$bin['code']} is back at the hub".($bin['shelf'] ? ": put it on {$bin['shelf']}." : '.')]];
+    }
+
+    /**
+     * A route's bin is in hand at the hub again, at the check-out or found later.
+     */
+    public static function bringBack(int $routeId, object $staff): bool
+    {
+        return HubSetup::tracksBins() && DB::table('route_offers')->where('id', $routeId)->whereNotNull('bin')->whereNull('bin_returned_at')
+            ->update(['bin_returned_at' => now(), 'bin_returned_by' => $staff->id]) === 1;
     }
 
     /**
@@ -256,6 +319,11 @@ class HubCheckout
         $route = RouteOffers::current($working->driver_id);
         if ($route === null) {
             return;
+        }
+        $bin = self::binDue($route);
+        if ($bin !== null && ! $bin['returned']) {
+            // Closed by a manager without the bin: it is not given to another route until it turns up.
+            DB::table('route_offers')->where('id', $route->id)->update(['bin_missing_at' => now()]);
         }
         $orderIds = DB::table('route_offer_orders')->where('route_offer_id', $route->id)->pluck('order_id');
         $left = RouteStop::query()->where('driver_id', $working->driver_id)->whereIn('order_id', $orderIds);
