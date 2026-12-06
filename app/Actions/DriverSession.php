@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\DispatchZones;
 use App\Support\DriverLicenseBarcode;
 use App\Support\Notifications;
+use App\Support\RouteBins;
 use App\Support\RouteOffers;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,8 @@ class DriverSession
         $time = fn (?string $at): ?string => $at === null ? null : Carbon::parse($at)->format('g:i A');
         $blockers = self::blockers($driverId);
 
+        $bins = RouteBins::codes($route);
+
         return [
             'ready' => self::ready(),
             // Whether this route waits for the steps below before it starts.
@@ -78,15 +81,21 @@ class DriverSession
             'status' => $session === null ? ['key' => 'not_checked_in', 'label' => 'Not checked in'] : self::status($session),
             'hub' => $hub === null ? null : ['id' => (int) $hub->id, 'name' => (string) $hub->name, 'address' => (string) $hub->address, 'location' => $hub->location ?: null],
             'hub_radius_feet' => (int) config('dispatch.hub_radius_feet'),
-            'route' => $route === null ? null : ['id' => (int) $route->id, 'code' => $route->code, 'name' => ($route->name ?? null) ?: $route->zone_name, 'bin' => $route->bin],
+            // "bin" names every bin of the route in one line, "A01" or "A01, A03"; "bins" lists them.
+            'route' => $route === null ? null : ['id' => (int) $route->id, 'code' => $route->code, 'name' => ($route->name ?? null) ?: $route->zone_name,
+                'bin' => empty($route->bin) ? $route->bin : implode(', ', RouteBins::codes($route)), 'bins' => RouteBins::codes($route)],
             'checked_in_at' => $session?->checked_in_at === null ? null : Carbon::parse($session->checked_in_at)->toIso8601String(),
             'steps' => [
                 ['key' => 'check_in', 'title' => 'Check in at the hub', 'needed' => true, 'done' => $session !== null,
                     'detail' => $session === null ? 'Your arrival time and place are recorded.' : 'Checked in at '.$time($session->checked_in_at).($hub ? ', '.$hub->name : '')],
                 ['key' => 'license', 'title' => "Scan your driver's license", 'needed' => true, 'done' => $licensed,
                     'detail' => $session === null ? 'The barcode on the back of the card.' : self::licenseLine($session)],
-                ['key' => 'bin', 'title' => 'Scan your route bin', 'needed' => $loads && ! empty($route->bin), 'done' => $session !== null && $session->bin_scanned_at !== null,
-                    'detail' => empty($route->bin) ? 'This route has no bin.' : ($session?->bin_scanned_at ? "Bin {$route->bin}, scanned at ".$time($session->bin_scanned_at) : "Bin {$route->bin}")],
+                ['key' => 'bin', 'title' => count($bins) > 1 ? 'Scan your route bins' : 'Scan your route bin', 'needed' => $loads && ! empty($route->bin), 'done' => $session !== null && $session->bin_scanned_at !== null,
+                    'detail' => empty($route->bin) ? 'This route has no bin.' : match (true) {
+                        $session?->bin_scanned_at !== null => (count($bins) > 1 ? 'Bins ' : 'Bin ').RouteBins::words($route).', scanned at '.$time($session->bin_scanned_at),
+                        count($bins) > 1 => 'Bins '.RouteBins::words($route).': '.count(self::scannedBins($session, $bins)).' of '.count($bins).' scanned',
+                        default => "Bin {$route->bin}",
+                    }],
                 ['key' => 'packages', 'title' => 'Scan every package', 'needed' => $loads, 'done' => $loads && ($load['scanned_bags'] >= $load['expected_bags'] || ! empty($session->load_accepted_by)),
                     'detail' => ! $loads ? 'Nothing to load at the hub.' : "{$load['scanned_bags']} of {$load['expected_bags']} scanned".(! empty($session->load_accepted_by) ? ', accepted by a manager' : '')],
                 ['key' => 'start', 'title' => 'Start route', 'needed' => true, 'done' => $session !== null && $session->started_at !== null,
@@ -123,7 +132,8 @@ class DriverSession
             $blockers[] = $session->license_result === null ? "Scan your driver's license." : self::licenseLine($session);
         }
         if (! empty($route->bin) && $session->bin_scanned_at === null) {
-            $blockers[] = "Scan your route's bin, {$route->bin}.";
+            $left = array_values(array_diff(RouteBins::codes($route), self::scannedBins($session, RouteBins::codes($route))));
+            $blockers[] = count(RouteBins::codes($route)) > 1 ? 'Scan your route\'s bins: '.collect($left)->join(', ', ' and ').' still to scan.' : "Scan your route's bin, {$route->bin}.";
         }
         if ($load['scanned_bags'] < $load['expected_bags'] && empty($session->load_accepted_by)) {
             $blockers[] = "Scan every package: {$load['scanned_bags']} of {$load['expected_bags']} scanned.";
@@ -228,12 +238,32 @@ class DriverSession
         }
         $scanned = preg_replace('/^BIN[-_ ]?/', '', strtoupper(trim($code)));
         $name = ($route->name ?? null) ?: $route->code;
-        if ($scanned !== strtoupper((string) $route->bin)) {
-            return [422, ['message' => "Wrong bin. Your route $name loads from bin {$route->bin}, not from $scanned."] + self::state($driverId)];
+        $bins = RouteBins::codes($route);
+        if (! in_array($scanned, $bins, true)) {
+            return [422, ['message' => "Wrong bin. Your route $name loads from bin ".RouteBins::words($route).", not from $scanned."] + self::state($driverId)];
         }
-        DB::table('driver_sessions')->where('id', $session->id)->update(['bin' => $route->bin, 'bin_scanned_at' => $session->bin_scanned_at ?? now(), 'route_offer_id' => $route->id, 'updated_at' => now()]);
+        // A route with more than one bin starts when each of them was scanned.
+        $done = array_values(array_unique([...self::scannedBins($session, $bins), $scanned]));
+        $left = array_values(array_diff($bins, $done));
+        DB::table('driver_sessions')->where('id', $session->id)->update(['bin' => mb_substr(implode(',', $done), 0, 20), 'route_offer_id' => $route->id, 'updated_at' => now(),
+            'bin_scanned_at' => $left === [] ? ($session->bin_scanned_at ?? now()) : $session->bin_scanned_at]);
 
-        return [200, ['message' => "Bin {$route->bin} is yours. Scan every package in it."] + self::state($driverId)];
+        return [200, ['message' => match (true) {
+            $left !== [] => "Bin $scanned is yours. Now scan bin ".collect($left)->join(', ', ' and ').'.',
+            count($bins) > 1 => 'Bins '.RouteBins::words($route).' are yours. Scan every package in them.',
+            default => "Bin {$route->bin} is yours. Scan every package in it.",
+        }] + self::state($driverId)];
+    }
+
+    /**
+     * The route's bins the driver has scanned this morning.
+     *
+     * @param  list<string>  $bins  the route's bins
+     * @return list<string>
+     */
+    private static function scannedBins(?object $session, array $bins): array
+    {
+        return array_values(array_intersect($bins, explode(',', (string) ($session->bin ?? ''))));
     }
 
     /** A manager accepts the license by hand, with the reason. */
@@ -327,7 +357,7 @@ class DriverSession
         $hub = RouteOffers::hub($route);
 
         return [
-            'bin' => $route->bin,
+            'bin' => implode(', ', RouteBins::codes($route)),
             'route' => $route->code,
             'area' => $route->zone_name,
             'next_day' => $loaded->where('delivery_time_id', 1)->count(),

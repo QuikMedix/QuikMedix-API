@@ -261,7 +261,7 @@ class HubCompleteTest extends HubRouteTest
         $route = $this->publish([30]);
         $this->asDispatch()->postJson('/hub/sort', ['code' => '30_1', 'bin' => 'BIN-'.$route->bin])->assertOk();
 
-        $this->hubEmployee()->getJson('/hub/progress')->assertOk()->assertExactJson(['sorted' => 1, 'bags' => 2, 'routes' => [['id' => $route->id, 'bin' => 'A01', 'sorted' => 1, 'bags' => 2]]]);
+        $this->hubEmployee()->getJson('/hub/progress')->assertOk()->assertExactJson(['sorted' => 1, 'bags' => 2, 'routes' => [['id' => $route->id, 'bin' => 'A01', 'bins' => ['A01'], 'sorted' => 1, 'bags' => 2]]]);
         $this->asDispatch()->get('/hub/packages?tab=sort')->assertOk()->assertSeeInOrder(['data-progress-url="/hub/progress"', 'id="hub-progress-stale" hidden', 'data-bin="A01" data-route="'.$route->id.'" data-bags="2"'], false);
 
         // Labels are for the bins a manager set up.

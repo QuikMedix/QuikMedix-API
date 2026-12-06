@@ -6,6 +6,7 @@ use App\Actions\HubCheckout;
 use Illuminate\Support\Carbon;
 use App\Support\HubBoard;
 use App\Support\HubSetup;
+use App\Support\RouteBins;
 use App\Actions\ReceivePackage;
 use App\Actions\DriverSession;
 use App\Actions\SortPackage;
@@ -48,7 +49,7 @@ class HubController extends Controller
 
         return response()->json([
             'sorted' => (int) $routes->sum('sorted_bags'), 'bags' => (int) $routes->sum('bags'),
-            'routes' => $routes->map(fn (object $route): array => ['id' => (int) $route->id, 'bin' => $route->bin, 'sorted' => (int) $route->sorted_bags, 'bags' => (int) $route->bags])->all(),
+            'routes' => $routes->map(fn (object $route): array => ['id' => (int) $route->id, 'bin' => $route->bin, 'bins' => $route->bins->pluck('code')->all(), 'sorted' => (int) $route->sorted_bags, 'bags' => (int) $route->bags])->all(),
         ]);
     }
 
@@ -63,7 +64,7 @@ class HubController extends Controller
 
         return $this->page($request, view('hub.packages', [
             'tab' => $tab, 'routes' => $routes, 'inventory' => $inventory, 'exceptions' => HubBoard::exceptions(), 'refused' => $tab === 'exceptions' ? HubBoard::refusedScans() : collect(), 'search' => $search,
-            'bags' => (int) $routes->sum('bags'), 'sorted' => (int) $routes->sum('sorted_bags'),
+            'bags' => (int) $routes->sum('bags'), 'sorted' => (int) $routes->sum('sorted_bags'), 'moreBins' => RouteBins::ready(),
             'title' => 'Packages & Sorting', 'br1' => 'Hub', 'br2' => 'Packages & Sorting',
         ]));
     }
@@ -86,10 +87,10 @@ class HubController extends Controller
         $search = strtolower(trim((string) $request->query('q', '')));
 
         return $this->page($request, view('hub.routes', [
-            'tab' => $tab, 'search' => $search, 'bins' => HubBoard::bins(),
+            'tab' => $tab, 'search' => $search, 'bins' => HubBoard::bins(), 'moreBins' => RouteBins::ready(),
             'counts' => ['preparing' => $routes->where('stage', 'preparing')->count(), 'ready' => $routes->where('stage', 'ready')->count(), 'transit' => $routes->where('stage', 'transit')->count(), 'completed' => $routes->where('stage', 'completed')->count()],
             'routes' => $routes->where('stage', $tab)->when($search !== '', fn ($list) => $list->filter(
-                fn (object $route): bool => str_contains(strtolower($route->code.' '.$route->name.' '.$route->area.' '.$route->bin.' '.$route->shelf.' '.$route->driver), $search)))->values(),
+                fn (object $route): bool => str_contains(strtolower($route->code.' '.$route->name.' '.$route->area.' '.$route->bins->pluck('code')->implode(' ').' '.$route->shelf.' '.$route->driver), $search)))->values(),
             'title' => 'Routes & Bins', 'br1' => 'Hub', 'br2' => 'Routes & Bins',
         ]));
     }
@@ -120,13 +121,47 @@ class HubController extends Controller
     /** A bin that is out with a driver, or was not brought back, is in hand at the hub again. */
     public function returnBin(Request $request): RedirectResponse
     {
-        $data = $request->validate(['route_offer_id' => ['required', 'integer']]);
+        $data = $request->validate(['route_offer_id' => ['required', 'integer'], 'bin' => ['nullable', 'string', 'max:20']]);
         $route = DB::table('route_offers')->where('id', $data['route_offer_id'])->whereNotNull('bin')->first(['id', 'bin', 'code']);
         abort_if($route === null, 404, 'Route not found');
-        $done = HubCheckout::bringBack((int) $route->id, Auth::user());
-        HubSetup::log('bin_return', 'BIN-'.$route->bin, $done ? 200 : 409, ['message' => $done ? "Bin {$route->bin} marked as back, route {$route->code}." : "Bin {$route->bin} was already back."], Auth::user());
+        $bin = strtoupper($data['bin'] ?? $route->bin);
+        $done = HubCheckout::bringBack((int) $route->id, Auth::user(), $bin);
+        HubSetup::log('bin_return', 'BIN-'.$bin, $done ? 200 : 409, ['message' => $done ? "Bin $bin marked as back, route {$route->code}." : "Bin $bin was already back."], Auth::user());
 
-        return redirect('/hub/routes?tab=bins')->with($done ? 'success' : 'error', $done ? "Bin {$route->bin} is back at the hub and free for the next route." : "Bin {$route->bin} was already back.");
+        return redirect('/hub/routes?tab=bins')->with($done ? 'success' : 'error', $done ? "Bin $bin is back at the hub and free for the next route." : "Bin $bin was already back.");
+    }
+
+    /**
+     * The route's bin is full: the route gets the hub's next free bin as well. Only while the
+     * route is still being prepared at the hub.
+     */
+    public function addBin(Request $request, int $routeId): RedirectResponse
+    {
+        $route = HubBoard::routes()->firstWhere('id', $routeId);
+        abort_if($route === null || empty($route->bin), 404, 'Route not found');
+        $back = $request->input('from') === 'routes' ? '/hub/routes?tab='.$route->stage : '/hub/packages?tab=sort';
+        if (! in_array($route->stage, ['preparing', 'ready'], true)) {
+            return redirect($back)->with('error', "Route {$route->code} has left the hub. A bin cannot be added to it now.");
+        }
+        $bin = RouteBins::add($route, Auth::user());
+        if ($bin === null) {
+            return redirect($back)->with('error', 'A route cannot be given another bin yet: the database migration has not run.');
+        }
+        $shelf = HubSetup::shelf((int) $route->hub_office_id, $bin);
+
+        return redirect($back)->with('success', "Route {$route->code} now also has bin $bin".($shelf ? ", $shelf" : '').'. Its next packages go there.');
+    }
+
+    /** A bin added by mistake is taken off the route, as long as nothing was scanned into it. */
+    public function removeBin(Request $request, int $routeId, int $rowId): RedirectResponse
+    {
+        $route = DB::table('route_offers')->where('id', $routeId)->first(['id', 'code']);
+        abort_if($route === null, 404, 'Route not found');
+        $back = $request->input('from') === 'routes' ? '/hub/routes' : '/hub/packages?tab=sort';
+
+        return RouteBins::remove($route, $rowId)
+            ? redirect($back)->with('success', "The extra bin was taken off route {$route->code}.")
+            : redirect($back)->with('error', 'That bin has packages scanned into it, or is not on this route. It stays.');
     }
 
     /**

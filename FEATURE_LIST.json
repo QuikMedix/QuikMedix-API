@@ -1180,6 +1180,22 @@
         "2026-12-06 HubCompleteTest passes (9 tests of its own, 294 assertions with the inherited ones). Full suite: 936 tests, 6263 assertions pass. tests/smoke/hub-scan.js: 20 checks pass; 15 smoke scripts pass. Mutation check: four rules removed one at a time (route closes without its bin, any bin accepted, hub employee not contained, bin out counted free) each failed a test. web-access.json regenerated with the hub role: 32 of 271 addresses let a hub employee through, all of them the hub, the profile and signing in."
       ],
       "notes": "Needs migration 2026_12_07_000000_add_hub_bin_return_and_scans (three nullable columns on route_offers, table hub_scans). Until it runs no bin is asked for and scans are not written down. Bin return is on by default (HUB_BIN_RETURN). The hub role is a new value of users.role; no account has it until a manager gives it. Still not built: more than one bin for a route, a filter by hub, offline scanning (not in the brief). The scanner's sound, a handheld scanner, MySQL and production were not exercised."
+    },
+    {
+      "id": "route-extra-bins",
+      "priority": 59,
+      "area": "hub",
+      "title": "A route whose packages do not fit in one bin is given another",
+      "user_visible_behavior": "A route still gets one bin when dispatch makes it. When that bin is full, hub staff press \"Bin full: add a bin\" on the route's row (sorting page, or Routes & Bins): the route takes the hub's next free bin and its next packages are sent there. A package is accepted in any of the route's bins and refused in any other; a bag counts once whichever of them it is in. An extra bin added by mistake comes off while nothing was scanned into it; none is added once the route has left. Every bin of the route is held from other routes. In the morning the driver is told every bin and the bin step is done when each was scanned. In the evening each bin is scanned back in; the route does not close while one is out, and a bin left out when a manager closes the check-out is marked Not brought back on its own.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (RouteBinsTest): adding a bin, where the next package is sent, any of the route's bins accepted and another refused, a bag scanned again into the other bin, readiness, the pages, the progress feed, both bins held and the next route skipping them, a received package sent to the bin being filled; removing an empty extra bin and keeping a used one, no bin added after the route left, who may add; the driver's step with two bins, the start refused until both, both out, each scanned back, the route waiting for the last, a reconcile leaving one missing and that one brought back later; both back closing the route; before the migration.",
+        "Browser (headless Chrome): the sorting page with a two-bin route driven with a package and its new bin; sort, routes, bins and check-out pages at 1366 and 390 px with no sideways overflow."
+      ],
+      "evidence": [
+        "2026-12-06 RouteBinsTest passes (5 tests of its own). Full suite: 947 tests, 6463 assertions pass. tests/smoke/hub-scan.js: 22 checks pass; 15 smoke scripts pass. Mutation check: four rules removed one at a time (any bin accepted when sorting, one bin scan unlocking a two-bin route, the second bin not required back, an extra bin not held) each failed a test."
+      ],
+      "notes": "Needs migration 2026_12_08_000000_create_route_offer_bins. Until it runs every route has its one bin and the button is not shown. The first bin stays in route_offers.bin; RouteBins is the one place that answers which bins a route has. The driver API keeps its fields: route.bin and bin.bin name every bin in one string (\"A01, A03\"), route.bins is new. The driver app was read, not changed and not run: its bin step repeats until the server says it is done."
     }
   ]
 }

@@ -11,7 +11,7 @@
                                     <x-flash-messages />
                                     @if($tab === 'receive' || $tab === 'sort')
                                     <h4 class="card-title">{{ $tab === 'receive' ? 'Receive packages' : 'Sort packages into route bins' }}</h4>
-                                    <p class="text-muted">@if($tab === 'receive')Scan each package as it comes in. It is taken from the driver who carries it and counted in that driver's check-out, and the page says where it goes next. Keep scanning: there is nothing to click.@else Scan a package: the page shows its bin and shelf. Put it there and scan the bin's code to confirm. The page is then ready for the next package. A package scanned into the wrong bin is refused.@endif</p>
+                                    <p class="text-muted">@if($tab === 'receive')Scan each package as it comes in. It is taken from the driver who carries it and counted in that driver's check-out, and the page says where it goes next. Keep scanning: there is nothing to click.@else Scan a package: the page shows its bin and shelf. Put it there and scan the bin's code to confirm. The page is then ready for the next package. A package scanned into the wrong bin is refused.@if($moreBins) When a route's bin is full, press "Bin full: add a bin" on its row: the route gets the next free bin and its next packages go there.@endif @endif</p>
                                     <form id="hub-scan" action="{{ $tab === 'receive' ? '/hub/receive-scan' : '/hub/sort' }}" data-mode="{{ $tab }}" data-progress-url="/hub/progress" autocomplete="off" class="mb-3">
                                         @csrf
                                         <div class="input-group">
@@ -30,16 +30,21 @@
                                         <div class="d-flex justify-content-between"><strong>Sorting progress</strong><span><span id="hub-progress-sorted">{{ $sorted }}</span> of <span id="hub-progress-total">{{ $bags }}</span> bags in their bins</span></div>
                                         <div class="progress" style="height: 14px;"><div class="progress-bar bg-danger" id="hub-progress-bar" role="progressbar" style="width: {{ $bags > 0 ? round($sorted * 100 / $bags) : 0 }}%;" aria-valuenow="{{ $sorted }}" aria-valuemin="0" aria-valuemax="{{ $bags }}"></div></div>
                                     </div>
-                                    <p class="text-danger font-weight-bold" id="hub-progress-stale" hidden>A route was added in Dispatch. <a href="/hub/packages?tab=sort">Open the page again</a> to see its bin.</p>
+                                    <p class="text-danger font-weight-bold" id="hub-progress-stale" hidden>A route or a bin was added since this page was opened. <a href="/hub/packages?tab=sort">Open the page again</a> to see it.</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead><tr><th>Bin</th><th>Shelf</th><th>Bin code</th><th>Route</th><th>Delivery day</th><th>Sorted</th><th>Driver</th></tr></thead>
                                             <tbody>
                                                 @forelse($routes as $route)
                                                 <tr data-bin="{{ $route->bin }}" data-route="{{ $route->id }}" data-bags="{{ $route->bags }}">
-                                                    <td class="hub-bin">{{ $route->bin }}</td>
-                                                    <td>{{ $route->shelf ?? '—' }}</td>
-                                                    <td><img src="data:image/png;base64,{{ DNS2D::getBarcodePNG('BIN-'.$route->bin, 'QRCODE', 4, 4, [0, 0, 0], [255, 255, 255]) }}" alt="BIN-{{ $route->bin }}" width="64" height="64"></td>
+                                                    <td class="hub-bin" data-route-bins="{{ $route->bins->pluck('code')->implode(',') }}">
+                                                        @foreach($route->bins as $bin)<div>{{ $bin->code }}@if($loop->count > 1 && $loop->last) <span class="badge badge-danger align-middle" style="font-size: 12px;">filling now</span>@endif</div>@endforeach
+                                                        @if($moreBins)
+                                                        <form method="POST" action="/hub/routes/{{ $route->id }}/bins" class="mt-1">@csrf<button type="submit" class="btn btn-outline-dark btn-sm waves-effect" style="font-size: 13px; font-weight: 600;">Bin full: add a bin</button></form>
+                                                        @endif
+                                                    </td>
+                                                    <td>@foreach($route->bins as $bin)<div style="min-height: 42px;">{{ $bin->shelf ?? '—' }}</div>@endforeach</td>
+                                                    <td>@foreach($route->bins as $bin)<div class="d-inline-block text-center mr-2 mb-1"><img src="data:image/png;base64,{{ DNS2D::getBarcodePNG('BIN-'.$bin->code, 'QRCODE', 4, 4, [0, 0, 0], [255, 255, 255]) }}" alt="BIN-{{ $bin->code }}" width="64" height="64">@if($loop->count > 1)<div class="small font-weight-bold">{{ $bin->code }}</div>@endif</div>@endforeach</td>
                                                     <td><strong>{{ $route->name ?: $route->code }}</strong> <span class="text-muted">{{ $route->code }}</span></td>
                                                     <td>{{ $route->delivery_date ? date('m/d/Y', strtotime($route->delivery_date)) : '' }}</td>
                                                     <td class="hub-sorted"><span class="badge badge-success hub-ready-badge" @if(! ($route->bags > 0 && $route->sorted_bags >= $route->bags)) hidden @endif>Ready</span> <span class="hub-sorted-count">{{ $route->sorted_bags }}</span> of {{ $route->bags }}</td>
@@ -134,5 +139,5 @@
 @endsection
 
 @section('footerScript')
-    <script src="{{ URL::asset('/js/hub-scan.js?v=2') }}"></script>
+    <script src="{{ URL::asset('/js/hub-scan.js?v=3') }}"></script>
 @endsection

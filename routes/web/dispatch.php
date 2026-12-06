@@ -65,6 +65,8 @@ Route::middleware('role:superadmin,admin,dispadmin,logist,hub')->group(function 
     Route::post('/hub/receive-scan', [HubController::class, 'receiveScan']);
     Route::get('/hub/routes', [HubController::class, 'routes']);
     Route::post('/hub/bins/return', [HubController::class, 'returnBin']);
+    Route::post('/hub/routes/{route_id}/bins', [HubController::class, 'addBin'])->whereNumber('route_id');
+    Route::post('/hub/routes/{route_id}/bins/{row_id}/remove', [HubController::class, 'removeBin'])->whereNumber(['route_id', 'row_id']);
     Route::get('/hub/progress', [HubController::class, 'progress']);
     Route::get('/hub/drivers', [HubController::class, 'drivers']);
     Route::middleware('role:superadmin,admin,dispadmin')->group(function () {

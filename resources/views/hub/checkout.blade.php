@@ -36,7 +36,7 @@
                                     <p class="text-muted">Scan each package the driver hands over. A package is received when all its bags are scanned; a bag scanned twice counts once.</p>
                                     <form method="post" action="/hub/checkout/{{ $driver->id }}/scan" class="form-inline mb-3" autocomplete="off">
                                         @csrf
-                                        <input type="text" name="code" class="form-control mr-2" style="width: 320px; max-width: 100%;" placeholder="Scan a package{{ $checkout['bin'] && ! $checkout['bin']['returned'] ? ' or the bin' : '' }}" aria-label="Package or bin code" autofocus>
+                                        <input type="text" name="code" class="form-control mr-2" style="width: 320px; max-width: 100%;" placeholder="Scan a package{{ collect($checkout['bins'])->contains('returned', false) ? ' or the bin' : '' }}" aria-label="Package or bin code" autofocus>
                                         <button type="submit" class="btn btn-primary waves-effect">Receive</button>
                                     </form>
                                     @if($checkout['expected'] !== [])
@@ -86,12 +86,15 @@
                                     @endforeach
                                     @endif
 
-                                    @if($checkout['bin'])
-                                    <h5 class="mt-3">Route bin to bring back</h5>
-                                    <p class="mb-1" data-bin-due="{{ $checkout['bin']['code'] }}"><span class="hub-bin" style="font-size: 28px; font-weight: 800;">{{ $checkout['bin']['code'] }}</span>
-                                        @if($checkout['bin']['shelf'])<span class="text-muted ml-2">goes back on {{ $checkout['bin']['shelf'] }}</span>@endif
-                                        @if($checkout['bin']['returned'])<span class="badge badge-success ml-2" data-bin-returned>Scanned back in</span>@else<span class="badge badge-danger ml-2">Not back yet</span>@endif</p>
-                                    @unless($checkout['bin']['returned'])<p class="text-muted">Scan the code on the bin in the same box as the packages. The route does not close without it.</p>@endunless
+                                    @if($checkout['bins'] !== [])
+                                    @php $binsOut = collect($checkout['bins'])->where('returned', false)->count(); @endphp
+                                    <h5 class="mt-3">{{ count($checkout['bins']) === 1 ? 'Route bin to bring back' : 'Route bins to bring back: '.count($checkout['bins']) }}</h5>
+                                    @foreach($checkout['bins'] as $bin)
+                                    <p class="mb-1" data-bin-due="{{ $bin['code'] }}"><span class="hub-bin" style="font-size: 28px; font-weight: 800;">{{ $bin['code'] }}</span>
+                                        @if($bin['shelf'])<span class="text-muted ml-2">goes back on {{ $bin['shelf'] }}</span>@endif
+                                        @if($bin['returned'])<span class="badge badge-success ml-2" data-bin-returned>Scanned back in</span>@else<span class="badge badge-danger ml-2">Not back yet</span>@endif</p>
+                                    @endforeach
+                                    @if($binsOut > 0)<p class="text-muted">Scan the code on {{ count($checkout['bins']) === 1 ? 'the bin' : 'each bin' }} in the same box as the packages. The route does not close without it.</p>@endif
                                     @endif
 
                                     @if($checkout['to_collect'] !== [])

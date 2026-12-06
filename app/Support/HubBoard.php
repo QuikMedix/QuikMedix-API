@@ -64,7 +64,9 @@ final class HubBoard
                     ->where('route_offer_orders.route_offer_id', $route->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->get(['orders.count_bags', 'route_offer_orders.sorted_bags']);
                 $route->bags = (int) $packages->sum(fn (object $package): int => max(1, (int) $package->count_bags));
                 $route->sorted_bags = (int) $packages->sum('sorted_bags');
-                $route->shelf = HubSetup::shelf((int) $route->hub_office_id, $route->bin);
+                // One bin as a rule; more when the first was full. Each with the shelf it stands on.
+                $route->bins = RouteBins::of($route)->each(fn (object $bin) => $bin->shelf = HubSetup::shelf((int) $route->hub_office_id, $bin->code));
+                $route->shelf = $route->bins->pluck('shelf')->filter()->unique()->implode(', ') ?: null;
                 $route->driver = trim($route->driver_name.' '.$route->driver_last_name);
                 $route->standing = RouteOffers::status($route);
                 $route->stage = match (true) {
@@ -92,12 +94,12 @@ final class HubBoard
             ->each(function (object $package): void {
                 $place = DB::table('route_offer_orders')->join('route_offers', 'route_offers.id', '=', 'route_offer_orders.route_offer_id')
                     ->where('route_offer_orders.order_id', $package->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->whereIn('route_offers.status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])
-                    ->orderByDesc('route_offers.id')->first(['route_offers.bin', 'route_offers.code', 'route_offers.name', 'route_offers.hub_office_id', 'route_offer_orders.sorted_bags']);
+                    ->orderByDesc('route_offers.id')->first(['route_offers.id', 'route_offers.bin', 'route_offers.code', 'route_offers.name', 'route_offers.hub_office_id', 'route_offer_orders.sorted_bags']);
                 $package->bags = max(1, (int) $package->count_bags);
                 $package->sorted_bags = (int) ($place->sorted_bags ?? 0);
-                $package->bin = $place->bin ?? null;
+                $package->bin = $place === null ? null : (RouteBins::words($place, 'or') ?: null);
                 $package->route = $place === null ? null : ($place->name ?: $place->code);
-                $package->shelf = $place === null ? null : HubSetup::shelf((int) $place->hub_office_id, $place->bin);
+                $package->shelf = $place === null ? null : (collect(RouteBins::codes($place))->map(fn (string $bin): ?string => HubSetup::shelf((int) $place->hub_office_id, $bin))->filter()->unique()->implode(', ') ?: null);
                 $package->state = match (true) {
                     $place === null => 'No route yet',
                     $package->sorted_bags >= $package->bags => 'In its bin',
@@ -169,24 +171,40 @@ final class HubBoard
     public static function holding(?Collection $routes = null): Collection
     {
         $returns = HubSetup::binsReturn();
-        $held = ($routes ?? self::routes())->filter(fn (object $route): bool => $route->bin !== null
-            && (in_array($route->stage, ['preparing', 'ready'], true) || ($returns && $route->stage === 'transit' && empty($route->bin_returned_at))))
-            ->each(fn (object $route) => $route->bin_state = $route->stage === 'transit' ? 'out' : 'occupied')
-            ->keyBy(fn (object $route): string => $route->hub_office_id.':'.$route->bin);
+        $held = collect();
+        // Each bin of a route is held on its own: one of two may be back while the other is not.
+        $hold = function (object $route, object $bin, string $state) use ($held): void {
+            $entry = clone $route;
+            $entry->bin = $bin->code;
+            $entry->bin_state = $state;
+            $held->put($route->hub_office_id.':'.$bin->code, $entry);
+        };
+        foreach ($routes ?? self::routes() as $route) {
+            foreach ($route->bins ?? [] as $bin) {
+                if (in_array($route->stage, ['preparing', 'ready'], true)) {
+                    $hold($route, $bin, 'occupied');
+                } elseif ($returns && $route->stage === 'transit' && empty($bin->returned_at)) {
+                    $hold($route, $bin, 'out');
+                }
+            }
+        }
         if (! HubSetup::tracksBins()) {
             return $held;
         }
-        // Closed without its bin: the bin is not given to another route until someone has it in hand again.
-        $missing = DB::table('route_offers')->whereNotNull('route_offers.bin')->whereNotNull('route_offers.bin_missing_at')->whereNull('route_offers.bin_returned_at')
+        // Closed without a bin: it is not given to another route until someone has it in hand again.
+        $missing = DB::table('route_offers')->whereNotNull('route_offers.bin')
+            ->where(fn ($query) => $query->where(fn ($first) => $first->whereNotNull('route_offers.bin_missing_at')->whereNull('route_offers.bin_returned_at'))
+                ->when(RouteBins::ready(), fn ($query) => $query->orWhereExists(fn ($more) => $more->from('route_offer_bins')->whereColumn('route_offer_bins.route_offer_id', 'route_offers.id')
+                    ->whereNotNull('route_offer_bins.missing_at')->whereNull('route_offer_bins.returned_at'))))
             ->leftJoin('users', 'users.id', '=', 'route_offers.driver_id')->orderBy('route_offers.id')->limit(300)
             ->get(['route_offers.*', 'users.name as driver_name', 'users.last_name as driver_last_name']);
         foreach ($missing as $route) {
-            $key = $route->hub_office_id.':'.$route->bin;
-            if (! $held->has($key)) {
-                $route->driver = trim($route->driver_name.' '.$route->driver_last_name);
-                $route->bags = $route->sorted_bags = 0;
-                $route->bin_state = 'missing';
-                $held->put($key, $route);
+            $route->driver = trim($route->driver_name.' '.$route->driver_last_name);
+            $route->bags = $route->sorted_bags = 0;
+            foreach (RouteBins::of($route) as $bin) {
+                if (! empty($bin->missing_at) && empty($bin->returned_at) && ! $held->has($route->hub_office_id.':'.$bin->code)) {
+                    $hold($route, $bin, 'missing');
+                }
             }
         }
 

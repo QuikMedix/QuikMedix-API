@@ -90,9 +90,9 @@ class PublishRouteOffer
     }
 
     /**
-     * The first bin of the hub that no open or running route is using: A01, A02 and so on.
+     * The first bin of the hub that no route holds: A01, A02 and so on.
      */
-    private static function freeBin(int $hubId): string
+    public static function freeBin(int $hubId): string
     {
         // Every bin a route holds: being prepared, out with a driver, or not brought back.
         $used = \App\Support\HubBoard::holding()->where('hub_office_id', $hubId)->pluck('bin')->flip();

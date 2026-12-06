@@ -923,6 +923,16 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "POST /hub/routes/1/bins": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/routes/1/bins/1/remove": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "POST /hub/settings/bins": {
         "login": "guest",
         "no permission": "logist medic sale driver user facility hub",
