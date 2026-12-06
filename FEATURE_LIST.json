@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-04",
+  "last_updated": "2026-12-05",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1149,6 +1149,21 @@
         "2026-12-04 MultiOrderStopTest passes."
       ],
       "notes": "The app side is in the driver app's folder, not a git repository, and was not exercised on a phone by the session. Before this, no label could be accepted at a stop with two or more orders."
+    },
+    {
+      "id": "hub-five-sections",
+      "priority": 57,
+      "area": "hub",
+      "title": "The Hub is five sections with tabs, with continuous scanning, bins and shelves that can be set up, and settings for managers",
+      "user_visible_behavior": "The Hub menu has Overview, Packages & Sorting, Routes & Bins, Driver Check-In / Out and, for managers, Hub Settings. The overview shows the day's counts, refreshed by itself, and four quick actions. Staff receive and sort by scanning into one box: the page shows the bin and shelf in large letters, checks the bin's scan, sounds, and is ready for the next package. Routes move from Preparing to Ready for Pickup when every package is in its bin. A manager sets up shelves, storage places and bins, and changes the hub check-in rule and distances.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests: the overview's counts and quick actions and their refresh; sorting with a shelf, a wrong bin, a second scan, a package with no route, a package not at the hub; receiving from the driver who carries the package, twice, already in the building, carried by nobody; inventory with search and exceptions; routes from preparing to ready and the bins list; shelves, runs of bins, routes taking set-up bins in order, a bin in use kept in use; operating settings saved, applied and refused out of range; managers only; before the migration."
+      ],
+      "evidence": [
+        "2026-12-05 HubSectionsTest passes (9 tests of its own). 2026-12-05 Full suite: 921 tests, 5969 assertions pass. tests/smoke/hub-scan.js: 16 checks pass."
+      ],
+      "notes": "Needs migration 2026_12_06_000000_create_hub_setup. Seen unstyled only: the workspace has no theme CSS. Not built: a hub-employee role, scanning an empty bin back at check-out, offline scanning. Readings on receiving, readiness and exceptions are in PROGRESS.md for the owner to confirm."
     }
   ]
 }
