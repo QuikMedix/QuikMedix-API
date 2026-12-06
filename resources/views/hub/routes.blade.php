@@ -26,7 +26,14 @@
                                                 <tr data-route="{{ $route->id }}">
                                                     <td><strong>{{ $route->code }}</strong>@if($route->name) <span class="text-muted">{{ $route->name }}</span>@endif</td>
                                                     <td>{{ $route->area }}</td>
-                                                    <td class="hub-bin">{{ $route->bin ?? '—' }}</td>
+                                                    <td class="hub-bin">
+                                                        @forelse($route->bins as $bin)<div>{{ $bin->code }}@if($bin->id && in_array($route->stage, ['preparing', 'ready'], true))
+                                                            <form method="POST" action="/hub/routes/{{ $route->id }}/bins/{{ $bin->id }}/remove" class="d-inline">@csrf<input type="hidden" name="from" value="routes"><button type="submit" class="btn btn-link btn-sm text-danger p-0 align-middle" style="font-size: 12px;" title="Take this extra bin off the route. Works only while it is empty.">remove</button></form>@endif</div>
+                                                        @empty — @endforelse
+                                                        @if($moreBins && $route->bins->isNotEmpty() && in_array($route->stage, ['preparing', 'ready'], true))
+                                                        <form method="POST" action="/hub/routes/{{ $route->id }}/bins" class="mt-1">@csrf<input type="hidden" name="from" value="routes"><button type="submit" class="btn btn-outline-dark btn-sm waves-effect" style="font-size: 13px; font-weight: 600;">Bin full: add a bin</button></form>
+                                                        @endif
+                                                    </td>
                                                     <td>{{ $route->shelf ?? '—' }}</td>
                                                     <td>{{ $route->bags > 0 ? $route->bags : 'Nothing to load' }}</td>
                                                     <td style="min-width: 150px;">@if($route->bags > 0)<div class="progress" style="height: 10px;"><div class="progress-bar bg-danger" style="width: {{ round($route->sorted_bags * 100 / $route->bags) }}%;"></div></div><small>{{ $route->sorted_bags }} of {{ $route->bags }}</small>@endif</td>
@@ -40,7 +47,7 @@
                                         </table>
                                     </div>
                                     @else
-                                    <p class="text-muted">A bin belongs to a route, never to a driver. A route takes the first free bin when it is made. {{ \App\Support\HubSetup::binsReturn() ? 'The bin goes out with the driver and is free again once it is scanned back in at check-out.' : 'The bin is free again when its route has left.' }} @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin'))<a href="/hub/settings/bin-labels" target="_blank" rel="noopener">Print the bin labels</a> and fix one to each bin.@endif</p>
+                                    <p class="text-muted">A bin belongs to a route, never to a driver. A route takes the first free bin when it is made, and another when that one is full. {{ \App\Support\HubSetup::binsReturn() ? 'The bin goes out with the driver and is free again once it is scanned back in at check-out.' : 'The bin is free again when its route has left.' }} @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin'))<a href="/hub/settings/bin-labels" target="_blank" rel="noopener">Print the bin labels</a> and fix one to each bin.@endif</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead><tr><th>Bin</th><th>Hub</th><th>Shelf</th><th>Bin code</th><th>Status</th><th>Route in it</th></tr></thead>
@@ -60,6 +67,7 @@
                                                         <form method="POST" action="/hub/bins/return" class="d-inline ml-2">
                                                             @csrf
                                                             <input type="hidden" name="route_offer_id" value="{{ $bin->route->id }}">
+                                                            <input type="hidden" name="bin" value="{{ $bin->code }}">
                                                             <button type="submit" class="btn btn-outline-dark btn-sm waves-effect">The bin is back</button>
                                                         </form>
                                                         @endif

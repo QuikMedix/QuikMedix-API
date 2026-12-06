@@ -97,7 +97,8 @@
         }
 
         function progress(answer) {
-            var row = document.querySelector('tr[data-bin="' + answer.bin + '"]');
+            // The route's row: a route may have more than one bin, so the row is found by the route.
+            var row = (answer.route_id && document.querySelector('tr[data-route="' + answer.route_id + '"]')) || document.querySelector('tr[data-bin="' + answer.bin + '"]');
             if (row && !answer.duplicate) {
                 var count = row.querySelector('.hub-sorted-count');
                 count.textContent = String(Number(count.textContent) + 1);
@@ -171,6 +172,9 @@
         (now.routes || []).forEach(function (route) {
             var row = document.querySelector('tr[data-route="' + route.id + '"]');
             if (!row) { stale = true; return; }
+            // A bin added to the route at another scanner is not on this page yet.
+            var shown = row.querySelector('[data-route-bins]');
+            if (shown && route.bins && shown.getAttribute('data-route-bins') !== route.bins.join(',')) { stale = true; }
             row.querySelector('.hub-sorted-count').textContent = String(route.sorted);
             row.querySelector('.hub-ready-badge').hidden = !(route.bags > 0 && route.sorted >= route.bags);
         });

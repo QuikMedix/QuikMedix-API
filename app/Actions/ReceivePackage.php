@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Support\HubSetup;
 use App\Support\OrderStatus;
+use App\Support\RouteBins;
 use App\Support\RouteOffers;
 use Illuminate\Support\Facades\DB;
 
@@ -57,7 +58,11 @@ class ReceivePackage
     {
         $route = DB::table('route_offer_orders')->join('route_offers', 'route_offers.id', '=', 'route_offer_orders.route_offer_id')
             ->where('route_offer_orders.order_id', $order->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->whereIn('route_offers.status', ['open', 'accepted'])
-            ->whereNotNull('route_offers.bin')->orderByDesc('route_offers.id')->first(['route_offers.bin', 'route_offers.hub_office_id']);
+            ->whereNotNull('route_offers.bin')->orderByDesc('route_offers.id')->first(['route_offers.id', 'route_offers.bin', 'route_offers.hub_office_id']);
+        if ($route !== null) {
+            // The bin the route is filling now.
+            $route->bin = RouteBins::current($route);
+        }
         $cold = (int) $order->fridge === 1 ? HubSetup::storage($route->hub_office_id ?? null, 'fridge') : null;
         $shelf = $route === null ? null : HubSetup::shelf((int) $route->hub_office_id, $route->bin);
 
