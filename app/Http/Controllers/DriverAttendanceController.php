@@ -3,13 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DriverSession;
-use App\Http\Controllers\Concerns\RendersPages;
+use App\Support\HubBoard;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -19,23 +18,12 @@ use Illuminate\Support\Facades\DB;
  */
 class DriverAttendanceController extends Controller
 {
-    use RendersPages;
-
     private const array MANAGERS = ['superadmin', 'admin', 'dispadmin'];
 
-    public function index(Request $request)
+    /** The attendance page moved into Driver Check-In / Out; its old address still leads there. */
+    public function index(Request $request): RedirectResponse
     {
-        $day = $this->day($request);
-        $sessions = $this->sessions($day);
-        $count = fn (array $keys): int => $sessions->filter(fn (object $session): bool => in_array($session->standing['key'], $keys, true))->count();
-
-        return $this->page($request, view('hub.attendance', [
-            'title' => 'Driver attendance', 'br1' => 'Hub', 'br2' => 'Driver attendance',
-            'day' => $day, 'sessions' => $sessions, 'ready' => DriverSession::ready(),
-            'counts' => ['Checked in' => $sessions->count(), 'On route' => $count(['on_route']), 'Pending check-out' => $count(['returned', 'pending']), 'Checked out' => $count(['checked_out'])],
-            'drivers' => User::query()->where('role', 'driver')->where('isactive', 1)->where('isblocked', 0)->orderBy('name')->get(['id', 'name', 'last_name']),
-            'manager' => Auth::user()->hasAnyRole(...self::MANAGERS),
-        ]));
+        return redirect('/hub/drivers?tab=history&date='.$this->day($request)->format('Y-m-d'));
     }
 
     /** The day's attendance as a spreadsheet file. */
@@ -45,7 +33,7 @@ class DriverAttendanceController extends Controller
         $time = fn (?string $at): string => $at === null ? '' : Carbon::parse($at)->format('Y-m-d H:i');
         $out = fopen('php://temp', 'w+');
         fputcsv($out, ['Driver ID', 'Driver', 'Hub', 'Route', 'Checked in', 'Checked in by', 'License', 'License expires', 'Bin', 'Started', 'Returned', 'Checked out', 'Checked out by', 'Hours', 'Status', 'Notes']);
-        foreach ($this->sessions($day) as $session) {
+        foreach (HubBoard::sessions($day) as $session) {
             fputcsv($out, [
                 $session->driver_id, $session->driver, $session->hub, $session->route, $time($session->checked_in_at), $session->checked_in_by_name ?: 'Driver',
                 $session->license_accepted_by ? 'Accepted by a manager' : ($session->license_result ?? ''), $session->license_expires_on ?? '', $session->bin ?? '',
@@ -111,32 +99,5 @@ class DriverAttendanceController extends Controller
         $asked = (string) $request->query('date', '');
 
         return preg_match('/^\d{4}-\d{2}-\d{2}$/', $asked) === 1 ? Carbon::parse($asked)->startOfDay() : today();
-    }
-
-    /**
-     * @return Collection<int, object>
-     */
-    private function sessions(Carbon $day): Collection
-    {
-        if (! DriverSession::ready()) {
-            return collect();
-        }
-
-        return DB::table('driver_sessions')->whereBetween('driver_sessions.checked_in_at', [$day, $day->copy()->endOfDay()])
-            ->leftJoin('users as driver', 'driver.id', '=', 'driver_sessions.driver_id')->leftJoin('offices', 'offices.id', '=', 'driver_sessions.hub_office_id')
-            ->leftJoin('route_offers', 'route_offers.id', '=', 'driver_sessions.route_offer_id')
-            ->leftJoin('users as in_by', 'in_by.id', '=', 'driver_sessions.check_in_by')->leftJoin('users as out_by', 'out_by.id', '=', 'driver_sessions.checked_out_by')
-            ->orderBy('driver_sessions.checked_in_at')
-            ->get(['driver_sessions.*', 'driver.name as driver_name', 'driver.last_name as driver_last_name', 'offices.name as hub', 'route_offers.code as route_code', 'route_offers.name as route_name',
-                'in_by.name as checked_in_by_name', 'out_by.name as checked_out_by_name'])
-            ->each(function (object $session): void {
-                $session->driver = trim($session->driver_name.' '.$session->driver_last_name);
-                $session->route = $session->route_name ?: ($session->route_code ?? '');
-                $session->standing = DriverSession::status($session);
-                $session->licensed = DriverSession::licensed($session);
-                $session->license_line = DriverSession::licenseLine($session);
-                // Time at work so far, or until the check-out.
-                $session->hours = round(Carbon::parse($session->checked_in_at)->diffInMinutes($session->checked_out_at ? Carbon::parse($session->checked_out_at) : now(), true) / 60, 1);
-            });
     }
 }

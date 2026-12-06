@@ -4,6 +4,7 @@ use App\Http\Controllers\LexaAdminApiNoAuth;
 use App\Http\Controllers\DispatchingController;
 use App\Http\Controllers\DriverAttendanceController;
 use App\Http\Controllers\HubController;
+use App\Http\Controllers\HubSettingsController;
 use App\Http\Controllers\RouteBuilderController;
 use App\Http\Controllers\RouteOfferController;
 use App\Http\Controllers\RoutePlanningController;
@@ -54,6 +55,20 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::post('/hub/checkout/{driver_id}/set-aside', [HubController::class, 'setAside'])->whereNumber('driver_id');
     Route::post('/hub/checkout/{driver_id}/reconcile', [HubController::class, 'reconcile'])->whereNumber('driver_id');
     // Driver attendance: the day's check-ins, and what hub staff and managers do by hand.
+    // The hub's five sections: Overview (/hub), Packages & Sorting, Routes & Bins, Driver Check-In / Out, and Hub Settings.
+    Route::get('/hub/counts', [HubController::class, 'counts']);
+    Route::get('/hub/packages', [HubController::class, 'packages']);
+    Route::post('/hub/receive-scan', [HubController::class, 'receiveScan']);
+    Route::get('/hub/routes', [HubController::class, 'routes']);
+    Route::get('/hub/drivers', [HubController::class, 'drivers']);
+    Route::middleware('role:superadmin,admin,dispadmin')->group(function () {
+        Route::get('/hub/settings', [HubSettingsController::class, 'index']);
+        Route::post('/hub/settings/shelves', [HubSettingsController::class, 'addShelf']);
+        Route::post('/hub/settings/shelves/{shelf_id}/remove', [HubSettingsController::class, 'removeShelf'])->whereNumber('shelf_id');
+        Route::post('/hub/settings/bins', [HubSettingsController::class, 'addBins']);
+        Route::post('/hub/settings/bins/{bin_id}', [HubSettingsController::class, 'updateBin'])->whereNumber('bin_id');
+        Route::post('/hub/settings/operations', [HubSettingsController::class, 'saveOperations']);
+    });
     Route::get('/hub/attendance', [DriverAttendanceController::class, 'index']);
     Route::get('/hub/attendance/export', [DriverAttendanceController::class, 'export']);
     Route::post('/hub/attendance/check-in', [DriverAttendanceController::class, 'checkIn']);

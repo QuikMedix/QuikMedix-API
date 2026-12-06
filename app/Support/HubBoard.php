@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Support;
+
+use App\Actions\DriverSession;
+use App\Models\RouteOffer;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What the hub pages show: the day's counts for the overview, the routes with their bins, the
+ * packages in the building, and the day's driver check-ins.
+ */
+final class HubBoard
+{
+    /**
+     * The overview's numbers. A count the hub is not set up for is null.
+     *
+     * @return array<string, int|null>
+     */
+    public static function counts(): array
+    {
+        $routes = self::routes();
+        $atHub = self::inventory();
+        $sessions = self::sessions(today());
+        $standing = fn (array $keys): int => $sessions->filter(fn (object $session): bool => in_array($session->standing['key'], $keys, true))->count();
+        $occupied = $routes->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->pluck('bin')->unique()->count();
+        $configured = HubSetup::ready() ? DB::table('hub_bins')->where('active', 1)->count() : 0;
+        $reviews = rescue(fn () => DB::table('driver_settlements')->where('status', 'review')->get(['packages_missing', 'cash_expected', 'cash_received', 'check_expected', 'check_received']), collect(), false);
+
+        return [
+            'received' => self::scansToday('in'),
+            'sorted' => self::scansToday('bin'),
+            'awaiting' => (int) $atHub->sum(fn (object $package): int => max(0, $package->bags - $package->sorted_bags)),
+            'routes_ready' => $routes->where('stage', 'ready')->where('bags', '>', 0)->count(),
+            'bins_available' => $configured > 0 ? max(0, $configured - $occupied) : null,
+            'bins_occupied' => $occupied,
+            'drivers_checked_in' => $sessions->count(),
+            'drivers_on_route' => $standing(['on_route']),
+            'pending_checkouts' => $standing(['returned', 'pending']),
+            'missing_packages' => (int) $reviews->sum('packages_missing'),
+            'copay_discrepancies' => $reviews->filter(fn (object $review): bool => abs($review->cash_expected - $review->cash_received) > 0.005 || abs($review->check_expected - $review->check_received) > 0.005)->count(),
+        ];
+    }
+
+    /**
+     * The routes that work from a hub, each with its bin, where the bin stands, how far it is
+     * sorted, its driver and its stage at the hub: preparing, ready, transit or completed.
+     *
+     * @return Collection<int, object>
+     */
+    public static function routes(): Collection
+    {
+        return DB::table('route_offers')->whereNotNull('route_offers.hub_office_id')->where('route_offers.status', '!=', RouteOffer::WITHDRAWN)
+            ->where(fn ($query) => $query->whereIn('route_offers.status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])->orWhere('route_offers.updated_at', '>=', now()->subDays(7)))
+            ->leftJoin('users', 'users.id', '=', 'route_offers.driver_id')->leftJoin('dispatch_zones', 'dispatch_zones.id', '=', 'route_offers.dispatch_zone_id')
+            ->orderByDesc('route_offers.id')->limit(300)
+            ->get(['route_offers.*', 'users.name as driver_name', 'users.last_name as driver_last_name', 'dispatch_zones.name as area'])
+            ->each(function (object $route): void {
+                $packages = DB::table('route_offer_orders')->join('orders', 'orders.id', '=', 'route_offer_orders.order_id')
+                    ->where('route_offer_orders.route_offer_id', $route->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->get(['orders.count_bags', 'route_offer_orders.sorted_bags']);
+                $route->bags = (int) $packages->sum(fn (object $package): int => max(1, (int) $package->count_bags));
+                $route->sorted_bags = (int) $packages->sum('sorted_bags');
+                $route->shelf = HubSetup::shelf((int) $route->hub_office_id, $route->bin);
+                $route->driver = trim($route->driver_name.' '.$route->driver_last_name);
+                $route->standing = RouteOffers::status($route);
+                $route->stage = match (true) {
+                    in_array($route->standing['key'], ['completed', 'closed'], true) => 'completed',
+                    in_array($route->standing['key'], ['in_progress', 'returning', 'discrepancy'], true) => 'transit',
+                    // Every package it loads is in its bin, checked by the bin's scan: ready for the driver.
+                    $route->sorted_bags >= $route->bags => 'ready',
+                    default => 'preparing',
+                };
+            });
+    }
+
+    /**
+     * Every package in the building: orders at the hub, with the bin of their route if they have
+     * one and how many of their bags are in it.
+     *
+     * @return Collection<int, object>
+     */
+    public static function inventory(): Collection
+    {
+        return DB::table('orders')->where('orders.statuse_id', OrderStatus::HUB)
+            ->leftJoin('pharmacys', 'pharmacys.id', '=', 'orders.pharmacy_id')->leftJoin('delivery_times', 'delivery_times.id', '=', 'orders.delivery_time_id')
+            ->orderBy('orders.id')->limit(1000)
+            ->get(['orders.id', 'orders.count_bags', 'orders.fridge', 'orders.delivery_date', 'pharmacys.name as pharmacy', 'delivery_times.name as service'])
+            ->each(function (object $package): void {
+                $place = DB::table('route_offer_orders')->join('route_offers', 'route_offers.id', '=', 'route_offer_orders.route_offer_id')
+                    ->where('route_offer_orders.order_id', $package->id)->where('route_offer_orders.leg', RouteOffers::FROM_HUB)->whereIn('route_offers.status', [RouteOffer::OPEN, RouteOffer::ACCEPTED])
+                    ->orderByDesc('route_offers.id')->first(['route_offers.bin', 'route_offers.code', 'route_offers.name', 'route_offers.hub_office_id', 'route_offer_orders.sorted_bags']);
+                $package->bags = max(1, (int) $package->count_bags);
+                $package->sorted_bags = (int) ($place->sorted_bags ?? 0);
+                $package->bin = $place->bin ?? null;
+                $package->route = $place === null ? null : ($place->name ?: $place->code);
+                $package->shelf = $place === null ? null : HubSetup::shelf((int) $place->hub_office_id, $place->bin);
+                $package->state = match (true) {
+                    $place === null => 'No route yet',
+                    $package->sorted_bags >= $package->bags => 'In its bin',
+                    default => 'Awaiting sorting',
+                };
+            });
+    }
+
+    /**
+     * Packages that need someone's attention: in the building with no route, refrigerated, or
+     * with a delivery report still waiting for dispatch.
+     *
+     * @return Collection<int, object>
+     */
+    public static function exceptions(): Collection
+    {
+        $reported = rescue(fn () => DB::table('order_exceptions')->where('status', 'pending')->pluck('order_id')->flip(), collect(), false);
+        $fridge = HubSetup::storage(null, 'fridge');
+        $aside = HubSetup::storage(null, 'exception');
+
+        return self::inventory()->map(function (object $package) use ($reported, $fridge, $aside): object {
+            $package->reasons = array_values(array_filter([
+                $package->route === null ? 'No route yet'.($aside ? ": keep on $aside" : '') : null,
+                (int) $package->fridge === 1 ? 'Refrigerated'.($fridge ? ": keep in $fridge" : ': keep cold') : null,
+                $reported->has($package->id) ? 'Delivery report waiting for dispatch' : null,
+            ]));
+
+            return $package;
+        })->filter(fn (object $package): bool => $package->reasons !== [])->values();
+    }
+
+    /**
+     * A day's driver check-ins, each with where the driver stands.
+     *
+     * @return Collection<int, object>
+     */
+    public static function sessions(Carbon $day): Collection
+    {
+        if (! DriverSession::ready()) {
+            return collect();
+        }
+
+        return DB::table('driver_sessions')->whereBetween('driver_sessions.checked_in_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+            ->leftJoin('users as driver', 'driver.id', '=', 'driver_sessions.driver_id')->leftJoin('offices', 'offices.id', '=', 'driver_sessions.hub_office_id')
+            ->leftJoin('route_offers', 'route_offers.id', '=', 'driver_sessions.route_offer_id')
+            ->leftJoin('users as in_by', 'in_by.id', '=', 'driver_sessions.check_in_by')->leftJoin('users as out_by', 'out_by.id', '=', 'driver_sessions.checked_out_by')
+            ->orderBy('driver_sessions.checked_in_at')
+            ->get(['driver_sessions.*', 'driver.name as driver_name', 'driver.last_name as driver_last_name', 'offices.name as hub', 'route_offers.code as route_code', 'route_offers.name as route_name',
+                'in_by.name as checked_in_by_name', 'out_by.name as checked_out_by_name'])
+            ->each(function (object $session): void {
+                $session->driver = trim($session->driver_name.' '.$session->driver_last_name);
+                $session->route = $session->route_name ?: ($session->route_code ?? '');
+                $session->standing = DriverSession::status($session);
+                $session->licensed = DriverSession::licensed($session);
+                $session->license_line = DriverSession::licenseLine($session);
+                // Time at work so far, or until the check-out.
+                $session->hours = round(Carbon::parse($session->checked_in_at)->diffInMinutes($session->checked_out_at ? Carbon::parse($session->checked_out_at) : now(), true) / 60, 1);
+            });
+    }
+
+    /**
+     * Every bin of the hubs: the ones a manager set up and any other a route is using, with
+     * its shelf and the route in it.
+     *
+     * @return Collection<int, object>
+     */
+    public static function bins(): Collection
+    {
+        $inUse = self::routes()->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->keyBy(fn (object $route): string => $route->hub_office_id.':'.$route->bin);
+        $hubs = DB::table('offices')->pluck('name', 'id');
+        $configured = HubSetup::ready() ? DB::table('hub_bins')->leftJoin('hub_shelves', 'hub_shelves.id', '=', 'hub_bins.shelf_id')->orderBy('hub_bins.hub_office_id')->orderBy('hub_bins.code')
+            ->get(['hub_bins.id', 'hub_bins.hub_office_id', 'hub_bins.code', 'hub_bins.shelf_id', 'hub_bins.active', 'hub_shelves.name as shelf']) : collect();
+        $bins = $configured->map(function (object $bin) use ($inUse, $hubs): object {
+            $bin->route = $inUse->get($bin->hub_office_id.':'.$bin->code);
+            $bin->hub = $hubs[$bin->hub_office_id] ?? '';
+
+            return $bin;
+        });
+        // A bin named as it went, before any were set up, is listed while a route is in it.
+        foreach ($inUse as $key => $route) {
+            if (! $configured->contains(fn (object $bin): bool => $bin->hub_office_id.':'.$bin->code === $key)) {
+                $bins->push((object) ['id' => null, 'hub_office_id' => $route->hub_office_id, 'code' => $route->bin, 'shelf_id' => null, 'active' => 1, 'shelf' => null, 'route' => $route, 'hub' => $hubs[$route->hub_office_id] ?? '']);
+            }
+        }
+
+        return $bins->values();
+    }
+
+    /** Bags scanned in at a hub ("in") or into a bin ("bin") today. */
+    private static function scansToday(string $target): int
+    {
+        return DB::table('packages_transitions')->where('target', $target)->whereNotNull('office_id')->where('created', '>=', today())->count();
+    }
+}

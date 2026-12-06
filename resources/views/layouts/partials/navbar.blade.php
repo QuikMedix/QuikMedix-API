@@ -414,14 +414,12 @@
                                             <span>Hub</span>
                                         </a>
                                         <div class="dropdown-menu dropdown-menu-left" aria-labelledby="topnav-hub">
-                                            <a href="/hub" class="dropdown-item">Hub overview</a>
-                                            <a href="/hub#hub-sorting" class="dropdown-item">Sort packages into bins</a>
-                                            <a href="/hub#hub-routes" class="dropdown-item">Hub routes</a>
-                                            <a href="/hub#hub-check-out" class="dropdown-item">Driver check-out</a>
-                                            <a href="/hub#hub-reviews" class="dropdown-item">Check-outs to review</a>
-                                            <a href="/hub/attendance" class="dropdown-item">Driver attendance</a>
-                                            @if(Auth::user()->hasRole('superadmin'))
-                                            <a href="/offices" class="dropdown-item">Hub locations</a>
+                                            <a href="/hub" class="dropdown-item">Overview</a>
+                                            <a href="/hub/packages" class="dropdown-item">Packages &amp; Sorting</a>
+                                            <a href="/hub/routes" class="dropdown-item">Routes &amp; Bins</a>
+                                            <a href="/hub/drivers" class="dropdown-item">Driver Check-In / Out</a>
+                                            @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin'))
+                                            <a href="/hub/settings" class="dropdown-item">Hub Settings</a>
                                             @endif
                                         </div>
                                     </li>

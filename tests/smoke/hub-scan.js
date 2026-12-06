@@ -1,0 +1,31 @@
+// Scanning at the hub: what one scan means and what the page shows for the answer.
+const assert = require('assert');
+const HubScan = require('../../public/js/hub-scan.js');
+
+let checks = 0;
+const same = (actual, expected, what) => { assert.deepStrictEqual(actual, expected, what); checks += 1; };
+
+// Receiving: every scan is a package; a bin is not.
+same(HubScan.read('receive', {}, ' 33_1 '), { send: { code: '33_1' } }, 'a package is sent');
+same(HubScan.read('receive', {}, 'BIN-A01').send, null, 'a bin is not received');
+same(HubScan.read('receive', {}, '   '), { send: null, say: null }, 'nothing scanned, nothing said');
+
+// Sorting: a package, then its bin.
+same(HubScan.read('sort', { pending: '' }, '33_1'), { send: { code: '33_1', bin: null }, bin: false }, 'the package asks where it goes');
+same(HubScan.read('sort', { pending: '33_1' }, 'bin-a01'), { send: { code: '33_1', bin: 'bin-a01' }, bin: true }, 'the bin confirms the package before it');
+same(HubScan.read('sort', { pending: '' }, 'BIN-A01'), { send: null, say: 'Scan a package first, then its bin.' }, 'a bin with no package before it');
+same(HubScan.read('sort', { pending: '33_1' }, '34_1').send, { code: '34_1', bin: null }, 'another package takes the place of the one that waited');
+
+// What is shown in large letters.
+same(HubScan.show('sort', false, true, { bin: 'A01', shelf: 'Shelf A' }), { big: 'BIN A01', good: true, detail: 'Shelf A' }, 'the bin and its shelf');
+same(HubScan.show('sort', false, true, { bin: 'A01', shelf: null, fridge: true, storage: 'Fridge 1' }).detail, 'Refrigerated: Fridge 1', 'a refrigerated package names its storage');
+same(HubScan.show('sort', true, true, { bin: 'A01' }), { big: 'IN BIN A01', good: true, detail: 'Scan the next package.' }, 'placed, and ready for the next');
+same(HubScan.show('sort', true, false, { bin: 'A01' }).big, 'BIN A01', 'the wrong bin shows the right one');
+same(HubScan.show('sort', false, false, { storage: 'Exceptions shelf' }), { big: 'STOP', good: false, detail: 'Put it on Exceptions shelf' }, 'a package with no route');
+same(HubScan.show('receive', false, true, { bin: 'B02', next: 'Sort it into bin B02.' }), { big: 'BIN B02', good: true, detail: 'Sort it into bin B02.' }, 'received, with where it goes');
+same(HubScan.show('receive', false, true, { next: 'It waits for a route.' }).big, 'RECEIVED', 'received with no route yet');
+same(HubScan.show('receive', false, false, {}).big, 'STOP', 'a refused package');
+
+same([HubScan.percent(0, 0), HubScan.percent(1, 3), HubScan.percent(3, 3), HubScan.percent(5, 3)], [0, 33, 100, 100], 'progress in percent');
+
+console.log(`hub-scan: ${checks} checks passed`);

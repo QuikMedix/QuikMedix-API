@@ -61,6 +61,16 @@ class DriverSessionTest extends HubRouteTest
     }
 
     /**
+     * @return array{0: int, 1: int, 2: int} today's drivers checked in, on route and waiting for a check-out, as the overview counts them
+     */
+    private function standing(): array
+    {
+        $counts = $this->asDispatch()->getJson('/hub/counts')->assertOk()->json();
+
+        return [$counts['drivers_checked_in'], $counts['drivers_on_route'], $counts['pending_checkouts']];
+    }
+
+    /**
      * @return array<string, bool> which steps are done, by key
      */
     private function done(): array
@@ -218,27 +228,30 @@ class DriverSessionTest extends HubRouteTest
             $this->scan($code)->assertOk();
         }
         $this->start()->assertOk();
-        $page = $this->asDispatch()->get('/hub/attendance')->assertOk();
+        // The old address of the attendance page leads to its new place.
+        $this->asDispatch()->get('/hub/attendance')->assertRedirect('/hub/drivers?tab=history&date=2026-12-05');
+        $page = $this->asDispatch()->get('/hub/drivers?tab=history')->assertOk();
         $page->assertSeeInOrder(['Driver attendance, 12/05/2026', 'Dee Driver', 'Brooklyn Hub', '8:00 AM', 'Verified. Expires 05/12/2028.', 'On route'], false);
-        $this->assertSame(['Checked in' => 1, 'On route' => 1, 'Pending check-out' => 0, 'Checked out' => 0], $page->viewData('counts'));
+        $this->asDispatch()->get('/hub/drivers?tab=check-in')->assertOk()->assertSeeInOrder(["Morning: today's check-ins", 'Dee Driver', 'On route', 'Check a driver in by hand'], false);
+        $this->assertSame([1, 1, 0], $this->standing());
 
         // Back at the hub in the afternoon: the driver marks the arrival, staff count what comes back.
         $this->travelTo('2026-12-05 17:10:00');
         $this->asDriver()->postJson('/api/driver/arrived', ['type' => 'office', 'id' => self::HUB, 'latitude' => 40.6401, 'longitude' => -73.94])->assertOk();
         $this->assertSame('2026-12-05 17:10:00', DB::table('driver_sessions')->value('returned_at'));
-        $this->assertSame(['Checked in' => 1, 'On route' => 0, 'Pending check-out' => 1, 'Checked out' => 0], $this->asDispatch()->get('/hub/attendance')->viewData('counts'));
+        $this->assertSame([1, 0, 1], $this->standing());
 
         // The count does not match: the time of the check-out is kept, and it waits for a manager.
         $this->travelTo('2026-12-05 17:30:00');
         $this->asDispatch()->from('/hub/checkout/20')->post('/hub/checkout/20', ['cash_received' => '0', 'check_received' => '0'])->assertSessionHas('error');
         $session = DB::table('driver_sessions')->first();
         $this->assertSame(['2026-12-05 17:30:00', 1], [$session->checked_out_at, (int) $session->checked_out_by]);
-        $page = $this->asDispatch()->get('/hub/attendance')->assertOk()->assertSee('Pending reconciliation')->assertSee('Settle the difference');
-        $this->assertSame(['Checked in' => 1, 'On route' => 0, 'Pending check-out' => 1, 'Checked out' => 0], $page->viewData('counts'));
+        $page = $this->asDispatch()->get('/hub/drivers?tab=history')->assertOk()->assertSee('Pending reconciliation')->assertSee('Settle the difference');
+        $this->assertSame([1, 0, 1], $this->standing());
         $this->assertSame(9.5, $page->viewData('sessions')[0]->hours);
 
         // Another day shows nothing; the day's file has the row.
-        $this->asDispatch()->get('/hub/attendance?date=2026-12-04')->assertOk()->assertSee('No driver checked in on this day.');
+        $this->asDispatch()->get('/hub/drivers?tab=history&date=2026-12-04')->assertOk()->assertSee('No driver checked in on this day.');
         $file = $this->asDispatch()->get('/hub/attendance/export?date=2026-12-05')->assertOk()->assertHeader('content-disposition', 'attachment; filename=driver-attendance-2026-12-05.csv')->getContent();
         $rows = array_map('str_getcsv', explode("\n", trim($file)));
         $this->assertSame(['Driver ID', 'Driver', 'Hub', 'Route', 'Checked in'], array_slice($rows[0], 0, 5));
@@ -256,7 +269,8 @@ class DriverSessionTest extends HubRouteTest
         $this->asDispatch()->from('/hub/attendance')->post("/hub/attendance/{$session->id}/check-out")->assertRedirect('/hub/attendance')->assertSessionHas('success', 'The driver is checked out.');
 
         $this->assertSame('2026-12-05 12:00:00', DB::table('driver_sessions')->value('checked_out_at'));
-        $this->assertSame(['Checked in' => 1, 'On route' => 0, 'Pending check-out' => 0, 'Checked out' => 1], $this->asDispatch()->get('/hub/attendance')->viewData('counts'));
+        $this->assertSame([1, 0, 0], $this->standing());
+        $this->asDispatch()->get('/hub/drivers?tab=history')->assertOk()->assertSee('Checked out');
         // Checked out, the driver can check in again.
         $this->checkIn(self::AT_HUB, 21)->assertCreated();
     }
@@ -284,7 +298,8 @@ class DriverSessionTest extends HubRouteTest
         $this->asDriver()->getJson('/api/driver/session')->assertOk()->assertJsonPath('ready', false)->assertJsonPath('required', false)->assertJsonPath('can_start', true);
         $this->checkIn()->assertStatus(503)->assertJsonPath('message', DriverSession::NOT_READY);
         $this->start()->assertOk();
-        $this->asDispatch()->get('/hub/attendance')->assertOk()->assertSee('Attendance is not set up yet');
+        $this->asDispatch()->get('/hub/drivers?tab=history')->assertOk()->assertSee('Attendance is not set up yet');
+        $this->asDispatch()->get('/hub')->assertOk();
         $this->asDispatch()->from('/hub/checkout/20')->post('/hub/checkout/20', ['cash_received' => '0', 'check_received' => '0'])->assertRedirect();
     }
 
@@ -299,6 +314,6 @@ class DriverSessionTest extends HubRouteTest
             $this->postJson('/api/driver/session/bin', ['code' => 'x'])->assertForbidden();
         }
         $this->app['auth']->forgetGuards();
-        $this->actingAs(\App\Models\User::findOrFail(20))->withSession(['user_2fa' => 20])->get('/hub/attendance')->assertForbidden();
+        $this->actingAs(\App\Models\User::findOrFail(20))->withSession(['user_2fa' => 20])->get('/hub/drivers')->assertForbidden();
     }
 }

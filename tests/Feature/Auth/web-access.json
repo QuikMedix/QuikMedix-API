@@ -176,6 +176,31 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "GET /hub/counts": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/drivers": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/packages": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/routes": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "GET /hub/settings": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /import/1/order": {
         "login": "guest",
         "no permission": "logist sale driver user facility",
@@ -818,6 +843,36 @@
     "POST /hub/checkout/1/set-aside": {
         "login": "guest",
         "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/receive-scan": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/bins": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/bins/1": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/operations": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/shelves": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/shelves/1/remove": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /hub/sort": {
