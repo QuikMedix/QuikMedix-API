@@ -38,5 +38,11 @@ same([row.count.textContent, row.badge.hidden, parts['hub-progress-sorted'].text
     ['3', false, '3', '4', '75%', true], 'the counts, the Ready badge and the bar follow');
 same(HubScan.apply(page, { sorted: 3, bags: 6, routes: [{ id: 7, bin: 'A01', sorted: 3, bags: 3 }, { id: 8, bin: 'A02', sorted: 0, bags: 2 }] }), true, 'a route made since the page was opened');
 same(parts['hub-progress-stale'].hidden, false, 'the page says to open it again');
+// A bin added to a route at another scanner: the row is found by the route, and the page says it is behind.
+const shown = { getAttribute: () => 'A01' };
+const wide = { count: cell(), badge: cell(), querySelector(what) { return what === '.hub-sorted-count' ? this.count : (what === '[data-route-bins]' ? shown : this.badge); } };
+const page2 = { querySelector: (what) => (what === 'tr[data-route="7"]' ? wide : null), getElementById: (id) => parts[id] };
+same(HubScan.apply(page2, { sorted: 1, bags: 3, routes: [{ id: 7, bin: 'A01', bins: ['A01'], sorted: 1, bags: 3 }] }), false, 'the same bins as on the page');
+same(HubScan.apply(page2, { sorted: 1, bags: 3, routes: [{ id: 7, bin: 'A01', bins: ['A01', 'A02'], sorted: 1, bags: 3 }] }), true, 'a bin was added to the route');
 
 console.log(`hub-scan: ${checks} checks passed`);
