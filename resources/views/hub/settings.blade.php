@@ -5,7 +5,7 @@
 @section('content')
                     <div class="row">
                         <div class="col-xl-12">
-                            @include('hub.partials.tabs', ['base' => '/hub/settings', 'tabs' => ['locations' => 'Hub Locations', 'shelves' => 'Shelves & Storage', 'bins' => 'Bin Configuration', 'employees' => 'Hub Employees', 'operations' => 'Operational Settings']])
+                            @include('hub.partials.tabs', ['hubFilter' => false, 'base' => '/hub/settings', 'tabs' => ['locations' => 'Hub Locations', 'shelves' => 'Shelves & Storage', 'bins' => 'Bin Configuration', 'employees' => 'Hub Employees', 'operations' => 'Operational Settings']])
                             <div class="card">
                                 <div class="card-body">
                                     <x-flash-messages />

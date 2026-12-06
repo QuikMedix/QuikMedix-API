@@ -955,3 +955,23 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: full suite 947 tests, 6463 assertions pass; 15 smoke scripts pass (`hub-scan.js` 22 checks); `RouteBinsTest` 5 tests of its own; four mutation checks failed as they should; the sorting page with a two-bin route driven in headless Chrome, four pages at 1366 and 390 px.
 - Commit status: commits on `feature/route-extra-bins`. Not pushed by the session.
 - Next action: owner to push, merge, deploy and migrate; then press "Bin full: add a bin" on a test route and walk it through the driver's morning and the check-out.
+
+## Session log — 2026-12-06: the hub pages by hub
+
+- Goal: the owner asked for the filter by hub that was listed as not built. Every hub's routes, bins, packages and drivers were listed together.
+- Built (branch `feature/hub-filter`, from `main` after PR #61):
+  - `App\Support\HubFilter`: `hubs()`, `current()` (null for every hub), `name()`. `?hub=<id>` or `?hub=all` on any hub page sets it; it is kept in the session; a hub employee with nothing chosen starts at `users.office_id`. With fewer than two hubs it is always null and no chooser is shown.
+  - `HubBoard::counts`, `routes`, `inventory`, `exceptions`, `sessions`, `bins`, `refusedScans` take an optional hub. `holding()` stays for every hub, because a new route's bin is looked for among all of them. A package's hub is its route's hub, or else the hub of its last "in" scan; with neither it is listed at each hub.
+  - `HubController` passes the chosen hub everywhere; the drivers to check out are those on a route of the hub or with a stop at it, and a driver who only holds co-pays is listed at each; reviews are by `driver_settlements.office_id`. The attendance export follows the choice.
+  - `SortPackage::handle(..., ?int $atHub)`: with a hub chosen, a package whose route is at another hub is refused (409). Two hubs can each have a bin A01, so the bin's code alone would not have caught it.
+  - `2026_12_09_000000_add_hub_to_hub_scans`: `hub_scans.hub_office_id`, the hub chosen when the scan was made. NEEDS `php artisan migrate --force`; without it refused scans are listed at every hub.
+  - The chooser is in `hub/partials/tabs.blade.php`; Hub Settings passes `hubFilter => false`.
+- Read as, for the owner to confirm:
+  - The choice is the person's, for their session; it is not saved on the account and not shared.
+  - A hub employee starts at their own hub but may look at another hub or at all. Nothing stops them from working at another hub.
+  - With "All hubs" shown, sorting is not tied to a hub: the route's own bin decides, as before.
+  - Receiving is not narrowed by hub.
+- Not verified: MySQL, production, a real second hub (production may have one hub only, in which case nothing changes).
+- Evidence: full suite 959 tests, 6656 assertions pass; 15 smoke scripts pass; `HubFilterTest` 6 tests of its own; five mutation checks failed as they should; chooser seen in headless Chrome at 1366 and 390 px with three hubs.
+- Commit status: commits on `feature/hub-filter`. Not pushed by the session.
+- Next action: owner to push, merge, deploy and migrate.

@@ -1196,6 +1196,22 @@
         "2026-12-06 RouteBinsTest passes (5 tests of its own). Full suite: 947 tests, 6463 assertions pass. tests/smoke/hub-scan.js: 22 checks pass; 15 smoke scripts pass. Mutation check: four rules removed one at a time (any bin accepted when sorting, one bin scan unlocking a two-bin route, the second bin not required back, an extra bin not held) each failed a test."
       ],
       "notes": "Needs migration 2026_12_08_000000_create_route_offer_bins. Until it runs every route has its one bin and the button is not shown. The first bin stays in route_offers.bin; RouteBins is the one place that answers which bins a route has. The driver API keeps its fields: route.bin and bin.bin name every bin in one string (\"A01, A03\"), route.bins is new. The driver app was read, not changed and not run: its bin step repeats until the server says it is done."
+    },
+    {
+      "id": "hub-filter",
+      "priority": 60,
+      "area": "hub",
+      "title": "With more than one hub, the hub pages show the hub that was chosen",
+      "user_visible_behavior": "With one hub nothing changes. With more, Overview, Packages & Sorting, Routes & Bins and Driver Check-In / Out show a row \"Hub: All hubs, <each hub>\" above the tabs. The choice stays for the person's session until changed; a hub employee starts at the hub they work at and can still look at another. With a hub chosen the counts, the routes and their bins, the sorting list and its progress, the inventory, the exceptions and refused scans, the day's check-ins, the drivers to check out, the check-outs to review and the attendance export are that hub's. A package with no route that nobody scanned in, and a driver who only holds co-pays, belong to no hub and are listed at each. Sorting at a chosen hub refuses a package whose route is at another hub, since two hubs can each have a bin A01. Hub Settings always shows every hub.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (HubFilterTest, two hubs each with a bin A01): no chooser with one hub; the chooser on four sections and not on Hub Settings; routes, bins, sorting list, progress feed, inventory, exceptions and counts for each hub and for all; the choice kept without the address naming it; an unknown hub ignored; another hub's package refused when sorting at a chosen hub and accepted with all hubs shown; refused scans listed at the hub they were made at; check-ins, check-outs, reviews, counts and the export by hub; a driver on no route listed at each; a hub employee starting at their own hub and switching; before the migration.",
+        "Browser (headless Chrome, three hubs): the chooser on the overview, routes and sorting pages at 1366 and 390 px, no sideways overflow, wrapping to two lines on a phone."
+      ],
+      "evidence": [
+        "2026-12-06 HubFilterTest passes (6 tests of its own). Full suite: 959 tests, 6656 assertions pass. 15 smoke scripts pass. Mutation check: five rules removed one at a time (another hub's package sorted here, routes not narrowed, check-ins not narrowed, the choice not kept, a hub employee not started at their hub) each failed a test."
+      ],
+      "notes": "Needs migration 2026_12_09_000000_add_hub_to_hub_scans (one nullable column) only for refused scans to be listed by hub; everything else works without it. The choice is kept in the session, not on the account. Receiving is not narrowed: a package is received from the driver who carries it at whichever hub it is scanned. Not verified: MySQL, production, more than a handful of hubs (the chooser is a row of buttons)."
     }
   ]
 }

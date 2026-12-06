@@ -18,9 +18,10 @@ class SortPackage
     /**
      * @param  string  $code  the package's code, "order_bag"
      * @param  string|null  $bin  the bin's code, "BIN-A01" or "A01"; without it the answer only says where the package goes
+     * @param  int|null  $atHub  the hub the person is sorting at, when they chose one: a package of another hub's route is not sorted here
      * @return array{0: int, 1: array<string, mixed>} the HTTP status and the answer
      */
-    public function handle(string $code, ?string $bin = null): array
+    public function handle(string $code, ?string $bin = null, ?int $atHub = null): array
     {
         $parts = explode('_', trim($code));
         $orderId = (int) $parts[0];
@@ -36,6 +37,12 @@ class SortPackage
 
             return [404, ['storage' => $aside, 'message' => $orderId < 1 ? 'That is not a package code.'
                 : "Order #$orderId is not in a route that loads at the hub yet. ".($aside ? "Put it on $aside and tell dispatch." : 'Put it in a route on Route Offers first.')]];
+        }
+        if ($atHub !== null && (int) $place->hub_office_id !== $atHub) {
+            // Two hubs can each have a bin A01: the bin's code alone would not catch this.
+            $hub = DB::table('offices')->where('id', $place->hub_office_id)->value('name') ?: 'another hub';
+
+            return [409, ['order_id' => $orderId, 'message' => "Order #$orderId is in route ".($place->name ?: $place->code)." at $hub, not at this hub. It is not sorted here."]];
         }
         if ((int) $place->statuse_id !== OrderStatus::HUB) {
             return [409, ['order_id' => $orderId, 'message' => "Order #$orderId has not been received at the hub, so it cannot be sorted. Receive it first."]];

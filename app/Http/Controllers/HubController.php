@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\HubCheckout;
 use Illuminate\Support\Carbon;
 use App\Support\HubBoard;
+use App\Support\HubFilter;
 use App\Support\HubSetup;
 use App\Support\RouteBins;
 use App\Actions\ReceivePackage;
@@ -33,19 +34,19 @@ class HubController extends Controller
     /** Overview: the day's numbers and the four things staff do most. */
     public function index(Request $request)
     {
-        return $this->page($request, view('hub.overview', ['counts' => HubBoard::counts(), 'title' => 'Hub', 'br1' => 'Hub', 'br2' => 'Overview']));
+        return $this->page($request, view('hub.overview', ['counts' => HubBoard::counts(HubFilter::current()), 'title' => 'Hub', 'br1' => 'Hub', 'br2' => 'Overview']));
     }
 
     /** The overview's numbers again, for the page to refresh itself. */
     public function counts(): JsonResponse
     {
-        return response()->json(HubBoard::counts());
+        return response()->json(HubBoard::counts(HubFilter::current()));
     }
 
     /** How far each route's bin is sorted, for the sorting page to follow what everyone at the table scans. */
     public function progress(): JsonResponse
     {
-        $routes = HubBoard::routes()->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->values();
+        $routes = HubBoard::routes(HubFilter::current())->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->values();
 
         return response()->json([
             'sorted' => (int) $routes->sum('sorted_bags'), 'bags' => (int) $routes->sum('bags'),
@@ -57,13 +58,14 @@ class HubController extends Controller
     public function packages(Request $request)
     {
         $tab = $this->tab($request, ['receive', 'sort', 'inventory', 'exceptions']);
-        $routes = HubBoard::routes()->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->sortBy('bin')->values();
+        $hub = HubFilter::current();
+        $routes = HubBoard::routes($hub)->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->sortBy('bin')->values();
         $search = trim((string) $request->query('q', ''));
-        $inventory = HubBoard::inventory()->when($search !== '', fn ($packages) => $packages->filter(
+        $inventory = HubBoard::inventory($hub)->when($search !== '', fn ($packages) => $packages->filter(
             fn (object $package): bool => str_contains(strtolower($package->id.' '.$package->bin.' '.$package->route.' '.$package->pharmacy.' '.$package->service.' '.$package->state), strtolower($search))))->values();
 
         return $this->page($request, view('hub.packages', [
-            'tab' => $tab, 'routes' => $routes, 'inventory' => $inventory, 'exceptions' => HubBoard::exceptions(), 'refused' => $tab === 'exceptions' ? HubBoard::refusedScans() : collect(), 'search' => $search,
+            'tab' => $tab, 'routes' => $routes, 'inventory' => $inventory, 'exceptions' => HubBoard::exceptions($hub), 'refused' => $tab === 'exceptions' ? HubBoard::refusedScans($hub) : collect(), 'search' => $search,
             'bags' => (int) $routes->sum('bags'), 'sorted' => (int) $routes->sum('sorted_bags'), 'moreBins' => RouteBins::ready(),
             'title' => 'Packages & Sorting', 'br1' => 'Hub', 'br2' => 'Packages & Sorting',
         ]));
@@ -83,11 +85,12 @@ class HubController extends Controller
     public function routes(Request $request)
     {
         $tab = $this->tab($request, ['preparing', 'ready', 'transit', 'completed', 'bins']);
-        $routes = HubBoard::routes();
+        $hub = HubFilter::current();
+        $routes = HubBoard::routes($hub);
         $search = strtolower(trim((string) $request->query('q', '')));
 
         return $this->page($request, view('hub.routes', [
-            'tab' => $tab, 'search' => $search, 'bins' => HubBoard::bins(), 'moreBins' => RouteBins::ready(),
+            'tab' => $tab, 'search' => $search, 'bins' => HubBoard::bins($hub), 'moreBins' => RouteBins::ready(),
             'counts' => ['preparing' => $routes->where('stage', 'preparing')->count(), 'ready' => $routes->where('stage', 'ready')->count(), 'transit' => $routes->where('stage', 'transit')->count(), 'completed' => $routes->where('stage', 'completed')->count()],
             'routes' => $routes->where('stage', $tab)->when($search !== '', fn ($list) => $list->filter(
                 fn (object $route): bool => str_contains(strtolower($route->code.' '.$route->name.' '.$route->area.' '.$route->bins->pluck('code')->implode(' ').' '.$route->shelf.' '.$route->driver), $search)))->values(),
@@ -102,15 +105,19 @@ class HubController extends Controller
         $asked = (string) $request->query('date', '');
         $day = preg_match('/^\d{4}-\d{2}-\d{2}$/', $asked) === 1 ? Carbon::parse($asked)->startOfDay() : today();
         // Drivers to check out: on a route that works from a hub, carrying a package for it, or holding co-pays.
-        $driverIds = DB::table('route_offers')->where('status', RouteOffer::ACCEPTED)->whereNotNull('hub_office_id')->pluck('driver_id')
-            ->merge(DB::table('routes_priority')->where('type', 'office')->pluck('driver_id'))
-            ->merge(DB::table('cash_log')->where('return', '0')->pluck('driver_id'))->filter()->unique();
+        // With a hub chosen: on a route of that hub, or carrying a package for it. A driver who only holds co-pays is on no hub's route and is listed at each.
+        $hub = HubFilter::current();
+        $onRoute = DB::table('route_offers')->where('status', RouteOffer::ACCEPTED)->whereNotNull('hub_office_id')->pluck('hub_office_id', 'driver_id');
+        $driverIds = $onRoute->filter(fn ($at): bool => $hub === null || (int) $at === $hub)->keys()
+            ->merge(DB::table('routes_priority')->where('type', 'office')->when($hub !== null, fn ($query) => $query->where('type_id', $hub))->pluck('driver_id'))
+            ->merge(DB::table('cash_log')->where('return', '0')->pluck('driver_id')->reject(fn ($id): bool => $hub !== null && $onRoute->has($id) && (int) $onRoute[$id] !== $hub))->filter()->unique();
         $reviews = DB::table('driver_settlements')->where('driver_settlements.status', 'review')->join('users', 'users.id', '=', 'driver_settlements.driver_id')
+            ->when($hub !== null, fn ($query) => $query->where(fn ($at) => $at->where('driver_settlements.office_id', $hub)->orWhereNull('driver_settlements.office_id')))
             ->orderByDesc('driver_settlements.id')->limit(50)->get(['driver_settlements.*', 'users.name', 'users.last_name']);
 
         return $this->page($request, view('hub.drivers', [
             'tab' => $tab, 'day' => $day, 'ready' => DriverSession::ready(), 'manager' => Auth::user()->hasAnyRole(...self::MANAGERS),
-            'sessions' => HubBoard::sessions($tab === 'history' ? $day : today()),
+            'sessions' => HubBoard::sessions($tab === 'history' ? $day : today(), $hub),
             'checkouts' => User::query()->whereIn('id', $driverIds)->orderBy('name')->get(['id', 'name', 'last_name'])->each(fn (User $driver) => $driver->checkout = HubCheckout::for((int) $driver->id)),
             'reviews' => $reviews,
             'drivers' => User::query()->where('role', 'driver')->where('isactive', 1)->where('isblocked', 0)->orderBy('name')->get(['id', 'name', 'last_name']),
@@ -180,7 +187,7 @@ class HubController extends Controller
     public function sort(Request $request, SortPackage $sort): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:40'], 'bin' => ['nullable', 'string', 'max:20']]);
-        [$status, $answer] = $sort->handle($data['code'], $data['bin'] ?? null);
+        [$status, $answer] = $sort->handle($data['code'], $data['bin'] ?? null, HubFilter::current());
         // Asking where a package goes is not a movement; putting it in a bin is, and so is a scan that was refused.
         if (! empty($data['bin']) || $status >= 400) {
             HubSetup::log('sort', trim($data['code'].' '.($data['bin'] ?? '')), $status, $answer, Auth::user());
