@@ -195,10 +195,10 @@ class HubSectionsTest extends HubRouteTest
     {
         $this->assertSame([500, true], [config('dispatch.hub_radius_feet'), config('dispatch.hub_check_in')]);
 
-        $this->manager()->post('/hub/settings/operations', ['hub_check_in' => 0, 'hub_radius_feet' => 900, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])
+        $this->manager()->post('/hub/settings/operations', ['hub_check_in' => 0, 'hub_bin_return' => 1, 'hub_radius_feet' => 900, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])
             ->assertRedirect('/hub/settings?tab=operations')->assertSessionHas('success');
 
-        $this->assertSame(['arrive_radius_feet' => '200', 'hub_check_in' => '0', 'hub_radius_feet' => '900', 'license_warning_days' => '45'], DB::table('hub_settings')->orderBy('key')->pluck('value', 'key')->all());
+        $this->assertSame(['arrive_radius_feet' => '200', 'hub_bin_return' => '1', 'hub_check_in' => '0', 'hub_radius_feet' => '900', 'license_warning_days' => '45'], DB::table('hub_settings')->orderBy('key')->pluck('value', 'key')->all());
         $this->assertSame([900, false, 200, 45], [config('dispatch.hub_radius_feet'), config('dispatch.hub_check_in'), config('dispatch.arrive_radius_feet'), config('dispatch.license_warning_days')]);
         // The next request starts from the configuration files and puts the saved values over them.
         config(['dispatch.hub_radius_feet' => 500, 'dispatch.hub_check_in' => true]);
@@ -207,7 +207,7 @@ class HubSectionsTest extends HubRouteTest
         $this->manager()->get('/hub/settings?tab=operations')->assertOk()->assertSee('value="900"', false)->assertSee('Saved here.');
 
         // Out of range is refused and changes nothing.
-        $this->manager()->from('/hub/settings?tab=operations')->post('/hub/settings/operations', ['hub_check_in' => 1, 'hub_radius_feet' => 5, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])->assertSessionHasErrors('hub_radius_feet');
+        $this->manager()->from('/hub/settings?tab=operations')->post('/hub/settings/operations', ['hub_check_in' => 1, 'hub_bin_return' => 1, 'hub_radius_feet' => 5, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])->assertSessionHasErrors('hub_radius_feet');
         $this->assertSame('900', DB::table('hub_settings')->where('key', 'hub_radius_feet')->value('value'));
     }
 
@@ -217,7 +217,7 @@ class HubSectionsTest extends HubRouteTest
             $this->dispatcher()->get($page)->assertOk();
         }
         $this->dispatcher()->get('/hub/settings')->assertForbidden();
-        $this->dispatcher()->post('/hub/settings/operations', ['hub_check_in' => 0, 'hub_radius_feet' => 900, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])->assertForbidden();
+        $this->dispatcher()->post('/hub/settings/operations', ['hub_check_in' => 0, 'hub_bin_return' => 1, 'hub_radius_feet' => 900, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])->assertForbidden();
         $this->dispatcher()->post('/hub/settings/bins', ['hub_office_id' => self::HUB, 'codes' => 'A01'])->assertForbidden();
         $this->assertDatabaseCount('hub_settings', 0);
         $this->app['auth']->forgetGuards();
@@ -239,7 +239,7 @@ class HubSectionsTest extends HubRouteTest
             $this->manager()->get($page)->assertOk();
         }
         $this->manager()->get('/hub/settings?tab=bins')->assertSee('cannot be saved yet');
-        $this->manager()->post('/hub/settings/operations', ['hub_check_in' => 0, 'hub_radius_feet' => 900, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])->assertStatus(503);
+        $this->manager()->post('/hub/settings/operations', ['hub_check_in' => 0, 'hub_bin_return' => 1, 'hub_radius_feet' => 900, 'arrive_radius_feet' => 200, 'license_warning_days' => 45])->assertStatus(503);
         HubSetup::apply();
         $this->assertSame(500, config('dispatch.hub_radius_feet'));
     }

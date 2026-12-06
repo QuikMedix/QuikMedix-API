@@ -16,7 +16,8 @@ final class HubSetup
 {
     /** The settings a manager can change, with the configuration key each one stands for. */
     public const array SETTINGS = [
-        'hub_check_in' => ['label' => 'A route that loads at the hub starts only after the hub steps', 'type' => 'bool'],
+        'hub_check_in' => ['label' => 'A route that loads at the hub starts only after the hub steps', 'type' => 'bool', 'no' => 'No: routes start without the hub steps'],
+        'hub_bin_return' => ['label' => 'A driver takes the route bin along, and it is scanned back in at check-out', 'type' => 'bool', 'no' => 'No: bins stay at the hub'],
         'hub_radius_feet' => ['label' => 'A driver checks in within this many feet of the hub', 'type' => 'int', 'min' => 50, 'max' => 30000000],
         'arrive_radius_feet' => ['label' => 'Arrived is accepted within this many feet of a stop', 'type' => 'int', 'min' => 30, 'max' => 30000000],
         'license_warning_days' => ['label' => "Managers are told when a driver's license expires within this many days", 'type' => 'int', 'min' => 0, 'max' => 365],
@@ -32,6 +33,51 @@ final class HubSetup
         $key = self::class.'.ready';
         if (! app()->bound($key)) {
             app()->instance($key, (bool) rescue(fn () => Schema::hasTable('hub_bins') && Schema::hasTable('hub_settings'), false, false));
+        }
+
+        return (bool) app($key);
+    }
+
+    /** Routes record their bin coming back. Looked up once a request. */
+    public static function tracksBins(): bool
+    {
+        return self::has('bins', fn (): bool => Schema::hasColumn('route_offers', 'bin_returned_at'));
+    }
+
+    /** Whether a route's bin leaves with the driver and has to come back. */
+    public static function binsReturn(): bool
+    {
+        return self::tracksBins() && (bool) config('dispatch.hub_bin_return');
+    }
+
+    /** Every scan at the hub is written down. Looked up once a request. */
+    public static function logsScans(): bool
+    {
+        return self::has('scans', fn (): bool => Schema::hasTable('hub_scans'));
+    }
+
+    /**
+     * Writes one scan down: who made it, what was scanned and how it went. Never stops the scan.
+     *
+     * @param  array<string, mixed>  $answer  the answer the scan got
+     */
+    public static function log(string $action, string $code, int $status, array $answer, ?object $staff): void
+    {
+        if (! self::logsScans()) {
+            return;
+        }
+        rescue(fn () => DB::table('hub_scans')->insert([
+            'staff_id' => $staff->id ?? null, 'action' => $action, 'code' => mb_substr(trim($code), 0, 40), 'order_id' => $answer['order_id'] ?? null,
+            'result' => $status >= 400 ? 'refused' : (in_array($answer['result'] ?? '', ['duplicate'], true) || ! empty($answer['duplicate']) ? 'duplicate' : 'ok'),
+            'message' => mb_substr((string) ($answer['message'] ?? ''), 0, 255), 'created_at' => now(),
+        ]), null, false);
+    }
+
+    private static function has(string $what, \Closure $check): bool
+    {
+        $key = self::class.'.'.$what;
+        if (! app()->bound($key)) {
+            app()->instance($key, (bool) rescue($check, false, false));
         }
 
         return (bool) app($key);

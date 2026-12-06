@@ -82,7 +82,7 @@ class RoleMiddlewareTest extends TestCase
 
     public function test_the_role_enum_is_the_one_list_of_roles(): void
     {
-        $this->assertSame(['superadmin', 'admin', 'dispadmin', 'logist', 'sale', 'medic', 'driver', 'user', 'facility'], Role::values());
+        $this->assertSame(['superadmin', 'admin', 'dispadmin', 'logist', 'sale', 'medic', 'driver', 'user', 'facility', 'hub'], Role::values());
         $this->assertSame(['superadmin', 'admin', 'dispadmin'], Role::adminValues());
         $this->assertTrue(Role::DispatchAdmin->isAdmin());
         $this->assertFalse(Role::Logist->isAdmin());

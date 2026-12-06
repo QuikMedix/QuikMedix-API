@@ -28,8 +28,9 @@ class ApplicationWiringTest extends TestCase
         $groups = $this->app['router']->getMiddlewareGroups();
 
         $this->assertSame($defaults->getGlobalMiddleware(), $global);
-        // Both groups end with the application's own check that no answer carries a password hash.
-        $this->assertSame([...$defaults->getMiddlewareGroups()['web'], RemoveSecretsFromJson::class], $groups['web']);
+        // Both groups end with the application's own check that no answer carries a password hash;
+        // the web group then keeps a hub employee at the hub.
+        $this->assertSame([...$defaults->getMiddlewareGroups()['web'], RemoveSecretsFromJson::class, \App\Http\Middleware\KeepHubEmployeeAtTheHub::class], $groups['web']);
         $this->assertSame(['throttle:api', SubstituteBindings::class, RemoveSecretsFromJson::class], $groups['api']);
         $this->assertNotNull(RateLimiter::limiter('api'));
         $this->assertNotNull(RateLimiter::limiter('login'));

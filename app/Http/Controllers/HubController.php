@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\HubCheckout;
 use Illuminate\Support\Carbon;
 use App\Support\HubBoard;
+use App\Support\HubSetup;
 use App\Actions\ReceivePackage;
 use App\Actions\DriverSession;
 use App\Actions\SortPackage;
@@ -40,6 +41,17 @@ class HubController extends Controller
         return response()->json(HubBoard::counts());
     }
 
+    /** How far each route's bin is sorted, for the sorting page to follow what everyone at the table scans. */
+    public function progress(): JsonResponse
+    {
+        $routes = HubBoard::routes()->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->values();
+
+        return response()->json([
+            'sorted' => (int) $routes->sum('sorted_bags'), 'bags' => (int) $routes->sum('bags'),
+            'routes' => $routes->map(fn (object $route): array => ['id' => (int) $route->id, 'bin' => $route->bin, 'sorted' => (int) $route->sorted_bags, 'bags' => (int) $route->bags])->all(),
+        ]);
+    }
+
     /** Packages & Sorting: receive, sort, what is in the building, and what needs attention. */
     public function packages(Request $request)
     {
@@ -50,7 +62,7 @@ class HubController extends Controller
             fn (object $package): bool => str_contains(strtolower($package->id.' '.$package->bin.' '.$package->route.' '.$package->pharmacy.' '.$package->service.' '.$package->state), strtolower($search))))->values();
 
         return $this->page($request, view('hub.packages', [
-            'tab' => $tab, 'routes' => $routes, 'inventory' => $inventory, 'exceptions' => HubBoard::exceptions(), 'search' => $search,
+            'tab' => $tab, 'routes' => $routes, 'inventory' => $inventory, 'exceptions' => HubBoard::exceptions(), 'refused' => $tab === 'exceptions' ? HubBoard::refusedScans() : collect(), 'search' => $search,
             'bags' => (int) $routes->sum('bags'), 'sorted' => (int) $routes->sum('sorted_bags'),
             'title' => 'Packages & Sorting', 'br1' => 'Hub', 'br2' => 'Packages & Sorting',
         ]));
@@ -61,6 +73,7 @@ class HubController extends Controller
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:40']]);
         [$status, $answer] = $receive->handle($data['code'], Auth::user());
+        HubSetup::log('receive', $data['code'], $status, $answer, Auth::user());
 
         return response()->json($answer, $status);
     }
@@ -104,6 +117,18 @@ class HubController extends Controller
         ]));
     }
 
+    /** A bin that is out with a driver, or was not brought back, is in hand at the hub again. */
+    public function returnBin(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['route_offer_id' => ['required', 'integer']]);
+        $route = DB::table('route_offers')->where('id', $data['route_offer_id'])->whereNotNull('bin')->first(['id', 'bin', 'code']);
+        abort_if($route === null, 404, 'Route not found');
+        $done = HubCheckout::bringBack((int) $route->id, Auth::user());
+        HubSetup::log('bin_return', 'BIN-'.$route->bin, $done ? 200 : 409, ['message' => $done ? "Bin {$route->bin} marked as back, route {$route->code}." : "Bin {$route->bin} was already back."], Auth::user());
+
+        return redirect('/hub/routes?tab=bins')->with($done ? 'success' : 'error', $done ? "Bin {$route->bin} is back at the hub and free for the next route." : "Bin {$route->bin} was already back.");
+    }
+
     /**
      * @param  list<string>  $tabs  the first is shown when none is asked for
      */
@@ -121,6 +146,10 @@ class HubController extends Controller
     {
         $data = $request->validate(['code' => ['required', 'string', 'max:40'], 'bin' => ['nullable', 'string', 'max:20']]);
         [$status, $answer] = $sort->handle($data['code'], $data['bin'] ?? null);
+        // Asking where a package goes is not a movement; putting it in a bin is, and so is a scan that was refused.
+        if (! empty($data['bin']) || $status >= 400) {
+            HubSetup::log('sort', trim($data['code'].' '.($data['bin'] ?? '')), $status, $answer, Auth::user());
+        }
 
         return response()->json($answer, $status);
     }
@@ -150,6 +179,7 @@ class HubController extends Controller
         User::query()->where('role', 'driver')->findOrFail($driverId);
         $data = $request->validate(['code' => ['required', 'string', 'max:40']]);
         [$status, $answer] = HubCheckout::scan($driverId, $data['code'], Auth::user());
+        HubSetup::log(str_starts_with((string) ($answer['result'] ?? ''), 'bin') || in_array($answer['result'] ?? '', ['no_bin', 'wrong_bin'], true) ? 'bin_return' : 'checkout', $data['code'], $status, $answer, Auth::user());
 
         return redirect('/hub/checkout/'.$driverId)->with($status === 200 && $answer['result'] !== 'duplicate' ? 'success' : 'error', $answer['message']);
     }

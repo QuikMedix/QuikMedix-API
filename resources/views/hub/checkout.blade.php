@@ -36,7 +36,7 @@
                                     <p class="text-muted">Scan each package the driver hands over. A package is received when all its bags are scanned; a bag scanned twice counts once.</p>
                                     <form method="post" action="/hub/checkout/{{ $driver->id }}/scan" class="form-inline mb-3" autocomplete="off">
                                         @csrf
-                                        <input type="text" name="code" class="form-control mr-2" style="width: 320px;" placeholder="Scan a package" aria-label="Package code" autofocus>
+                                        <input type="text" name="code" class="form-control mr-2" style="width: 320px; max-width: 100%;" placeholder="Scan a package{{ $checkout['bin'] && ! $checkout['bin']['returned'] ? ' or the bin' : '' }}" aria-label="Package or bin code" autofocus>
                                         <button type="submit" class="btn btn-primary waves-effect">Receive</button>
                                     </form>
                                     @if($checkout['expected'] !== [])
@@ -86,6 +86,14 @@
                                     @endforeach
                                     @endif
 
+                                    @if($checkout['bin'])
+                                    <h5 class="mt-3">Route bin to bring back</h5>
+                                    <p class="mb-1" data-bin-due="{{ $checkout['bin']['code'] }}"><span class="hub-bin" style="font-size: 28px; font-weight: 800;">{{ $checkout['bin']['code'] }}</span>
+                                        @if($checkout['bin']['shelf'])<span class="text-muted ml-2">goes back on {{ $checkout['bin']['shelf'] }}</span>@endif
+                                        @if($checkout['bin']['returned'])<span class="badge badge-success ml-2" data-bin-returned>Scanned back in</span>@else<span class="badge badge-danger ml-2">Not back yet</span>@endif</p>
+                                    @unless($checkout['bin']['returned'])<p class="text-muted">Scan the code on the bin in the same box as the packages. The route does not close without it.</p>@endunless
+                                    @endif
+
                                     @if($checkout['to_collect'] !== [])
                                     <p class="text-muted mt-3">Never collected, and released to wait for a driver when the route closes: @foreach($checkout['to_collect'] as $id)#{{ $id }} @endforeach</p>
                                     @endif
@@ -128,7 +136,7 @@
                                     <p class="text-muted">For a manager, once the difference is settled another way. It stays on record.</p>
                                     <form method="post" action="/hub/checkout/{{ $driver->id }}/reconcile" class="form-inline">
                                         @csrf
-                                        <input type="text" name="reconcile_note" class="form-control mr-2" style="width: 420px;" maxlength="400" placeholder="How the difference was settled" aria-label="How the difference was settled" required>
+                                        <input type="text" name="reconcile_note" class="form-control mr-2" style="width: 420px; max-width: 100%;" maxlength="400" placeholder="How the difference was settled" aria-label="How the difference was settled" required>
                                         <button type="submit" class="btn btn-outline-danger waves-effect">Reconcile and close</button>
                                     </form>
                                     @endif

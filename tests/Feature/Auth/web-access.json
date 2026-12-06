@@ -1,7 +1,7 @@
 {
     "DELETE /route-templates/1": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /": {
@@ -12,145 +12,162 @@
     "GET /2fa/reset": [],
     "GET /ads": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /billing-old/1": {
         "login": "guest",
-        "no permission": "logist sale facility",
+        "no permission": "logist sale facility hub",
         "blocked account": "blocked"
     },
     "GET /billing/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /billing/1/invoice/1/edit": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /billing/1/invoice/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /billing/1/orders/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /billing/1/print/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /billing/1/print_report/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /cards": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /chat": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /chat/1": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /chat/download/1": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /chat/getContacts": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /chat/group/1": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /chat/search": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /delivery-calendar": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /dispatching": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /dispatching/show/1": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /drivers/1/packages": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /drivers/1/payouts": {
         "login": "guest",
-        "no permission": "logist medic sale user facility",
+        "no permission": "logist medic sale user facility hub",
         "blocked account": "blocked"
     },
     "GET /drivers/1/profile": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /drivers/1/users": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /drivers/1/users/add": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /drivers/1/users/edit/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /facilitys/1": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /facilitys/1/add": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /facilitys/1/edit/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /faq": {
-        "login": "guest"
+        "login": "guest",
+        "no permission": "hub"
     },
     "GET /faq/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /feedback": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /happy-holidays": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /home": {
@@ -191,6 +208,11 @@
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
+    "GET /hub/progress": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
     "GET /hub/routes": {
         "login": "guest",
         "no permission": "medic sale driver user facility",
@@ -198,127 +220,137 @@
     },
     "GET /hub/settings": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "GET /hub/settings/bin-labels": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /import/1/order": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /login": [],
     "GET /news": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /news/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /news_patient": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /news_patient/add": {
         "login": "guest",
-        "no permission": "superadmin admin dispadmin logist sale driver user facility",
+        "no permission": "superadmin admin dispadmin logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /notifications": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /offices": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /offices/add": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /offices/edit/1": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders": {
         "login": "guest",
-        "no permission": "medic sale user facility",
+        "no permission": "medic sale user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/1/add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/1/edit/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/1/facilitys_add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/1/facilitys_edit/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/1/show/1": {
         "login": "guest",
         "refused": "medic",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /orders/1/statistic": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/day/print": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/facilitys_add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/get_records/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/preview/1": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /orders/ticket/print": {
         "login": "guest",
-        "no permission": "sale user facility",
+        "no permission": "sale user facility hub",
         "blocked account": "blocked"
     },
     "GET /orders/tickets/print": {
         "login": "guest",
-        "no permission": "sale user facility",
+        "no permission": "sale user facility hub",
         "blocked account": "blocked"
     },
     "GET /password/confirm": {
@@ -327,479 +359,515 @@
     "GET /password/reset": [],
     "GET /password/reset/1": [],
     "GET /patient/card/1": {
-        "refused": "guest superadmin admin dispadmin logist medic sale driver user facility blocked"
+        "refused": "guest superadmin admin dispadmin logist medic sale driver user facility blocked",
+        "no permission": "hub"
     },
     "GET /patients/1": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /patients/1/add": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /patients/1/additional_recipients": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /patients/1/edit/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /patients/1/family": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /patients/1/import": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /patients/1/removed": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /pay/copay/1": {
         "login": "guest",
-        "no permission": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "superadmin admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /payment-method/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /payment-method/1/refill": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /payroll": {
         "login": "guest",
         "refused": "logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "GET /pharmacy/1/users": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacy/1/users/add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacy/1/users/edit/1": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacys": {
         "login": "guest",
-        "no permission": "logist medic driver user facility",
+        "no permission": "logist medic driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacys/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver facility",
+        "no permission": "logist medic sale driver facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacys/edit/1": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacys/integrations": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /pharmacys/tariff_map/1": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /process/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /process/1/show/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /profile": {
         "login": "guest",
         "blocked account": "blocked"
     },
-    "GET /pusher/beams-auth": [],
+    "GET /pusher/beams-auth": {
+        "no permission": "hub"
+    },
     "GET /quickbook": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /quickbook_callback": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /refills": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
-    "GET /register": [],
+    "GET /register": {
+        "no permission": "hub"
+    },
     "GET /reports": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/apps": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/billing": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/customers": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/drivers": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/invoices": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/map": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /reports/pharmacies": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /route-offers": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /route-templates": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /route-templates/1": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /routes-drivers": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /routes-list": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /routes-list/driver/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /routes-list/show/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /routes-pharmacys": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /routes/create": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /search/json": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/admin_areas": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/admin_areas/add": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/admin_areas/edit/1": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/admins": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/area": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/area/1/edit": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/area/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/dispatch-zones": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/drivers": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/logists": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/medics": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/plans": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/plans/1/edit": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/plans/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/users": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/users/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/users/edit/1": {
         "login": "guest",
         "refused": "admin dispadmin",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/wishes": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/wishes/1/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/wishes/1/list": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /settings/wishes/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "GET /support-chat": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
-    "GET /zadarma": [],
+    "GET /zadarma": {
+        "no permission": "hub"
+    },
     "POST /2fa": [],
     "POST /back-to-superadmin-user": {
-        "login": "guest superadmin admin dispadmin logist medic sale driver user facility blocked"
+        "login": "guest superadmin admin dispadmin logist medic sale driver user facility hub blocked"
     },
     "POST /billing/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /billing/1/invoice/1/edit": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /billing/1/invoice/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /cards": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /chat/chat/auth": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/deleteConversation": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/deleteMessage": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/favorites": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/fetchMessages": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/idInfo": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/makeSeen": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/sendMessage": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/setActiveStatus": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/shared": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/star": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/updateContacts": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /chat/updateSettings": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /dispatching": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /dispatching/show/1": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /drivers/1/packages": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /drivers/1/profile": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /drivers/1/users": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /drivers/1/users/add": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /drivers/1/users/edit/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /drivers/qr": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /drivers/qr_order": {
         "login": "guest",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /facilitys/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /facilitys/1/add": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /facilitys/1/edit/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /faq": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /faq/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /hub/attendance/1/check-out": {
@@ -809,17 +877,22 @@
     },
     "POST /hub/attendance/1/license": {
         "login": "guest",
-        "refused": "logist",
+        "refused": "logist hub",
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /hub/attendance/1/load": {
         "login": "guest",
-        "refused": "logist",
+        "refused": "logist hub",
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
     "POST /hub/attendance/check-in": {
+        "login": "guest",
+        "no permission": "medic sale driver user facility",
+        "blocked account": "blocked"
+    },
+    "POST /hub/bins/return": {
         "login": "guest",
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
@@ -831,7 +904,7 @@
     },
     "POST /hub/checkout/1/reconcile": {
         "login": "guest",
-        "refused": "logist",
+        "refused": "logist hub",
         "no permission": "medic sale driver user facility",
         "blocked account": "blocked"
     },
@@ -852,27 +925,37 @@
     },
     "POST /hub/settings/bins": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /hub/settings/bins/1": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/employees": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /hub/settings/employees/1/remove": {
+        "login": "guest",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /hub/settings/operations": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /hub/settings/shelves": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /hub/settings/shelves/1/remove": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /hub/sort": {
@@ -882,96 +965,99 @@
     },
     "POST /import/1/order": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /login": [],
     "POST /news/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /news_patient/add": {
         "login": "guest",
-        "no permission": "superadmin admin dispadmin logist sale driver user facility",
+        "no permission": "superadmin admin dispadmin logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /offices": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /offices/add": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /offices/edit/1": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/edit/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/exceptions/1/1/approve": {
         "login": "guest",
         "refused": "medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/exceptions/1/1/reject": {
         "login": "guest",
         "refused": "medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/facilitys_add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/facilitys_edit/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/ready": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/show/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale facility",
+        "no permission": "sale facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/statistic": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/status/1": {
         "login": "guest",
         "refused": "medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /password/confirm": {
@@ -980,87 +1066,92 @@
     "POST /password/email": [],
     "POST /password/reset": [],
     "POST /patient/card/1": {
-        "refused": "guest superadmin admin dispadmin logist medic sale driver user facility blocked"
+        "refused": "guest superadmin admin dispadmin logist medic sale driver user facility blocked",
+        "no permission": "hub"
     },
     "POST /patients/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /patients/1/add": {
         "login": "guest",
         "refused": "logist sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /patients/1/edit/1": {
         "login": "guest",
         "refused": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /patients/1/import": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /patients/1/resend": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /pay/copay/1": {
         "login": "guest",
-        "no permission": "superadmin admin dispadmin logist medic sale driver user facility",
+        "no permission": "superadmin admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /payment-method/1": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /payment-method/1/refill": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /payroll": {
         "login": "guest",
         "refused": "logist medic sale driver user facility",
+        "no permission": "hub",
         "blocked account": "blocked"
     },
     "POST /pharmacy/1/users": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /pharmacy/1/users/add": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /pharmacy/1/users/edit/1": {
         "login": "guest",
         "refused": "admin dispadmin medic",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /pharmacys": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /pharmacys/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver facility",
+        "no permission": "logist medic sale driver facility hub",
         "blocked account": "blocked"
     },
     "POST /pharmacys/edit/1": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /pharmacys/integrations": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /profile": {
@@ -1069,177 +1160,181 @@
     },
     "POST /ready_call": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /refills/1/answer": {
         "login": "guest",
-        "no permission": "logist sale driver user facility",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
-    "POST /register": [],
+    "POST /register": {
+        "no permission": "hub"
+    },
     "POST /reports/map": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /route-offers": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /route-offers/1/withdraw": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /route-offers/add": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /route-templates": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /route-templates/1/assign": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /route-templates/1/items": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /routes-list/driver/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /routes-list/show/1": {
         "login": "guest",
         "refused": "medic",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /routes/preview": {
         "login": "guest",
-        "no permission": "medic sale driver user facility",
+        "no permission": "medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/admin_areas/add": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/admin_areas/edit/1": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/admins": {
         "login": "guest",
-        "no permission": "admin dispadmin logist medic sale driver user facility",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/area": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/area/1/edit": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/area/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/dispatch-zones/1": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/dispatch-zones/import": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/drivers": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/logists": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/medics": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/plans": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/plans/1/edit": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/plans/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/users": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/users/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/users/edit/1": {
         "login": "guest",
         "refused": "admin dispadmin",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/wishes": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/wishes/1/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/wishes/1/list": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/wishes/add": {
         "login": "guest",
-        "no permission": "logist medic sale driver user facility",
+        "no permission": "logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /users/get": {
         "login": "guest",
-        "no permission": "sale driver user facility",
+        "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
-    "POST /zadarma": []
+    "POST /zadarma": {
+        "no permission": "hub"
+    }
 }

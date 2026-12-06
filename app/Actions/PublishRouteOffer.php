@@ -94,8 +94,13 @@ class PublishRouteOffer
      */
     private static function freeBin(int $hubId): string
     {
-        $used = RouteOffer::query()->where('hub_office_id', $hubId)->where('status', '!=', RouteOffer::WITHDRAWN)->whereNotNull('bin')
-            ->where(fn ($query) => $query->where('status', RouteOffer::OPEN)->orWhere('updated_at', '>=', now()->subDay()))->pluck('bin')->flip();
+        // Every bin a route holds: being prepared, out with a driver, or not brought back.
+        $used = \App\Support\HubBoard::holding()->where('hub_office_id', $hubId)->pluck('bin')->flip();
+        if (! \App\Support\HubSetup::tracksBins()) {
+            // Until a bin's return is recorded, a bin is kept for a day after its route was last touched.
+            $used = $used->union(RouteOffer::query()->where('hub_office_id', $hubId)->where('status', '!=', RouteOffer::WITHDRAWN)->whereNotNull('bin')
+                ->where(fn ($query) => $query->where('status', RouteOffer::OPEN)->orWhere('updated_at', '>=', now()->subDay()))->pluck('bin')->flip());
+        }
         // The bins a manager set up for the hub come first, in order; without any, bins are named as they go.
         foreach (\App\Support\HubSetup::bins($hubId) as $bin) {
             if (! $used->has($bin)) {

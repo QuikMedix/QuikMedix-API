@@ -38,7 +38,7 @@
 
                                     @if($tab === 'check-out')
                                     <h4 class="card-title">Evening: drivers to check out</h4>
-                                    <p class="text-muted">Drivers on a route that ends at the hub, or holding packages or co-pays. Open the check-out to scan each undelivered package and each pharmacy pickup the driver brings back, and to enter the cash and checks handed over. You approve it, the time the driver leaves is written down, and the route closes when it all matches.</p>
+                                    <p class="text-muted">Drivers on a route that ends at the hub, or holding packages or co-pays. Open the check-out to scan each undelivered package and each pharmacy pickup the driver brings back, {{ \App\Support\HubSetup::binsReturn() ? "to scan the route's bin back in, " : '' }}and to enter the cash and checks handed over. You approve it, the time the driver leaves is written down, and the route closes when it all matches.</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead><tr><th>Driver</th><th>Packages expected back</th><th>Cash expected</th><th>Checks expected</th><th class="text-right">Action</th></tr></thead>

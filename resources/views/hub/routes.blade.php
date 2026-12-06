@@ -40,7 +40,7 @@
                                         </table>
                                     </div>
                                     @else
-                                    <p class="text-muted">A bin belongs to a route, never to a driver. A route takes the first free bin when it is made and gives it back when it has left. Print a bin's code and fix it to the bin.</p>
+                                    <p class="text-muted">A bin belongs to a route, never to a driver. A route takes the first free bin when it is made. {{ \App\Support\HubSetup::binsReturn() ? 'The bin goes out with the driver and is free again once it is scanned back in at check-out.' : 'The bin is free again when its route has left.' }} @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin'))<a href="/hub/settings/bin-labels" target="_blank" rel="noopener">Print the bin labels</a> and fix one to each bin.@endif</p>
                                     <div class="table-responsive">
                                         <table class="table table-striped mb-0">
                                             <thead><tr><th>Bin</th><th>Hub</th><th>Shelf</th><th>Bin code</th><th>Status</th><th>Route in it</th></tr></thead>
@@ -51,8 +51,20 @@
                                                     <td>{{ $bin->hub }}</td>
                                                     <td>{{ $bin->shelf ?? '—' }}</td>
                                                     <td><img src="data:image/png;base64,{{ DNS2D::getBarcodePNG('BIN-'.$bin->code, 'QRCODE', 4, 4, [0, 0, 0], [255, 255, 255]) }}" alt="BIN-{{ $bin->code }}" width="64" height="64"></td>
-                                                    <td>@if(! $bin->active)<span class="badge badge-secondary">Out of use</span>@elseif($bin->route)<span class="badge badge-danger">Occupied</span>@else<span class="badge badge-success">Available</span>@endif</td>
-                                                    <td>@if($bin->route)<strong>{{ $bin->route->code }}</strong> {{ $bin->route->sorted_bags }} of {{ $bin->route->bags }} sorted @endif</td>
+                                                    <td data-bin-state="{{ $bin->route->bin_state ?? ($bin->active ? 'available' : 'off') }}">@if($bin->route)<span class="badge badge-{{ ['occupied' => 'danger', 'out' => 'dark', 'missing' => 'warning'][$bin->route->bin_state] }}">{{ ['occupied' => 'Occupied', 'out' => 'With driver', 'missing' => 'Not brought back'][$bin->route->bin_state] }}</span>@elseif(! $bin->active)<span class="badge badge-secondary">Out of use</span>@else<span class="badge badge-success">Available</span>@endif</td>
+                                                    <td>
+                                                        @if($bin->route)
+                                                        <strong>{{ $bin->route->code }}</strong>
+                                                        @if($bin->route->bin_state === 'occupied') {{ $bin->route->sorted_bags }} of {{ $bin->route->bags }} sorted @else {{ $bin->route->driver }} @endif
+                                                        @if($bin->route->bin_state !== 'occupied')
+                                                        <form method="POST" action="/hub/bins/return" class="d-inline ml-2">
+                                                            @csrf
+                                                            <input type="hidden" name="route_offer_id" value="{{ $bin->route->id }}">
+                                                            <button type="submit" class="btn btn-outline-dark btn-sm waves-effect">The bin is back</button>
+                                                        </form>
+                                                        @endif
+                                                        @endif
+                                                    </td>
                                                 </tr>
                                                 @empty
                                                 <tr><td colspan="6" class="text-center text-muted">No bins are set up and no route is using one. A manager sets bins up under Hub Settings, Bin Configuration.</td></tr>

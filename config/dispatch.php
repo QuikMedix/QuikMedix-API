@@ -35,6 +35,10 @@ return [
     // A driver checks in within this many feet of the hub.
     'hub_radius_feet' => (int) env('HUB_RADIUS_FEET', 30000000),
 
+    // A route's bin goes out with the driver and is scanned back in at check-out. Off: bins stay at
+    // the hub and a bin is free again as soon as its route has left.
+    'hub_bin_return' => (bool) env('HUB_BIN_RETURN', true),
+
     // Management is told when a verified license expires within this many days.
     'license_warning_days' => (int) env('LICENSE_WARNING_DAYS', 30),
 

@@ -25,8 +25,10 @@ final class HubBoard
         $atHub = self::inventory();
         $sessions = self::sessions(today());
         $standing = fn (array $keys): int => $sessions->filter(fn (object $session): bool => in_array($session->standing['key'], $keys, true))->count();
-        $occupied = $routes->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->pluck('bin')->unique()->count();
-        $configured = HubSetup::ready() ? DB::table('hub_bins')->where('active', 1)->count() : 0;
+        $held = self::holding($routes);
+        $occupied = $held->count();
+        $configured = HubSetup::ready() ? DB::table('hub_bins')->where('active', 1)->get(['hub_office_id', 'code']) : collect();
+        $free = $configured->reject(fn (object $bin): bool => $held->has($bin->hub_office_id.':'.$bin->code))->count();
         $reviews = rescue(fn () => DB::table('driver_settlements')->where('status', 'review')->get(['packages_missing', 'cash_expected', 'cash_received', 'check_expected', 'check_received']), collect(), false);
 
         return [
@@ -34,7 +36,7 @@ final class HubBoard
             'sorted' => self::scansToday('bin'),
             'awaiting' => (int) $atHub->sum(fn (object $package): int => max(0, $package->bags - $package->sorted_bags)),
             'routes_ready' => $routes->where('stage', 'ready')->where('bags', '>', 0)->count(),
-            'bins_available' => $configured > 0 ? max(0, $configured - $occupied) : null,
+            'bins_available' => $configured->isNotEmpty() ? $free : null,
             'bins_occupied' => $occupied,
             'drivers_checked_in' => $sessions->count(),
             'drivers_on_route' => $standing(['on_route']),
@@ -157,6 +159,41 @@ final class HubBoard
     }
 
     /**
+     * The routes that hold a bin now, by "hub:bin". A bin is held while its route is prepared
+     * (bin_state occupied); where bins go out with the driver, also until it is scanned back in
+     * (out), and after a route was closed without it (missing).
+     *
+     * @param  Collection<int, object>|null  $routes  the routes of the board, when already read
+     * @return Collection<string, object>
+     */
+    public static function holding(?Collection $routes = null): Collection
+    {
+        $returns = HubSetup::binsReturn();
+        $held = ($routes ?? self::routes())->filter(fn (object $route): bool => $route->bin !== null
+            && (in_array($route->stage, ['preparing', 'ready'], true) || ($returns && $route->stage === 'transit' && empty($route->bin_returned_at))))
+            ->each(fn (object $route) => $route->bin_state = $route->stage === 'transit' ? 'out' : 'occupied')
+            ->keyBy(fn (object $route): string => $route->hub_office_id.':'.$route->bin);
+        if (! HubSetup::tracksBins()) {
+            return $held;
+        }
+        // Closed without its bin: the bin is not given to another route until someone has it in hand again.
+        $missing = DB::table('route_offers')->whereNotNull('route_offers.bin')->whereNotNull('route_offers.bin_missing_at')->whereNull('route_offers.bin_returned_at')
+            ->leftJoin('users', 'users.id', '=', 'route_offers.driver_id')->orderBy('route_offers.id')->limit(300)
+            ->get(['route_offers.*', 'users.name as driver_name', 'users.last_name as driver_last_name']);
+        foreach ($missing as $route) {
+            $key = $route->hub_office_id.':'.$route->bin;
+            if (! $held->has($key)) {
+                $route->driver = trim($route->driver_name.' '.$route->driver_last_name);
+                $route->bags = $route->sorted_bags = 0;
+                $route->bin_state = 'missing';
+                $held->put($key, $route);
+            }
+        }
+
+        return $held;
+    }
+
+    /**
      * Every bin of the hubs: the ones a manager set up and any other a route is using, with
      * its shelf and the route in it.
      *
@@ -164,7 +201,7 @@ final class HubBoard
      */
     public static function bins(): Collection
     {
-        $inUse = self::routes()->whereIn('stage', ['preparing', 'ready'])->whereNotNull('bin')->keyBy(fn (object $route): string => $route->hub_office_id.':'.$route->bin);
+        $inUse = self::holding();
         $hubs = DB::table('offices')->pluck('name', 'id');
         $configured = HubSetup::ready() ? DB::table('hub_bins')->leftJoin('hub_shelves', 'hub_shelves.id', '=', 'hub_bins.shelf_id')->orderBy('hub_bins.hub_office_id')->orderBy('hub_bins.code')
             ->get(['hub_bins.id', 'hub_bins.hub_office_id', 'hub_bins.code', 'hub_bins.shelf_id', 'hub_bins.active', 'hub_shelves.name as shelf']) : collect();
@@ -181,7 +218,24 @@ final class HubBoard
             }
         }
 
-        return $bins->values();
+        return $bins->sortBy(fn (object $bin): string => str_pad((string) $bin->hub_office_id, 8, '0', STR_PAD_LEFT).$bin->code)->values();
+    }
+
+    /**
+     * The scans that were refused today, newest first: a wrong bin, a package that is not the
+     * driver's, a package nobody carries. Each says who scanned and what the page answered.
+     *
+     * @return Collection<int, object>
+     */
+    public static function refusedScans(): Collection
+    {
+        if (! HubSetup::logsScans()) {
+            return collect();
+        }
+
+        return DB::table('hub_scans')->where('hub_scans.result', 'refused')->where('hub_scans.created_at', '>=', today())
+            ->leftJoin('users', 'users.id', '=', 'hub_scans.staff_id')->orderByDesc('hub_scans.id')->limit(100)
+            ->get(['hub_scans.*', 'users.name as staff_name', 'users.last_name as staff_last_name']);
     }
 
     /** Bags scanned in at a hub ("in") or into a bin ("bin") today. */
