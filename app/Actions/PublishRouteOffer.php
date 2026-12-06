@@ -96,6 +96,12 @@ class PublishRouteOffer
     {
         $used = RouteOffer::query()->where('hub_office_id', $hubId)->where('status', '!=', RouteOffer::WITHDRAWN)->whereNotNull('bin')
             ->where(fn ($query) => $query->where('status', RouteOffer::OPEN)->orWhere('updated_at', '>=', now()->subDay()))->pluck('bin')->flip();
+        // The bins a manager set up for the hub come first, in order; without any, bins are named as they go.
+        foreach (\App\Support\HubSetup::bins($hubId) as $bin) {
+            if (! $used->has($bin)) {
+                return $bin;
+            }
+        }
         for ($number = 1; $number < 2600; $number++) {
             $bin = chr(65 + intdiv($number - 1, 99)).str_pad((string) (($number - 1) % 99 + 1), 2, '0', STR_PAD_LEFT);
             if (! $used->has($bin)) {
