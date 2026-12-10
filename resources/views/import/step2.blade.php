@@ -284,8 +284,9 @@
                                             </div>
 										</div>
 					                </div>
-                                    <div class="mb-3 mt-3 float-right text-center text-black" style="background: #deeeff;width: 170px;padding: 5px 25px 5px 25px;border-radius: 8px;box-shadow: 0 -3px 31px 0 rgb(0 0 0 / 5%), 0 6px 20px 0 rgb(201 0 22 / 20%);border: solid 1px #ffffff;">
-                                        <h5 class="mb-0">Cost <span class="badge bg-dark text-light"><b id="tariff">$<b>0.00</b></b></span></h5> 
+                                    <div class="mb-3 mt-3 float-right text-center text-black" style="background: #deeeff;width: 280px;max-width: 100%;padding: 8px 14px;border-radius: 8px;box-shadow: 0 -3px 31px 0 rgb(0 0 0 / 5%), 0 6px 20px 0 rgb(201 0 22 / 20%);border: solid 1px #ffffff;">
+                                        <h5 class="mb-0">Cost <span class="badge bg-dark text-light" id="tariff" data-state="idle">—</span></h5>
+                                            <div class="small mt-1" style="line-height: 1.3;">The delivery fee is worked out when the order is saved, once the address is on the map.</div>
                                         <div class="extra_charge" style="display:none;"> 
                                             <span class="badge bg-warning text-black">Custom tariff</span>
                                             <span class="badge bg-light">Extra charge to driver</span> 
@@ -438,35 +439,24 @@
             if(tariff_patient>0){
                 $(".extra_charge").hide();
                 if(tariff_time=="1"){
-                    $("#tariff b").text(((tariff_patient+tariff_next_day)*1).toFixed(2));
                 } else if (tariff_time=="2") {
-                    $("#tariff b").text(((tariff_patient+tariff_same_day)*1).toFixed(2));
                 } else if (tariff_time=="3") {
-                    $("#tariff b").text(((tariff_patient+tariff_asap)*1).toFixed(2));
                 } else if (tariff_time=="4") {
-                    $("#tariff b").text(((tariff_patient+tariff_after_hours)*1).toFixed(2));
                 } else {
-                    $("#tariff b").text(((tariff_patient+tariff_next_day)*1).toFixed(2));
                 }
             } else {
                 if(tariff_time=="1"){
                     $(".extra_charge").hide();
-                    $("#tariff b").text(((tariff_pharmacy+tariff_next_day)*1).toFixed(2));
                 } else if (tariff_time=="2") {
                     $(".extra_charge").show();
-                    $("#tariff b").text(((tariff_pharmacy+tariff_same_day)*1).toFixed(2));
                 } else if (tariff_time=="3") {
                     $(".extra_charge").show();
-                    $("#tariff b").text(((tariff_pharmacy+tariff_asap)*1).toFixed(2));
                 } else if (tariff_time=="4") {
                     $(".extra_charge").show();
-                    $("#tariff b").text(((tariff_pharmacy+tariff_after_hours)*1).toFixed(2));
                 } else {
-                    $("#tariff b").text(((tariff_pharmacy+tariff_next_day)*1).toFixed(2));
                 }
             }
         } else {
-            $("#tariff b").text(((tariff_pharmacy)*1).toFixed(2));
         }
     }
 $('.js-example-basic-multiple').select2({

@@ -169,6 +169,8 @@ class OrderController extends Controller
         if($request->input('save')>0) {
             $this->validateNewOrder($request, $pharmacy_id);
             $id_max = $this->createOrder($request, $pharmacy_id);
+            // The delivery fee the form showed is kept on the order, so the price saved at delivery is the quoted one.
+            app(\App\Actions\QuoteDelivery::class)->remember($id_max);
             $this->announceNewOrder($request, $pharmacy_id, $id_max);
         }
         return redirect("orders/$pharmacy_id".(isset($id_max) ? "?added=$id_max" : ""));
@@ -371,7 +373,9 @@ class OrderController extends Controller
         $additional_recipients=DB::table('additional_recipients')->where('user_id',$order->user_id)->whereIn('id',$rxs_id)->get()->keyBy('id');;
         $family=DB::table('family_members')->where('id',$order->family_id)->first();
         [$pendingException, $pharmacyStaff] = Gate::allows('review-delivery-report', $order->pharmacy_id) ? $this->dispatchReview($order) : [null, collect()];
-        $res_view = view('orders.show',['statuses'=>DB::table('statuses')->orderBy('id')->get(), 'pendingException'=>$pendingException, 'pharmacyStaff'=>$pharmacyStaff, 'order'=>$order,'rxs'=>$rxs,'family'=>$family,'dispatcher_notes'=>$dispatcher_notes,'customer_notes'=>$customer_notes,'additional_recipients'=>$additional_recipients,'orders_transitions'=>$orders_transitions,'medicines'=>$medicines,'driver'=>$driver,'locations'=>$locations,'locationDrivers'=>$locationDrivers,'title'=>'Order Show','br1'=>'Orders','br2'=>'Order Show']);
+        // The delivery fee: the price saved on the order, or the one quoted for it and what it was worked out from.
+        $deliveryFee = DB::table('orders')->where('id', $order_id)->first(\App\Support\PriceTable::ready() ? ['tariff', 'quote_fee', 'quote_basis'] : ['tariff']);
+        $res_view = view('orders.show',['deliveryFee'=>$deliveryFee,'statuses'=>DB::table('statuses')->orderBy('id')->get(), 'pendingException'=>$pendingException, 'pharmacyStaff'=>$pharmacyStaff, 'order'=>$order,'rxs'=>$rxs,'family'=>$family,'dispatcher_notes'=>$dispatcher_notes,'customer_notes'=>$customer_notes,'additional_recipients'=>$additional_recipients,'orders_transitions'=>$orders_transitions,'medicines'=>$medicines,'driver'=>$driver,'locations'=>$locations,'locationDrivers'=>$locationDrivers,'title'=>'Order Show','br1'=>'Orders','br2'=>'Order Show']);
         if(request()->query->has('ajax')) {
             return $res_view->renderSections();
         } else {
@@ -547,6 +551,10 @@ class OrderController extends Controller
             $changeOrderStatus->assertCanChangeManually((int) $order->statuse_id, $statusId);
 
             $this->saveOrderChanges($request, $order, $validated);
+            // An order that has no saved price yet is quoted again as changed. A delivered order keeps the price saved on it.
+            if (empty($order->tariff)) {
+                app(\App\Actions\QuoteDelivery::class)->remember($order_id);
+            }
             if($request->input('statuse')==1 && ($request->input('delivery_time')==3 || $request->input('delivery_time')==4)) {
                 $this->announceRushOrder($pharmacy_id, $order_id);
             }
