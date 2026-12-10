@@ -454,7 +454,11 @@ class PharmacyController extends Controller
                 $polygons[$key]->polygon = "";
             }
         }
-        $res_view = view('pharmacy.tariff_map',['pharmacy'=>$pharmacy,'polygons'=>$polygons,'pharmacy_plan'=>$pharmacy_plan,'pharmacy_areas'=>$pharmacy_areas,'alert'=>'','title'=>'Tariff Map','br1'=>'Tariff','br2'=>'Tariff Map']);
+        // The prices in force when the plan prices by its table: the table itself, or the pharmacy's own prices that keep it off the table.
+        $tableInUse = \App\Support\PriceTable::active($pharmacy_plan);
+        $ownPrices = $tableInUse ? \App\Support\PriceTable::ownPrices($pharmacy) : [];
+        $res_view = view('pharmacy.tariff_map',['priceTable' => $tableInUse && $ownPrices === [] ? \App\Support\PriceTable::of($pharmacy_plan) : null, 'ownPrices' => $ownPrices,
+            'pharmacy'=>$pharmacy,'polygons'=>$polygons,'pharmacy_plan'=>$pharmacy_plan,'pharmacy_areas'=>$pharmacy_areas,'alert'=>'','title'=>'Tariff Map','br1'=>'Tariff','br2'=>'Tariff Map']);
         return $this->page(request(), $res_view);
     }
 
