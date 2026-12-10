@@ -1048,6 +1048,11 @@
         "no permission": "sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "POST /orders/1/quote": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /orders/1/ready": {
         "login": "guest",
         "no permission": "logist sale driver user facility hub",
