@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-06",
+  "last_updated": "2026-12-09",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1212,6 +1212,37 @@
         "2026-12-06 HubFilterTest passes (6 tests of its own). Full suite: 959 tests, 6656 assertions pass. 15 smoke scripts pass. Mutation check: five rules removed one at a time (another hub's package sorted here, routes not narrowed, check-ins not narrowed, the choice not kept, a hub employee not started at their hub) each failed a test."
       ],
       "notes": "Needs migration 2026_12_09_000000_add_hub_to_hub_scans (one nullable column) only for refused scans to be listed by hub; everything else works without it. The choice is kept in the session, not on the account. Receiving is not narrowed: a package is received from the driver who carries it at whichever hub it is scanned. Not verified: MySQL, production, more than a handful of hubs (the chooser is a row of buttons)."
+    },
+    {
+      "id": "delivery-slip-upload-500",
+      "priority": 61,
+      "area": "orders",
+      "title": "Upload Delivery Slip: a PDF that is not the pharmacy system's slip opens the review screen instead of a server error",
+      "user_visible_behavior": "On a pharmacy's Orders page, Upload Delivery Slip with any one-page PDF opens the review screen. When the PDF is not the slip layout the import knows, the fields are empty and a notice says nothing was filled in and nothing was saved; the order can be typed in by hand. The review screen sent with a gap (no name, phone, address, ZIP, RX number, delivery option, or an address not on the map) comes back with what was typed and says what is missing. The upload itself saves no file and makes no order; the order is made only when the review screen is sent.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (DeliverySlipImportTest): a generated one-page PDF, a blank page, a broken file and a half-slip each open the review screen with the notice and save nothing; a file that is not a PDF and no file are refused with a validation error; a PDF in the known layout is still read; a review screen with a gap comes back; a whole one makes the patient, the order and its RX."
+      ],
+      "evidence": [
+        "2026-12-09 DeliverySlipImportTest: 5 tests pass. Run against the handler as it was on main, the reported case answered 500 with 'Undefined array key 11' at ImportController.php:203, which is the report from QA Test Pharmacy 2 (/import/2/order)."
+      ],
+      "notes": "The production log was not read; the cause was reproduced from the code. The known slip layout in the test is rebuilt from what the reader expects, not from a real slip. CSV/Excel bulk import, duplicate detection and batch label printing were not looked at."
+    },
+    {
+      "id": "delivery-price-table",
+      "priority": 62,
+      "area": "billing",
+      "title": "Delivery prices by service and destination, edited by a Super Admin on a tariff plan, with one calculation for the quote, the saved price and the invoice",
+      "user_visible_behavior": "Settings, Tariff Plans, a plan: a table of nine prices in USD (NYC boroughs, outside NYC up to 50 driving miles, outside NYC over 50; Next Day, Same Day, ASAP), prefilled with 8/12/25, 9/15/30, 11/20/40, and a switch to price the plan's pharmacies by it. Only a Super Admin changes it. The page lists each pharmacy on the plan with the price in force and its source; a pharmacy with area prices or service markups of its own keeps them, and the switch does not go on until that list was acknowledged. With the table in use: an address inside any of the five boroughs (by the application's borough outlines) is the NYC row whatever the mileage; otherwise the driving distance from the pharmacy's own location decides, compared in the metres the map service gives, exactly 50 miles being the nearer band; the cell is the whole fee; a refrigerated package adds the fridge markup; After Hours orders and orders for the pharmacy's own driver keep the older price; co-pays stay apart. The order forms' Cost box asks the server (POST /orders/{pharmacy}/quote) and shows the fee and what it is made of, or what is missing with a Try again button; it never shows $NaN or $0 for an unknown price. The fee quoted is kept on the order and is the price saved at delivery, even if the table or the road changes in between; the invoice bills the saved price. An order that cannot be verified is not priced; an invoice waits for it and says which order and why.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (DeliveryPriceTableTest): each of the nine prices; each of the five boroughs without a distance request; an NYC address 160 driving miles from the pickup pharmacy; 49.99, 50.00 and 50.01 miles, 80,467 and 80,468 metres, 50.004 miles; the distance asked from the pharmacy and not a hub; fridge, extra charge, After Hours, own driver; a pharmacy with its own prices and a plan without a table; address not on the map, map service down, pharmacy not on the map, retry; the quote endpoint and both order forms; quote = saved = invoice with a co-pay and a refrigerated package after the table and the road changed; an edited order; a historical order and invoice; an invoice waiting for an unpriced order; the editor, the acknowledgement, a refused price, an admin who cannot change it; a new plan for one pharmacy; the tariff map; before the migration.",
+        "Browser (headless Chrome): the order form's Cost box driven through the real customer picker: a price, Same Day, fridge, the map service down, Try again, a server error; no NaN on the page. Plan editor and tariff map at 1366 and 390 px."
+      ],
+      "evidence": [
+        "2026-12-09 DeliveryPriceTableTest: 29 tests, 228 assertions pass. Full suite 993 tests, 6936 assertions pass. tests/smoke/order-quote.js: 28 checks; 16 smoke scripts pass. Mutation check: eight rules broken one at a time (50 miles in the upper band, rounded miles compared, borough check skipped, quoted fee not held, fridge dropped, a failed distance as zero miles, distance not remembered) each failed a test. The browser run found the Cost box started only inside another handler on the add form; fixed and re-run."
+      ],
+      "notes": "Needs migration 2026_12_10_000000_add_delivery_price_table (plans.price_table*, orders.quote_*). Until it runs everything is priced as before. No plan uses the table until a Super Admin switches it on. The map service was faked in tests; HERE's real answers, MySQL and production were not exercised. The borough outlines are the Census 1:500,000 county boundaries the application ships: an address within about a hundred metres of the city line can fall on the wrong side. Under the table the same-day minimum does not turn a Same Day order into the ASAP price. Orders made by the web order form and the slip import are quoted when saved; orders made elsewhere are priced at delivery. Facility order forms were not changed."
     }
   ]
 }
