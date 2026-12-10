@@ -12,7 +12,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Smalot\PdfParser\Parser;
 use App\Support\AccessMessages;
 
 /**
@@ -196,53 +195,33 @@ class ImportController extends Controller
             $request->validate([
                 'import' => 'required|mimes:pdf|max:2048'
             ]);
-            $parser = new Parser();
-            $pdf = $parser->parseFile($request->file('import'));
-            $text = $pdf->getPages()[0]->getDataTm();
-            $user = new User;
-            if(strpos($text[11][1],',')===false) {
-                $user->name=str_replace(' ','',explode(',',$text[12][1])[0]);
-                $user->last_name=str_replace(' ','',explode(',',$text[12][1])[1]);
-            } else {
-                $user->name=str_replace(' ','',explode(',',$text[11][1])[0]);
-                $user->last_name=str_replace(' ','',explode(',',$text[11][1])[1]);
-            }
-            $user->phone=(strpos($text[2][1],'Cell#: () -')!==false)?str_replace('Ph#: ','',$text[1][1]):str_replace('Cell#: ','',$text[2][1]);
-            $user->home_phone='';
-            $user->address=$text[0][1];
-            $user->apartment=(strpos($text[0][1],'APT')!==false)?str_replace(' ','',explode(',',explode('APT',$text[0][1])[1])[0]):'';
-            $addr = explode(' ',$text[0][1]);
-            $user->zip=end($addr);
-            $user->pharmacy_id=$pharmacy_id;
-            $copay=floatval(preg_replace("/[^-0-9\.]/","",$text[(array_search('Total Rx Count:', array_column($text, 1))+1)][1]));
-            $rxs = [];
-            for ($i=(array_search('Rf#', array_column($text, 1))+1); $i < (array_search('Total Rx Count:', array_column($text, 1))-1); $i++) {
-                if(floatval($text[$i][0][4])>9 && floatval($text[$i][0][4])<20) {
-                    $rx['rx_date']=date("Y-m-d",strtotime($text[$i][1]));
-                    $rx['rx_id']='';
-                    for ($i2=($i+1); $i2 < (array_search('Total Rx Count:', array_column($text, 1))-1); $i2++) {
-                        if(floatval($text[$i2][0][4])>47 && floatval($text[$i2][0][4])<59) {
-                            $rx['rx_id']=$text[$i2][1];
-                            for ($i3=($i2+1); $i3 < (array_search('Total Rx Count:', array_column($text, 1))-1); $i3++) {
-                                if(floatval($text[$i3][0][4])>106 && floatval($text[$i3][0][4])<120) {
-                                    $rx['rx_id'].='-'.$text[$i3][1];
-                                    break;
-                                }
-                            }
-                            break;
-                        }
-                    }
-                    $rxs[]=$rx;
-                }
-            }
-            $delivery_methods = DB::table('delivery_methods')->get();
-            $delivery_times = DB::table('delivery_times')->get();
-            $pharmacy=DB::table('pharmacys')->where('pharmacys.id',$pharmacy_id)->first();
-            $drivers = DB::table('users')->where('role', 'driver')->where("pharmacy_id",$pharmacy_id)->get();
-            $time_ranges = ["9:00 AM","10:00 AM","11:00 AM","12:00 PM", "1:00 PM","2:00 PM","3:00 PM","4:00 PM","5:00 PM","6:00 PM","7:00 PM","8:00 PM","9:00 PM","10:00 PM","11:00 PM","12:00 AM"];
-            return view('import.step2',['user'=>$user,'pharmacy'=>$pharmacy,'time_ranges'=>$time_ranges,'drivers'=>$drivers,'delivery_methods'=>$delivery_methods,'delivery_times'=>$delivery_times,'copay'=>$copay,'rxs'=>$rxs,'alert'=>'','title'=>'Import Order','br1'=>'Import','br2'=>'Import Order']);
+            $slip = app(\App\Actions\ReadDeliverySlip::class)->handle($request->file('import')->getRealPath());
+
+            return $this->slipReview($pharmacy_id, $slip['patient'], $slip['copay'], $slip['rxs'], $slip['recognised'] ? ''
+                : 'This PDF could not be read as a delivery slip, so nothing was filled in and nothing was saved. Enter the patient and the prescriptions below to make the order by hand, or go back and upload the slip your pharmacy system prints.');
         }
         if($request->input('save')>0) {
+            // What the review screen sends is checked before anything is saved: a gap brings the screen back with what was typed, not an error page.
+            $typed = ['name' => (string) $request->input('name'), 'last_name' => (string) $request->input('last_name'), 'phone' => (string) $request->input('phone'), 'home_phone' => (string) $request->input('home_phone'),
+                'address' => (string) $request->input('address'), 'apartment' => (string) $request->input('apartment'), 'zip' => (string) $request->input('zip')];
+            $rx_dates = (array) $request->input('rx_date');
+            $rx_typed = collect((array) $request->input('rx_id'))->map(fn ($id, $key): array => ['rx_id' => (string) $id, 'rx_date' => (string) ($rx_dates[$key] ?? '')])
+                ->filter(fn (array $rx): bool => trim($rx['rx_id']) !== '')->values()->all();
+            $again = fn (string $alert) => $this->slipReview($pharmacy_id, $typed, floatval($request->input('copay')), $rx_typed, $alert);
+            foreach (['name' => "the patient's first name", 'last_name' => "the patient's last name", 'phone' => "the patient's phone", 'address' => 'the delivery address', 'zip' => 'the ZIP code'] as $field => $what) {
+                if (trim($typed[$field]) === '') {
+                    return $again("The order was not saved: enter $what.");
+                }
+            }
+            if ($rx_typed === []) {
+                return $again('The order was not saved: enter at least one RX number.');
+            }
+            if (! in_array((string) $request->input('delivery_time'), ['1', '2', '3', '4'], true) || ! DB::table('delivery_methods')->where('id', $request->input('delivery_method'))->exists()) {
+                return $again('The order was not saved: choose the delivery option and the delivery time.');
+            }
+            if (empty(app(\App\Actions\GeocodeAddress::class)->response($typed['address'])->results[0]->geometry->location)) {
+                return $again('The order was not saved: the address could not be found on the map. Check it and send again.');
+            }
             $user = DB::table('users')->where('phone', $request->input('phone'))->where('pharmacy_id', $pharmacy_id)->first();
             if(empty($user)) {
                 $src = '';
@@ -278,11 +257,9 @@ class ImportController extends Controller
             }
             $fridge = (empty($request->input('fridge')))?'0':$request->input('fridge');
             $special_instructions = (empty($request->input('special_instructions')))?NULL:addslashes($request->input('special_instructions'));
-            $rx_ids = $request->input('rx_id');
-            $rx_dates = $request->input('rx_date');
             $data=[];
-            foreach(array_keys($rx_ids) as $key){
-                $data[]=["order_id"=>$id_max,"rx_id"=>str_replace(" ",'',$rx_ids[$key]),"rx_date"=>$rx_dates[$key]];
+            foreach($rx_typed as $rx){
+                $data[]=["order_id"=>$id_max,"rx_id"=>str_replace(" ",'',$rx['rx_id']),"rx_date"=>$rx['rx_date'] === '' ? null : $rx['rx_date']];
             }
             Rx::query()->insert($data);
             if($request->input('delivery_time')=="1"){
@@ -303,6 +280,7 @@ class ImportController extends Controller
             }
             Order::query()->insert(['id'=>$id_max,'pharmacy_id' => $pharmacy_id, 'medic_id' => Auth::user()->id, 'driver_id'=>$driver_id, 'user_id' => $user->id, 'copay' => $copay, 'statuse_copay' => $statuse_copay, 'delivery_method_id' => $request->input('delivery_method'), 'special_instructions' => $special_instructions, 'count_bags' => $request->input('count_bags'), 'extra_charge_driver'=>floatval($request->input('extra_charge_driver')), 'type_driver' => $request->input('type_driver'), 'delivery_time_id' => $request->input('delivery_time'), 'delivery_time_range' => $delivery_time_range, 'delivery_date'=>$delivery_date, 'fridge' => $fridge]);
             DispatchZones::stampOrder($id_max);
+            app(\App\Actions\QuoteDelivery::class)->remember($id_max);
             Notifications::send_push($user->id,"QuikMedix","QuikMedix is greeting you! Your order #$id_max is ready to be shipped to this address: $user->address If the address is wrong, please contact ".\App\Support\Branding::supportContact()." as soon as possible");
             if($request->input('delivery_time')==3 || $request->input('delivery_time')==4) {
                 $pharmacy = DB::table('pharmacys')->where('id', $pharmacy_id)->first();
@@ -316,5 +294,26 @@ class ImportController extends Controller
         }
         // Nothing was sent to make an order from: back to the list without one.
         return redirect(isset($id_max) ? "orders/$pharmacy_id?added=$id_max" : "orders/$pharmacy_id");
+    }
+
+    /**
+     * The review screen of the delivery-slip import: what was read from the slip, or typed, for the person to check and send.
+     *
+     * @param  int|string  $pharmacy_id
+     * @param  array<string, string>  $patient
+     * @param  list<array{rx_date: string, rx_id: string}>  $rxs
+     */
+    private function slipReview($pharmacy_id, array $patient, float $copay, array $rxs, string $alert)
+    {
+        $user = new User;
+        foreach ($patient as $field => $value) {
+            $user->$field = $value;
+        }
+        $user->pharmacy_id = $pharmacy_id;
+        $time_ranges = ["9:00 AM","10:00 AM","11:00 AM","12:00 PM", "1:00 PM","2:00 PM","3:00 PM","4:00 PM","5:00 PM","6:00 PM","7:00 PM","8:00 PM","9:00 PM","10:00 PM","11:00 PM","12:00 AM"];
+
+        return view('import.step2', ['user' => $user, 'pharmacy' => DB::table('pharmacys')->where('pharmacys.id', $pharmacy_id)->first(), 'time_ranges' => $time_ranges,
+            'drivers' => DB::table('users')->where('role', 'driver')->where('pharmacy_id', $pharmacy_id)->get(), 'delivery_methods' => DB::table('delivery_methods')->get(),
+            'delivery_times' => DB::table('delivery_times')->get(), 'copay' => $copay, 'rxs' => $rxs, 'alert' => $alert, 'title' => 'Import Order', 'br1' => 'Import', 'br2' => 'Import Order']);
     }
 }

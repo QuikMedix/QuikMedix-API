@@ -167,6 +167,12 @@ audio {
                                     @endif
 									<b>Options:</b> {{$order->delivery_method}}<br>
 									<b>Time:</b> {{$order->delivery_time}}<br>
+									@if(! empty($deliveryFee->tariff))
+									<b>Delivery fee:</b> ${{ number_format((float) $deliveryFee->tariff, 2) }} <span class="text-muted">saved on the order</span><br>
+									@elseif(($deliveryFee->quote_fee ?? null) !== null)
+									<b>Delivery fee:</b> ${{ number_format((float) $deliveryFee->quote_fee, 2) }} <span class="text-muted">quoted</span><br>
+									@endif
+									@if(! empty($deliveryFee->quote_basis))<span class="text-muted small" id="quote-basis">{{ $deliveryFee->quote_basis }}</span><br>@endif
 									<b>Fridge:</b> {{($order->fridge>0)?'yes':'no'}}<br>
                                     @if($order->fridge>0)
                                     {{-- A fridge order: the driver's photo of the medication inside the portable fridge, for the pharmacy to see. --}}

@@ -975,3 +975,34 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: full suite 959 tests, 6656 assertions pass; 15 smoke scripts pass; `HubFilterTest` 6 tests of its own; five mutation checks failed as they should; chooser seen in headless Chrome at 1366 and 390 px with three hubs.
 - Commit status: commits on `feature/hub-filter`. Not pushed by the session.
 - Next action: owner to push, merge, deploy and migrate.
+
+## Session log — 2026-12-09: delivery prices by service and destination; the delivery-slip upload error
+
+- Goal: two messages from Mavlon, passed on by the owner. (1) A Super Admin edits delivery prices by service and destination; one calculation for the quote, the saved rate and billing; fix "Cost $NaN". (2) Upload Delivery Slip answered 500 at `/import/2/order` for a one-page PDF in QA Test Pharmacy 2.
+- Traced first, as asked:
+  - The quote on the order forms was worked out in the page's own script from the pharmacy's own price fields (`pharmacys.tariff*`) plus the ZIP area's price. A pharmacy with no prices of its own has those fields empty, so the script added to "not a number": that was "Cost $NaN". The script never read the tariff plan.
+  - The saved rate (`orders.tariff`) is written when an order is delivered, handed back at the pharmacy, or put on an invoice without one, by `CalculateOrderTariff`: the area price (which of the pharmacy's three area lists holds the address, else "far") plus the service markup, plus fridge and extra charge; a pharmacy's own numbers take the place of the plan's. The form and the saved rate were two different calculations.
+  - Billing sums `orders.tariff` and prices only the orders that have none; co-pays collected are taken off when `pharmacys.copay_bill` is 1.
+  - Tariff Plans (`PlanController`, `plans`) hold the area prices and markups; the pharmacy's own prices are the same nine fields on `pharmacys`. The tariff map draws the pharmacy's areas with area price plus markup.
+- Built (branch `feature/delivery-price-table`):
+  - `2026_12_10_000000_add_delivery_price_table`: `plans.price_table` (JSON), `price_table_active`, `price_table_by`, `price_table_at`; `orders.quote_fee`, `quote_zone`, `quote_miles`, `quote_key`, `quote_basis`. NEEDS `php artisan migrate --force`.
+  - `App\Support\PriceTable` (rows, columns, standard prices, `of`, `active`, `ownPrices`, `appliesTo`, `clean`), `App\Support\NycBoroughs` (the five county outlines from `database/data/ny_nj_dispatch_zones.geojson`, read from the file so a dispatch zone edit does not move a price), `App\Exceptions\PriceUnavailable`.
+  - `App\Actions\QuoteDelivery`: `quote()` for the forms, `forOrder()` for saving, `remember()` when an order is saved, `drivingMeters()` (HERE car route, remembered 30 days, failures not remembered). Banding compares metres with 50 x 1609.344, so no division or rounding sits between the measurement and the line. A quote on the order is held while pharmacy, address, plan, service, fridge and extra charge are unchanged.
+  - `CalculateOrderTariff::handle` goes through it; `legacy()` is the older calculation unchanged; `orNull()` for the delivery code, which leaves an unverifiable order without a price instead of $0. Billing collects such orders and does not make the invoice.
+  - `OrderQuoteController` (`POST /orders/{pharmacy_id}/quote`), `public/js/order-quote.js`, the Cost box on `orders/add`, `orders/edit`; the slip import's review screen says the fee comes when the order is saved. The order page shows the fee saved or quoted and what it was worked out from.
+  - Plan editor: the table, the switch, the pharmacies on the plan with the price in force and its source, and the acknowledgement before switching on while some keep their own prices. Tariff Plans list shows which plans use a table. Tariff map shows the prices in force.
+  - Upload Delivery Slip: `App\Actions\ReadDeliverySlip` reads the one known layout and reports anything else as not recognised; the handler then opens the review screen empty with a notice. The save step checks what was typed before saving anything.
+- Read as, for the owner and Mavlon to confirm:
+  - The table belongs to a tariff plan and is switched on per plan. To try it on QA Test Pharmacy 2 alone: a new plan with the table on, and that pharmacy moved to it.
+  - A pharmacy with area prices or service markups of its own keeps the older calculation whole; only its own fridge price goes with the table. The table reaches it when those fields are cleared on its page.
+  - After Hours orders and orders the pharmacy's own driver delivers are not in the table and keep the older price.
+  - Under the table the same-day minimum (fewer than five Same Day orders that day are charged as ASAP) is not applied: the fee quoted would otherwise change at the end of the day. It still applies to pharmacies priced the older way.
+  - The order's own "extra charge" is still added on top of the cell.
+  - An order whose fee cannot be worked out can still be saved; it shows as not priced and is priced when the missing piece is there. The invoice waits for it.
+  - "Driving distance" is the length of the car route HERE returns between the two places.
+- Found and left: the facility order forms have the same page-script price and were not changed. The tariff map's script was suspected of a missing comma and is fine; the line was only cut off when read.
+- Lesson recorded: a test that looked for `OrderQuote.start(` on the page passed while the call sat inside another field's change handler and never ran on load. The browser run found it. The test now counts the call and checks where it is.
+- Not verified: production; MySQL; HERE's real answers and its behaviour at the 50-mile line on real roads; the borough outlines within about a hundred metres of the city line; a real slip from the pharmacy system (the test's slip is rebuilt from what the reader expects); the production log for the 500.
+- Evidence: full suite 993 tests, 6936 assertions pass; 16 smoke scripts pass (`order-quote.js` 28 checks); `DeliveryPriceTableTest` 29 tests; `DeliverySlipImportTest` 5 tests, the reported case failing with 500 on the old handler; eight mutation checks failed as they should; order form driven in headless Chrome.
+- Commit status: commits on `feature/delivery-price-table`. Not pushed by the session.
+- Next action: owner to push, merge, deploy and migrate; then the activation steps given in the reply (new plan, QA Test Pharmacy 2 on it, one order through quote, delivery and invoice).

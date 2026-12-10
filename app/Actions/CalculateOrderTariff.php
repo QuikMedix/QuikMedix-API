@@ -2,7 +2,9 @@
 
 namespace App\Actions;
 
+use App\Exceptions\PriceUnavailable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Works out the delivery price of an order: the base price of the area the patient lives in
@@ -14,9 +16,41 @@ use Illuminate\Support\Facades\DB;
 class CalculateOrderTariff
 {
     /**
+     * The delivery price to save on an order. Where the pharmacy's plan prices by its table of
+     * destinations and services, that is the price quoted (QuoteDelivery); otherwise the older
+     * calculation below.
+     *
      * @param  object  $order  the orders row
+     *
+     * @throws PriceUnavailable when the address or the driving distance could not be verified
      */
     public function handle(object $order): float
+    {
+        return \App\Support\PriceTable::ready() ? app(QuoteDelivery::class)->forOrder($order) : $this->legacy($order);
+    }
+
+    /**
+     * The same, for the moment an order is delivered or handed back: when it cannot be priced
+     * now it is left without a price, and is priced when its invoice is made. It is not saved as $0.
+     */
+    public function orNull(object $order): ?float
+    {
+        try {
+            return $this->handle($order);
+        } catch (PriceUnavailable $problem) {
+            Log::warning('Order left without a delivery price for now.', ['order' => $order->id ?? null, 'missing' => $problem->missing]);
+
+            return null;
+        }
+    }
+
+    /**
+     * The plan's area price and, for QuikMedix drivers, the markup of the delivery window, the
+     * order's extra driver charge and the fridge surcharge. As it was before the price table.
+     *
+     * @param  object  $order  the orders row
+     */
+    public function legacy(object $order): float
     {
         $pharmacy=DB::table('pharmacys')->where('pharmacys.id',$order->pharmacy_id)->first();
         $pharmacy_plan=DB::table('plans')->where('plans.id',$pharmacy->plan_id)->first();

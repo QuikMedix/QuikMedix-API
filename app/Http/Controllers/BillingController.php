@@ -304,6 +304,7 @@ class BillingController extends Controller
                 $sum_amount = 0;
                 $sum_copay = 0;
                 $orders = $orders->get();
+                $unpriced = [];
                 foreach($orders as $order) {
                     if(!empty($order->tariff)) {
                         $sum_amount = $sum_amount+$order->tariff;
@@ -312,13 +313,26 @@ class BillingController extends Controller
                         }
                     } else {
                         $pharmacy=DB::table('pharmacys')->where('pharmacys.id',$order->pharmacy_id)->first();
-                        $tariff_res = app(CalculateOrderTariff::class)->handle($order);
+                        try {
+                            $tariff_res = app(CalculateOrderTariff::class)->handle($order);
+                        } catch (\App\Exceptions\PriceUnavailable $problem) {
+                            // An order that cannot be priced is not billed at $0 or at a guess: the invoice waits for it.
+                            $unpriced[] = "#{$order->id}: ".implode('; ', $problem->missing);
+                            continue;
+                        }
                         Order::query()->where('id', $order->id)->update(['tariff'=>$tariff_res]);
                         $sum_amount = $sum_amount+$tariff_res;
                         if(\App\Support\CopayStatus::isCollected($order->statuse_copay)){
                             $sum_copay = $sum_copay+floatval($order->copay);
                         }
                     }
+                }
+                if ($unpriced !== []) {
+                    $invoice = (object) ['date_from' => $request->input('date_from'), 'date_to' => $request->input('date_to')];
+                    $res_view = view('billing.invoice_form',['invoice'=>$invoice,'invoice_exclusions'=>$invoice_exclusions,'title'=>'Billing Invoice Add','br1'=>'Billings','br2'=>'Invoice Add',
+                        'alert'=>'The invoice was not made: '.count($unpriced).' delivered '.(count($unpriced) === 1 ? 'order has' : 'orders have').' no delivery price yet, because something it is priced from could not be verified. '.implode(' | ', array_slice($unpriced, 0, 10)).'. Make the invoice again once that is put right; nothing was billed.']);
+
+                    return $this->page(request(), $res_view);
                 }
                 if($pharmacy->copay_bill=='1') {
                     if((($sum_amount)-$sum_copay)<0) {

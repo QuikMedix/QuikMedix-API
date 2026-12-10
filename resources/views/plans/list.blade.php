@@ -30,6 +30,7 @@
                                                     <tr>
                                                         <th>Name</th>
                                                         <th>Tariff</th>
+                                                        <th>Price table</th>
                                                         <th data-priority="3">Action</th>
                                                     </tr>
                                                 </thead>
@@ -38,6 +39,7 @@
                                                     <tr>
                                                         <td>{{$plan->name}}</td>
                                                         <td>{{$plan->tariff}}</td>
+                                                        <td>@if(\App\Support\PriceTable::active($plan))<span class="badge badge-success">In use</span>@elseif(\App\Support\PriceTable::of($plan))<span class="badge badge-secondary">Saved, not in use</span>@else<span class="text-muted">—</span>@endif</td>
                                                         <td class="action"> 
                                                             <a href="/settings/plans/{{$plan->id}}/edit"><button class="btn btn-warning">Edit Plan</button></a>
                                                             <!--<form method="post" style="display: inline-block;">

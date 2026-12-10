@@ -39,6 +39,35 @@
                     
                     <!-- end page title -->
 
+                    @if($priceTable !== null || $ownPrices !== [])
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="card">
+                                <div class="card-body" id="price-table-in-force">
+                                    @if($priceTable !== null)
+                                    <h4 class="card-title">Delivery prices in force: the price table of plan {{ $pharmacy_plan->name }}</h4>
+                                    <p class="text-muted mb-2">A delivery by a QuikMedix driver costs the price below for its destination and service. The areas on the map no longer set that price; they still set the After Hours price and the price for the pharmacy's own driver.</p>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered mb-0" style="max-width: 760px;">
+                                            <thead><tr><th>Destination</th>@foreach(\App\Support\PriceTable::COLUMNS as $service)<th>{{ $service }}</th>@endforeach</tr></thead>
+                                            <tbody>
+                                                @foreach(\App\Support\PriceTable::ROWS as $row => $destination)
+                                                <tr><td>{{ $destination }}</td>@foreach(\App\Support\PriceTable::COLUMNS as $column => $service)<td>${{ number_format($priceTable[$row][$column], 2) }}</td>@endforeach</tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    @else
+                                    <h4 class="card-title">Delivery prices in force: {{ $pharmacy->name }}'s own prices</h4>
+                                    <p class="text-muted mb-0">Plan {{ $pharmacy_plan->name }} has a price table in use, but this pharmacy has prices of its own
+                                        ({{ collect($ownPrices)->map(fn ($amount, $field) => \App\Support\PriceTable::REPLACED[$field].' $'.number_format($amount, 2))->implode(', ') }}), so it keeps the area prices and markups shown on the map.
+                                        Clear them on the pharmacy's page to price it by the table.</p>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
                     <div class="row">
                         <div class="col-xl-12 col-sm-12">
                             <div class="card">

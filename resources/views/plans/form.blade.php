@@ -101,6 +101,68 @@
                                                 <input type="number" step="0.01" min="0" class="form-control" required name="tariff_area_more" value="{{$plan->tariff_area_more}}">
                                             </div>
                                         </div>
+                                        @if($priceTableReady)
+                                        <hr>
+                                        <h4 class="card-title" id="price-table">Delivery prices by service and destination (USD)</h4>
+                                        <p class="text-muted mb-2">Each price is the whole standard delivery fee for a QuikMedix driver: the area prices and the Next Day, Same Day and ASAP markups above are not added to it.
+                                            An address in Brooklyn, Queens, Manhattan, the Bronx or Staten Island is the first row whatever the mileage. Outside the city the driving distance from the pharmacy that hands over the package decides, and exactly 50 miles is still the middle row.
+                                            A refrigerated package still adds the fridge markup above, After Hours orders keep the area price and the After Hours markup, and co-pays are never part of the delivery fee.</p>
+                                        <div class="table-responsive">
+                                            <table class="table table-bordered mb-2" style="max-width: 820px;">
+                                                <thead><tr><th>Destination</th>@foreach(\App\Support\PriceTable::COLUMNS as $service)<th style="width: 150px;">{{ $service }}</th>@endforeach</tr></thead>
+                                                <tbody>
+                                                    @foreach(\App\Support\PriceTable::ROWS as $row => $destination)
+                                                    <tr>
+                                                        <td>{{ $destination }}</td>
+                                                        @foreach(\App\Support\PriceTable::COLUMNS as $column => $service)
+                                                        <td><div class="input-group"><div class="input-group-prepend"><span class="input-group-text">$</span></div><input type="number" step="0.01" min="0" max="9999.99" class="form-control" required name="price_table[{{ $row }}][{{ $column }}]" value="{{ number_format($priceTable[$row][$column], 2, '.', '') }}" aria-label="{{ $service }}, {{ $destination }}" @disabled(! $canPrice)></div></td>
+                                                        @endforeach
+                                                    </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        @unless($priceTableSaved)<p class="text-muted">These are the standard prices. They are not saved on this plan yet.</p>@endunless
+                                        <div class="form-check mb-2">
+                                            <input type="hidden" name="price_table_active" value="0" @disabled(! $canPrice)>
+                                            <input class="form-check-input" type="checkbox" id="price_table_active" name="price_table_active" value="1" @checked($priceTableActive) @disabled(! $canPrice)>
+                                            <label class="form-check-label font-weight-bold" for="price_table_active">Price the pharmacies on this plan by this table</label>
+                                            <span class="badge badge-{{ $priceTableActive ? 'success' : 'secondary' }} ml-2" id="price-table-state">{{ $priceTableActive ? 'In use' : 'Not in use' }}</span>
+                                        </div>
+                                        @unless($canPrice)<p class="text-muted">Only a Super Admin changes these prices.</p>@endunless
+
+                                        @if($planPharmacies->isNotEmpty())
+                                        <h5 class="mt-3">Pharmacies on this plan: the price in force for each, and where it comes from</h5>
+                                        <div class="table-responsive">
+                                            <table class="table table-striped mb-2" id="plan-pharmacies">
+                                                <thead><tr><th>Pharmacy</th><th>Priced by</th><th>Prices in force</th></tr></thead>
+                                                <tbody>
+                                                    @foreach($planPharmacies as $pharmacy)
+                                                    <tr data-pharmacy="{{ $pharmacy->id }}" data-priced-by="{{ $pharmacy->own === [] ? 'table' : 'own' }}">
+                                                        <td><a href="/pharmacys/edit/{{ $pharmacy->id }}">{{ $pharmacy->name }}</a></td>
+                                                        @if($pharmacy->own === [])
+                                                        <td><span class="badge badge-success">This table</span>@unless($priceTableActive) <span class="text-muted">once it is switched on</span>@endunless</td>
+                                                        <td>The nine prices above. Refrigerated: +${{ number_format($pharmacy->fridge['amount'], 2) }} <span class="text-muted">({{ $pharmacy->fridge['from'] === 'pharmacy' ? "the pharmacy's own" : 'plan' }})</span>.</td>
+                                                        @else
+                                                        <td><span class="badge badge-warning">Its own prices</span><div class="small text-muted">The table does not apply to it. Clear its own area prices and markups on the pharmacy's page to move it to the table.</div></td>
+                                                        <td>
+                                                            @foreach($pharmacy->pieces as $piece)<span class="d-inline-block mr-3">{{ $piece['label'] }}: <strong>${{ number_format($piece['amount'], 2) }}</strong> <span class="{{ $piece['from'] === 'pharmacy' ? 'text-danger' : 'text-muted' }}">({{ $piece['from'] === 'pharmacy' ? "pharmacy's own" : 'plan' }})</span></span>@endforeach
+                                                            <div class="small text-muted">A delivery costs the area price plus the markup of its service, as before.</div>
+                                                        </td>
+                                                        @endif
+                                                    </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        @if($canPrice && ! $priceTableActive && $planPharmacies->contains(fn ($pharmacy) => $pharmacy->own !== []))
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input" type="checkbox" id="conflicts_seen" name="conflicts_seen" value="1">
+                                            <label class="form-check-label" for="conflicts_seen">I have seen which pharmacies keep their own prices</label>
+                                        </div>
+                                        @endif
+                                        @endif
+                                        @endif
                                         <button type="submit" style="margin-top:10px;" class="btn btn-primary">Save</button>
                                     </form>
                                 </div>
