@@ -195,7 +195,7 @@ class ScanPackage
                     if($count+$count_added>=$order->count_bags) {
                         PackageTransition::query()->insert(['order_id'=>$order->id,'pharmacy_id'=>Auth::user()->pharmacy_id,'driver_id'=>$order->driver_id,'target'=>'in','bag'=>$bag]);
                         Order::query()->where('id',$order_id)->update(['statuse_id'=>10,'driver_id'=>null]);
-                        $tariff_res = app(CalculateOrderTariff::class)->handle($order);
+                        $tariff_res = app(CalculateOrderTariff::class)->orNull($order);
                         Order::query()->where('orders.id',$order_id)->update(['finish'=>date('Y-m-d H:i:s'),'tariff'=>$tariff_res]);
                         $route = DB::table('routes_priority')->where('driver_id', $driver_id)->where('order_id',$order->id)->where('type','pharmacy')->where('type_id',Auth::user()->pharmacy_id);
                         foreach($route->get() as $routes_priority) {
