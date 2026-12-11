@@ -30,7 +30,7 @@
 @if(! empty($notHome['requests']) && count($notHome['requests']) > 0)
     <div class="card" id="not-home-requests">
         <div class="card-body py-3">
-            <h5 class="card-title mb-2"><i class="mdi mdi-home-export-outline"></i> "I won't be home" from the customer</h5>
+            <h5 class="qm-section-title"><i class="mdi mdi-home-export-outline"></i> "I won't be home" from the customer</h5>
             <ul class="list-unstyled mb-0">
                 @foreach($notHome['requests'] as $request)
                     <li class="mb-1">

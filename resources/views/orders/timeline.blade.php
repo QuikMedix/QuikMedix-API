@@ -5,9 +5,11 @@
         <div class="card">
             <div class="card-body">
                 <h1>Delivery changes</h1>
+                {{-- The order page gives every table cell half the width; these three columns take their own. --}}
+                <style>#order-timeline { min-width: 560px; } #order-timeline th, #order-timeline td { width: auto; }</style>
                 <div class="table-responsive">
                     <table class="table table-striped" id="order-timeline">
-                        <thead><tr><th style="width: 170px;">Date/time</th><th style="width: 220px;">Who</th><th>What</th></tr></thead>
+                        <thead><tr><th style="width: 18%;">Date/time</th><th style="width: 22%;">Who</th><th style="width: 60%;">What</th></tr></thead>
                         <tbody>
                         @foreach($timeline as $event)
                             <tr>

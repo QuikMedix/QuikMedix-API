@@ -238,7 +238,7 @@
                                                     @if(\App\Actions\NotHome::ready())
                                                     <div class="mt-2" title="A customer who will not be home can ask in the app to have the order left at a spot they name and sign for">
                                                         <label for="unattended" class="form-label mb-0" style="font-size: 12px;">May be left unattended</label>
-                                                        <select name="unattended" id="unattended" class="form-select form-select-sm" style="width: 190px;">
+                                                        <select name="unattended" id="unattended" class="form-select form-select-sm" style="width: 100%; max-width: 190px;">
                                                             <option value="">By delivery option</option>
                                                             <option value="1">Yes, if the customer asks</option>
                                                             <option value="0">No, hand it to someone</option>
