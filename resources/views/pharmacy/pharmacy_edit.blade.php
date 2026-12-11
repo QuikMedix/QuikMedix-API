@@ -223,6 +223,13 @@
                                             <input class="form-check-input" type="checkbox" @if($pharmacy->bestrxFunc) checked @endif value="1" name="bestrxFunc" id="bestrxFunc">
                                             <label class="form-check-label" for="bestrxFunc">On/Off Function BestRx Dispensing Service</label>
                                         </div>
+                                        @if(\App\Support\OwnDriverTools::ready())
+                                        <div class="form-check mt-3 ml-3">
+                                            <input class="form-check-input" type="checkbox" @if($pharmacy->saas) checked @endif value="1" name="saas" id="saas">
+                                            <label class="form-check-label" for="saas">On/Off Software subscription (SaaS): own drivers</label>
+                                            <div class="small text-muted">On: the pharmacy's staff see Drivers, Process and Routes and manage deliveries with their own drivers. Off: those pages are hidden from them and refused.</div>
+                                        </div>
+                                        @endif
                                         <hr>
                                         @if($pharmacy->merchantFunc)
                                         <div class="form-group" style="margin-bottom: 0;">

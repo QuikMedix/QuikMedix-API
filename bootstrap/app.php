@@ -25,6 +25,7 @@ return Application::configure(basePath: $_ENV['APP_BASE_PATH'] ?? dirname(__DIR_
             'role' => \App\Http\Middleware\EnsureUserHasRole::class,
             'allowed' => \App\Http\Middleware\EnsureUserIsAllowed::class,
             'chat.viewer' => \App\Http\Middleware\EnsureChatViewer::class,
+            'own-drivers' => \App\Http\Middleware\EnsureOwnDriverTools::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

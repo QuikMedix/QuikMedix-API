@@ -74,6 +74,9 @@
                                                                         @else 
                                                                             <span class="badge badge-info float-right">Active</span>
                                                         @endif                                     
+                                                        @if(isset($subscribed[$pharmacy->id]))
+                                                            <span class="badge badge-secondary float-left" title="Software subscription: the pharmacy manages deliveries with its own drivers">SaaS</span>
+                                                        @endif
                                                         <div style="padding: 0 10px;"> <p class=" mt-4" style="margin-bottom: 0.4rem;font-weight: bold;background: #242424;color: #ffffff;border-radius: 5px;">{{$pharmacy->name}}</p>
                                                         <p class="text-muted" style="margin-bottom: 0.2rem;"><i class="mdi mdi-google-maps"></i> {{$pharmacy->address}}</p>
                                                         <p class="text-muted" style="margin-bottom: 0.2rem;"><i class="mdi mdi-phone-in-talk-outline"></i> {{$pharmacy->phone}}</p>

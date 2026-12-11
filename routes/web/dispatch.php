@@ -13,19 +13,20 @@ use Illuminate\Support\Facades\Route;
 
 // Route planning, the dispatch board, route templates and route offers. Loaded by routes/web.php for signed-in, active accounts.
 
-Route::get('/routes-list', [RoutePlanningController::class, 'orders'])->middleware('role:superadmin,admin,dispadmin,logist,medic');
+// For a pharmacy's staff the route pages are part of the software subscription (own-drivers).
+Route::get('/routes-list', [RoutePlanningController::class, 'orders'])->middleware(['role:superadmin,admin,dispadmin,logist,medic', 'own-drivers']);
 
-Route::get('/routes-drivers', [RoutePlanningController::class, 'drivers'])->middleware('role:superadmin,admin,dispadmin,logist,medic');
+Route::get('/routes-drivers', [RoutePlanningController::class, 'drivers'])->middleware(['role:superadmin,admin,dispadmin,logist,medic', 'own-drivers']);
 
 Route::get('/routes-pharmacys', [RoutePlanningController::class, 'pharmacies'])->middleware('role:superadmin,admin,dispadmin,logist');
 
-Route::get('/routes-list/show/{order_id}', [RoutePlanningController::class, 'showOrder']);
-Route::post('/routes-list/show/{order_id}', [RoutePlanningController::class, 'assignOrder']);
+Route::get('/routes-list/show/{order_id}', [RoutePlanningController::class, 'showOrder'])->middleware('own-drivers');
+Route::post('/routes-list/show/{order_id}', [RoutePlanningController::class, 'assignOrder'])->middleware('own-drivers');
 // The assign-a-driver map asks for each driver's name; the page had been calling an address that did not exist.
 Route::post('/users/get', [LexaAdminApiNoAuth::class, 'getUserInfo'])->middleware('role:superadmin,admin,dispadmin,logist,medic');
 
-Route::get('/routes-list/driver/{driver_id}', [RoutePlanningController::class, 'showDriver']);
-Route::post('/routes-list/driver/{driver_id}', [RoutePlanningController::class, 'updateDriver']);
+Route::get('/routes-list/driver/{driver_id}', [RoutePlanningController::class, 'showDriver'])->middleware('own-drivers');
+Route::post('/routes-list/driver/{driver_id}', [RoutePlanningController::class, 'updateDriver'])->middleware('own-drivers');
 
 Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::get('/dispatching', [DispatchingController::class, 'index']);
@@ -34,7 +35,7 @@ Route::middleware('role:superadmin,admin,dispadmin,logist')->group(function () {
     Route::post('/dispatching/show/{driver_id}', [DispatchingController::class, 'recalculateEta']);
 });
 
-Route::middleware('role:superadmin,admin,dispadmin,logist,medic')->group(function () {
+Route::middleware(['role:superadmin,admin,dispadmin,logist,medic', 'own-drivers'])->group(function () {
     Route::resource('route-templates', RouteTemplatesController::class)->only(['index', 'store', 'show', 'destroy']);
     Route::post('route-templates/{id}/items', [RouteTemplatesController::class, 'updateItems']);
     Route::post('route-templates/{id}/assign', [RouteTemplatesController::class, 'assignToDriver']);

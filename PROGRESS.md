@@ -1069,3 +1069,25 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `OrderSheetImportTest` 14 tests, 215 assertions; full suite 1027 tests, 7392 assertions, all passing; 24 mutations caught (two survived at first: another pharmacy's customer with the same phone, and checked rows sent to another pharmacy's address; tests added, both now caught); browser pages at 1366 and 390 px without overflow or script errors; smoke scripts pass.
 - Commit status: commit on `feature/order-sheet-import`. Not pushed by the session.
 - Next action: owner to push and merge; try it at QA Test Pharmacy 2 with a short file before a pharmacy uses it.
+
+## Session log — 2026-12-11: own-driver pages belong to the software subscription
+
+- Goal (owner's request): in the pharmacy portal, disable Drivers, Process, Routes, Dispatching and "Available drivers in your area"; they can be enabled for a pharmacy that uses QuikMedix as software (SaaS), paying a subscription to manage deliveries with its own drivers.
+- Intended behavior, recorded before building: a switch for each pharmacy, off by default; off hides the menu entries and the dashboard panel from that pharmacy's staff and refuses the pages; on gives them back; QuikMedix staff see no difference.
+- Found: the Dispatching entry in a pharmacy's menu has led to "Permission error" for as long as the access record goes back (`/dispatching` admits superadmin, admin, dispadmin and logist). The board works on QuikMedix's own dispatch (confirmation calls, return to the office). The dashboard panel showed a number picked at random from 1 to 7.
+- Built (branch `feature/own-driver-tools`):
+  - Migration `2026_12_12_000000_add_saas_to_pharmacys`: `pharmacys.saas`, default 0.
+  - `App\Support\OwnDriverTools` (`ready`, `of`, `allowedFor`, `subscribed`, `driversOnShift`, `REFUSAL`), `User::hasOwnDriverTools()`, middleware `own-drivers` (`EnsureOwnDriverTools`) on `/drivers/{pharmacy}/users*`, `/process/{pharmacy}*`, `/routes-list*`, `/routes-drivers`, `/route-templates*`. It holds back only the `medic` role of a pharmacy without the switch.
+  - Menu (`navbar.blade.php`): Drivers, Process and the Routes menu need the subscription for a pharmacy's staff; Dispatching is shown to QuikMedix staff only. Dashboard: the panel needs the subscription and shows the pharmacy's drivers on shift.
+  - Pharmacy edit form: the switch, saved by `PharmacyController::saveSubscription`, each change written to `action_log` (type `pharmacy subscription`). Pharmacies list: a "SaaS" mark.
+- Read as, for the owner to confirm:
+  - Off for every pharmacy after the migration, as asked ("disable"). A pharmacy that already manages its own drivers loses these pages until the switch is turned on for it.
+  - Any manager who can edit a pharmacy can turn it on; a pharmacy's staff cannot.
+  - Dispatching stays QuikMedix staff's. A dispatch board of a subscribed pharmacy's own drivers would be new work.
+  - The order forms still offer "Pharmacy driver" to every pharmacy; the hand-over page for QuikMedix drivers and the Calendar stay open to every pharmacy.
+  - The subscription fee is not billed by the system; the switch is set by hand.
+- Tests changed with it: `NoServerErrorsTest` and `WebAccessMatrixTest` give their pharmacies the subscription, so they keep visiting these pages as a pharmacy's staff.
+- Not verified: against the production database (which pharmacies have their own drivers today is not known to the session); Pint and Larastan are not installed in the session's workspace.
+- Evidence: `OwnDriverToolsTest` 7 tests, 114 assertions; full suite 1034 tests, 7506 assertions, all passing (`LegacySchemaBaselineTest` now lists `pharmacys.saas` among the columns added since the baseline); 18 mutations caught; browser pages at 1366 and 390 px; the pharmacy menu without the subscription fits the bar at 1366 px.
+- Commit status: commit on `feature/own-driver-tools`. Not pushed by the session.
+- Next action: owner to push, merge, run the migration, then turn the switch on for each pharmacy that pays for the software.
