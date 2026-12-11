@@ -1006,3 +1006,27 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: full suite 993 tests, 6936 assertions pass; 16 smoke scripts pass (`order-quote.js` 28 checks); `DeliveryPriceTableTest` 29 tests; `DeliverySlipImportTest` 5 tests, the reported case failing with 500 on the old handler; eight mutation checks failed as they should; order form driven in headless Chrome.
 - Commit status: commits on `feature/delivery-price-table`. Not pushed by the session.
 - Next action: owner to push, merge, deploy and migrate; then the activation steps given in the reply (new plan, QA Test Pharmacy 2 on it, one order through quote, delivery and invoice).
+
+## Session log — 2026-12-10: ID check at the door
+
+- Goal: a pharmacy asked that an order which needs ID verification has the customer's ID scanned to verify it, and a picture taken of the front.
+- Built (API branch `feature/customer-id-check`, from `main` after PR #63):
+  - `2026_12_11_000000_add_customer_id_check_to_orders`: `orders.id_check`, `id_check_at`, `id_check_by`, `id_check_name`, `id_check_expires`, `id_photo`, `id_photo_at`. NEEDS `php artisan migrate --force`.
+  - `App\Actions\CustomerIdCheck`: `ready`, `state`, `blocker`, `ask`, `scan`, `photo`, `of`, `forDriver`. The scan reads the AAMVA barcode with the reader already used for drivers' licenses (`DriverLicenseBarcode`), refuses an expired ID and one not in the customer's name, and keeps the name and the expiry only. The photo goes to the private disk (`storage/app/customer-ids/<order>-<32 random>.jpg`), a new one replacing the old.
+  - `POST /api/orders/id_check` {order_id, barcode}, `POST /api/orders/id_photo` {order_id, image} (`Api\CustomerIdController`), drivers only, the order on the driver's route, marked for the check and still open.
+  - The delivery is refused with 409 and what is missing in `drop_offHandler`, `signatureHandler` and `update_status` to Delivered until scan and photo are both there.
+  - `/api/routes`: each order of a stop carries `id_check` (1/0), `id_check_scanned`, `id_photo_taken`, `id_check_done`; `id_photo` and `id_check_by` are taken off.
+  - Web: an "ID check" switch on `orders/add` and `orders/edit`; the order's page shows the state, the name on the ID, the expiry, who and when, and the picture. `GET /orders/{pharmacy_id}/id-photo/{order_id}` (`CustomerIdPhotoController`) serves it with `no-store` to the pharmacy's own staff and to superadmin, admin, dispatch admin.
+  - Driver iOS app (edited in place, not a git repo): `QuikMedix/DriverCustomerId.swift` (`CustomerIdState`, `ServerService.sendCustomerIdScan/sendCustomerIdPhoto`, `CustomerIdPhotoTaker`), `Order.id_check`, `id_check_scanned`, `id_photo_taken`, the ID card and the switched-off proof buttons in `RouteCustomerViewController`, project entries `51AF0009…/51AF000A…` (next free `51AF000B…/000C…`), a README paragraph.
+- Read as, for the owner and the pharmacy to confirm:
+  - The pharmacy marks the order itself, with a switch on the order form. Orders that arrive from a pharmacy system's integration are not marked by it.
+  - "Verify" means: a valid, unexpired ID whose name is the customer's. An ID in another name is refused, so a relative cannot receive such an order; the driver messages dispatch.
+  - Both steps are enforced: without the scan and the picture the delivery cannot be completed.
+  - An ID without a barcode (a passport) cannot be scanned, and so cannot pass.
+  - Who sees the picture: the order's pharmacy and QuikMedix managers. Dispatchers and drivers do not.
+  - Kept: the name on the ID, its expiry, the time, the driver, and the picture. Not kept: the ID's number, address, date of birth. No age check is made.
+- Open for the owner: how long the picture of an ID should be kept; nothing deletes it now. Whether a dispatcher should be able to let an order through when the ID cannot be scanned.
+- Not verified: a real ID under the phone's camera; the upload from the phone; the screens on the phone (the build started, nothing was tapped); MySQL; production.
+- Evidence: full suite 1005 tests, 7117 assertions pass; `CustomerIdCheckTest` 6 tests of its own; six mutation checks failed as they should; Xcode status "Running QuikMedixDriver" after the change.
+- Commit status: commits on `feature/customer-id-check`. Not pushed by the session.
+- Next action: owner to push, merge, deploy and migrate; install the new driver build; mark a test order, and try it with a real ID at a test stop.

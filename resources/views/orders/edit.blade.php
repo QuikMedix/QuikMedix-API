@@ -184,6 +184,15 @@
                                                         <input type="checkbox" class="form-check-input" value="1" name="fridge" id="fridge" {{ ($order->fridge>0)?'checked':'' }}>
                                                     </div>
                                                 </div>
+                                                @if(\App\Actions\CustomerIdCheck::ready())
+                                                <div class="col-sm-12 d-flex order-last mt-2" title="The driver scans the customer's ID and takes a picture of the front of it before handing the order over">
+                                                    <label for="id_check" class="col-form-label">ID check</label>
+                                                    <div class="form-check form-switch form-switch-md ml-4" dir="ltr">
+                                                        <input type="hidden" name="id_check" value="0">
+                                                        <input type="checkbox" class="form-check-input" value="1" name="id_check" id="id_check" @checked((\App\Actions\CustomerIdCheck::of((int) $order->id)->id_check ?? 0) == 1)>
+                                                    </div>
+                                                </div>
+                                                @endif
                                                 <div class="col-sm-7 d-flex">
                                                     <label for="example-text-input" class="col-form-label w-100">Count bags</label>
                                                     <input type="number" min="1" max="10" name="count_bags" class="form-control ml-4" value="{{ $order->count_bags }}">

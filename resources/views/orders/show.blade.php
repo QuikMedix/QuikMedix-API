@@ -194,6 +194,35 @@ audio {
                                     </div>
                                     @endif
                                     @endif
+                                    @if(($idCheck->id_check ?? 0) == 1)
+                                    <div id="id-check" style="margin: 6px 0 10px;">
+                                        <b>ID check:</b>
+                                        @if(! empty($idCheck->id_check_at) && ! empty($idCheck->id_photo))
+                                        <span class="badge badge-success">Verified</span>
+                                        @elseif(! empty($idCheck->id_check_at) || ! empty($idCheck->id_photo))
+                                        <span class="badge badge-warning">Not finished</span>
+                                        @else
+                                        <span class="badge badge-danger">Required</span>
+                                        <small class="text-muted">At the door the driver scans the customer's ID and takes a picture of the front of it. The order cannot be handed over without both.</small>
+                                        @endif
+                                        @if(! empty($idCheck->id_check_at))
+                                        <div>ID scanned: in the name of <b>{{ $idCheck->id_check_name }}</b>@if($idCheck->id_check_expires), valid until {{ \Illuminate\Support\Carbon::parse($idCheck->id_check_expires)->format('M j, Y') }}@endif.
+                                            Checked by {{ trim($idCheck->driver_name.' '.$idCheck->driver_last_name) ?: 'the driver' }}, {{ \Illuminate\Support\Carbon::parse($idCheck->id_check_at)->format('M j, Y g:i A') }}.</div>
+                                        @elseif(! empty($idCheck->id_photo))
+                                        <div class="text-muted">The ID's barcode has not been scanned yet.</div>
+                                        @endif
+                                        @if(! empty($idCheck->id_photo))
+                                        @if(\App\Http\Controllers\CustomerIdPhotoController::maySee(Auth::user(), $idCheck->pharmacy_id))
+                                        <div>Front of the ID, photographed {{ \Illuminate\Support\Carbon::parse($idCheck->id_photo_at)->format('M j, Y g:i A') }}:</div>
+                                        <a href="/orders/{{ $idCheck->pharmacy_id }}/id-photo/{{ $order->id }}" target="_blank" rel="noopener"><img src="/orders/{{ $idCheck->pharmacy_id }}/id-photo/{{ $order->id }}" alt="Front of the customer's ID" style="max-width: 260px; max-height: 180px; border: 1px solid #ccc; border-radius: 4px;"></a>
+                                        @else
+                                        <div class="text-muted">A picture of the front of the ID is on file. It is shown to the pharmacy's staff and to QuikMedix managers.</div>
+                                        @endif
+                                        @elseif(! empty($idCheck->id_check_at))
+                                        <div class="text-muted">The picture of the front of the ID has not been taken yet.</div>
+                                        @endif
+                                    </div>
+                                    @endif
                                     @if((Auth::user()->hasRole('medic') || (Auth::user()->hasAnyRole('superadmin', 'admin'))) && ($order->statuse_id==4))
                                     <b>Customer rating:</b> <div class="rating">
                                     @if(empty($order->rating))

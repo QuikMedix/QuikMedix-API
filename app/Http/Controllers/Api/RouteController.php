@@ -102,6 +102,7 @@ class RouteController extends Controller
                     $routes[$key]->order->count_scanned=PackageTransition::query()->where('order_id',$order->id)->where('user_id',$value->type_id)->where('driver_id',Auth::user()->id)->count();
                     // What the patient asked of the driver, such as where to leave the order.
                     $routes[$key]->order->customer_note=\App\Support\DeliveryProgress::patientNote($order->id);
+                    \App\Actions\CustomerIdCheck::forDriver($routes[$key]->order);
                     // A patient with several orders on the route is one stop. "order" above is the first of them;
                     // "orders" is every one, each with its own bags, co-pay and notes, so each is handed over on its own.
                     $routes[$key]->orders = DB::table('orders')->whereIn('id', explode(',', (string) $value->order_id))->orderBy('id')->get()
@@ -114,7 +115,8 @@ class RouteController extends Controller
                             $each->count_scanned = PackageTransition::query()->where('order_id', $each->id)->where('user_id', $value->type_id)->where('driver_id', Auth::user()->id)->count();
                             $each->customer_note = \App\Support\DeliveryProgress::patientNote($each->id);
 
-                            return $each;
+                            // Whether the customer's ID has to be checked at the door, and how far that is.
+                            return \App\Actions\CustomerIdCheck::forDriver($each);
                         })->all();
                 }
                 if($value->type=='office') {

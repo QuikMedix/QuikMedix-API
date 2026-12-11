@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-09",
+  "last_updated": "2026-12-10",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1243,6 +1243,22 @@
         "2026-12-09 DeliveryPriceTableTest: 29 tests, 228 assertions pass. Full suite 993 tests, 6936 assertions pass. tests/smoke/order-quote.js: 28 checks; 16 smoke scripts pass. Mutation check: eight rules broken one at a time (50 miles in the upper band, rounded miles compared, borough check skipped, quoted fee not held, fridge dropped, a failed distance as zero miles, distance not remembered) each failed a test. The browser run found the Cost box started only inside another handler on the add form; fixed and re-run."
       ],
       "notes": "Needs migration 2026_12_10_000000_add_delivery_price_table (plans.price_table*, orders.quote_*). Until it runs everything is priced as before. No plan uses the table until a Super Admin switches it on. The map service was faked in tests; HERE's real answers, MySQL and production were not exercised. The borough outlines are the Census 1:500,000 county boundaries the application ships: an address within about a hundred metres of the city line can fall on the wrong side. Under the table the same-day minimum does not turn a Same Day order into the ASAP price. Orders made by the web order form and the slip import are quoted when saved; orders made elsewhere are priced at delivery. Facility order forms were not changed."
+    },
+    {
+      "id": "customer-id-check",
+      "priority": 63,
+      "area": "delivery",
+      "title": "An order marked \"ID check\" is handed over only after the driver scanned the customer's ID and photographed its front",
+      "user_visible_behavior": "The pharmacy switches \"ID check\" on when adding or editing an order. At that stop the driver's app shows an ID check required card: Scan customer's ID reads the barcode on the back of a driver's license or ID card, and the server accepts it only when the ID is not expired and is in the customer's name; Take ID picture photographs the front. Until both are done the app's delivery photo and signature buttons are off and the server refuses to complete the delivery (signature, door photo, or a bare delivered status) with what is still missing. The order's page shows Required, Not finished or Verified, the name on the ID, its expiry, who checked it and when, and the picture. The picture is kept outside the public folder and is served only to the staff of the order's pharmacy and to QuikMedix managers (superadmin, admin, dispatch admin); dispatchers, drivers and other pharmacies are refused. Of the scan only the name and the expiry date are kept: not the ID's number, address or date of birth.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (CustomerIdCheckTest): the delivery refused by signature, door photo and status until scan and photo are both done, the order beside it unaffected; photo first then scan; a second photo replacing the first file; not an ID barcode, another person's ID, an expired ID, an ID expiring today; another driver, an order without the check, a closed order, a non-driver, a non-image; the driver's route carrying the state and not the file's place; the switch on both order forms; the order's page in each state; who may and may not open the picture; nothing but the name and expiry kept; before the migration.",
+        "Driver iOS app: built and launched from Xcode on the owner's phone (status \"Running QuikMedixDriver\"). The new screens were not exercised."
+      ],
+      "evidence": [
+        "2026-12-10 CustomerIdCheckTest: 6 tests of its own pass (181 assertions with the inherited ones). Full suite: 1005 tests, 7117 assertions pass. Mutation check: six rules broken one at a time (anybody's ID accepted, an expired ID accepted, the photo not required, delivery not blocked, another pharmacy seeing the photo, dispatchers and drivers seeing it) each failed a test. Xcode: the driver app compiled with DriverCustomerId.swift and started on the phone."
+      ],
+      "notes": "Needs migration 2026_12_11_000000_add_customer_id_check_to_orders. Until it runs no order asks for an ID and the switch is not shown. Drivers need the new app build: an older build has no ID buttons, so an order marked ID check could not be completed by it. Only IDs with an AAMVA barcode (US and Canadian licenses and ID cards) can be scanned; a passport cannot. Not verified: a real ID under the phone's camera, the photo upload from the phone, MySQL, production. The picture is kept until someone deletes it; no retention period was asked for."
     }
   ]
 }
