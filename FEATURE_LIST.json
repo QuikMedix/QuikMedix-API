@@ -1289,7 +1289,8 @@
         "Headless Chrome, 1366 and 390 px: the upload, check, result and refused pages and the Orders page with the new button; no sideways overflow, no script errors; the button is on /orders/{pharmacy} and not on /orders."
       ],
       "evidence": [
-        "2026-12-11 OrderSheetImportTest 14 tests, 215 assertions pass; full suite 1027 tests, 7392 assertions pass; access matrix regenerated with the four new routes (managers and the pharmacy's own staff)."
+        "2026-12-11 OrderSheetImportTest 14 tests, 215 assertions pass; full suite 1027 tests, 7392 assertions pass; access matrix regenerated with the four new routes (managers and the pharmacy's own staff).",
+        "2026-12-11 The Import Spreadsheet button was not drawn in a browser that kept the page script from before it (the script's typed version had not changed). The script's address now follows its content (App\\Support\\Assets), and the Upload Delivery Slip panel links to the import. OrderSheetImportTest 15 tests, 225 assertions; full suite 1068 tests, 8246 assertions pass."
       ],
       "notes": "No migration and no new package: .xlsx is read with PHP's zip and XML readers (a server without the zip extension says to upload CSV). Up to 300 rows and 5 MB a file. Checked rows wait in storage/app/order-imports under a random name until Create, for a day at most. Facility orders, a driver and a delivery window are not in the sheet; the order form is for those. Pint and Larastan are not installed in the session's workspace and were not run. Not tried with a file saved by Microsoft Excel itself, nor against the real map service."
     },

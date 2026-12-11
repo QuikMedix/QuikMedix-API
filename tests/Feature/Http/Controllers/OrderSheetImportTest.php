@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers;
 use App\Exceptions\UnreadableSheet;
 use App\Http\Controllers\OrderSheetImportController;
 use App\Models\User;
+use App\Support\Assets;
 use App\Support\SheetReader;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -163,6 +164,37 @@ class OrderSheetImportTest extends TestCase
         // Uploaded as it is, it says it has no rows; nothing breaks.
         $this->check(new UploadedFile($path, 'QuikMedix-order-import.xlsx', null, null, true))->assertOk()->assertSee('has the column headings and no rows under them');
         unlink($path);
+    }
+
+    public function test_the_orders_page_leads_to_the_import_from_the_slip_panel_and_from_a_script_no_browser_keeps_stale(): void
+    {
+        $page = $this->as(7)->get('/orders/2')->assertOk();
+        // Who opens Upload Delivery Slip looking for Excel finds the way there, written by the page itself.
+        $page->assertSeeInOrder(['id="offcanvasRight"', 'Drop PDF file here or click to upload.', 'Many orders from Excel', 'id="import-sheet-link" href="http://localhost/orders/2/import"'], false);
+        // The button beside it is added by a script. Its address follows what is in the file, so a browser
+        // that kept the script from before the button asks for it again.
+        $script = public_path('js/pages/table-responsive.init.js');
+        $this->assertStringContainsString('id="import-orders-button"', (string) file_get_contents($script));
+        $page->assertSee('/js/pages/table-responsive.init.js?v='.substr((string) md5_file($script), 0, 10).'"', false)->assertDontSee('page-routes-2');
+
+        $folder = sys_get_temp_dir().'/qm-assets-'.uniqid();
+        mkdir($folder);
+        file_put_contents("$folder/a.js", 'one');
+        file_put_contents("$folder/b.js", 'two');
+        file_put_contents("$folder/c.js", 'one');
+        $real = public_path();
+        $this->app->usePublicPath($folder);
+        try {
+            [$a, $b, $c, $none] = [Assets::versioned('/a.js'), Assets::versioned('/b.js'), Assets::versioned('/c.js'), Assets::versioned('/none.js')];
+        } finally {
+            $this->app->usePublicPath($real);
+            array_map('unlink', glob("$folder/*") ?: []);
+            rmdir($folder);
+        }
+        $this->assertMatchesRegularExpression('#^http://localhost/a\.js\?v=[0-9a-f]{10}$#', $a);
+        $this->assertNotSame(substr($a, -10), substr($b, -10));
+        $this->assertSame(substr($a, -10), substr($c, -10));
+        $this->assertSame('http://localhost/none.js?v=0', $none);
     }
 
     public function test_a_workbook_saved_by_a_spreadsheet_program_is_read_with_its_numbers_and_dates(): void

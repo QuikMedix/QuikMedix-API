@@ -263,7 +263,7 @@
             <script src="{{ URL::asset('/libs/rwd-table/rwd-table.min.js')}}"></script>
 
             <!-- Init js -->
-            <script src="{{ URL::asset('/js/pages/table-responsive.init.js?v=page-routes-2')}}"></script>
+            <script src="{{ \App\Support\Assets::versioned('/js/pages/table-responsive.init.js') }}"></script>
             <script>
                 $(document).ready(function(){
                     @if(Auth::user()->hasRole('medic'))

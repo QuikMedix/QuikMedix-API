@@ -1136,3 +1136,16 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `NotHomeTest` 21 tests (15 of its own), 431 assertions; full suite 1067 tests, 8236 assertions, all passing; 41 mutations caught; the approval block, the request list, the timeline and the form field opened in headless Chrome at 1366 and 390 px without overflow (found and fixed there: the timeline's columns took the page's 50% cell width; the form field pushed its neighbours off a phone screen); smoke scripts pass; Xcode: "Running QuikMedixDriver" and "Running QuikMedixPatient" after the changes.
 - Commit status: commits on `feature/not-home`. Not pushed by the session.
 - Next action: owner to push, merge, run the migration; then try it at QA Test Pharmacy 2 with a test customer: one order left at a spot with a co-pay approved, one rescheduled while the driver carries it.
+
+## Session log — 2026-12-11: the Import Spreadsheet button did not show
+
+- Report (owner): "bulk upload only shows the pdf, there is Excel?", with a picture of the Upload Delivery Slip panel.
+- Cause: the spreadsheet import (PR #66) is its own page, reached by an Import Spreadsheet button beside Upload Delivery Slip. That button is added by `public/js/pages/table-responsive.init.js`, which 22 pages load as `...init.js?v=page-routes-2`. The script changed in PR #66 and the version typed in the pages did not, so a browser that had the script from before went on using it and never drew the button. The session's mistake. The panel itself only ever took a PDF and said nothing of the other page.
+- Built (branch `fix/import-spreadsheet-button`):
+  - `App\Support\Assets::versioned()`: a public file's address with a version taken from what is in the file. The 22 pages load the script through it, so the address changes whenever the script does.
+  - Upload Delivery Slip panel: a "Many orders from Excel" section with an Import Spreadsheet link, written by the page itself.
+- Not changed: the all-orders page of QuikMedix staff (`/orders`) has no Import Spreadsheet button, because an import belongs to one pharmacy; it is on each pharmacy's own Orders page.
+- Evidence: `OrderSheetImportTest` 15 tests, 225 assertions (one new: the panel's link, the script's address following the file, the button in the script); 6 mutations caught; full suite 1068 tests, 8246 assertions, all passing; the Orders page opened in headless Chrome at 1366 and 390 px: the button and the panel's link both lead to `/orders/2/import`.
+- Not verified: on production with the owner's browser. Other scripts with a typed version were not looked at.
+- Commit status: commit on `fix/import-spreadsheet-button`. Not pushed by the session.
+- Next action: owner to push and merge (no migration). Until then a hard reload of the Orders page (Cmd+Shift+R) shows the button, and `/orders/{pharmacy}/import` opens the page directly.
