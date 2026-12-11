@@ -145,6 +145,11 @@
                     </div>
                     <form method="post" enctype="multipart/form-data">
                         @csrf
+                        @if(! empty($slipWord))
+                        {{-- The uploaded slip waits for this order: it is kept with it and given back signed after delivery. --}}
+                        <input type="hidden" name="slip_word" value="{{ $slipWord }}">
+                        <input type="hidden" name="slip_name" value="{{ $slipName }}">
+                        @endif
                     <div class="row">
                         <div class="col-8">
                             <div class="card">

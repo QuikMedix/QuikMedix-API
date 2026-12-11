@@ -1309,6 +1309,23 @@
         "2026-12-11 OwnDriverToolsTest 7 tests, 114 assertions pass; full suite 1034 tests, 7506 assertions pass; the access matrix is unchanged (its pharmacies are subscribed, so it keeps recording the answer by role)."
       ],
       "notes": "Migration 2026_12_12_000000_add_saas_to_pharmacys (pharmacys.saas, default 0): after it runs, every pharmacy is without the subscription until it is turned on at Pharmacies > edit. Dispatching: the board has always refused a pharmacy's staff (role check on /dispatching); the menu entry they saw led to \"Permission error\". It is now hidden from them with or without the subscription; a board for a subscribed pharmacy's own drivers is not built. Not changed: the \"Pharmacy driver\" choice on the order forms, the Calendar entry, the drivers' mobile app and API, and billing of the subscription fee itself."
+    },
+    {
+      "id": "signed-delivery-slip",
+      "priority": 67,
+      "area": "orders",
+      "title": "The pharmacy's delivery slip is read, kept with its order and given back signed",
+      "user_visible_behavior": "Upload Delivery Slip reads the slip the pharmacy system prints (patient as LAST, FIRST; address; Ph#/Cell#; the table under Date Filled, Rx#, Rf#; Total Pat. Amt) and fills the review screen. The uploaded PDF is kept with the order it makes, in private storage. On the order's page the pharmacy downloads the slip as uploaded, and once the order is delivered the same file with the receiver's name, the date and time, the signature taken at the door and the driver written beside the slip's own labels. The Upload Delivery Slip panel also gives all signed slips of a day in one zip file.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (SignedDeliverySlipTest, 12; DeliverySlipImportTest, 5): the reported file is read; the same slip saved with packed objects and one printed by a browser are read; the slip waits for its order and is kept with it, only for the person who uploaded it; as uploaded before delivery and signed after, the original bytes unchanged in front; each value on its label's line over the ruled line; the signature a picture on its line; who signed; no signature; a long name made to fit; a browser's scaled page; a file with an index object; a slip without labels; underscores for lines; a file stamped twice; a file that cannot be written on; who may download; the day's zip; the pages' links; before the migration.",
+        "Signed files checked with qpdf --check (in the tests where qpdf is installed), read back with poppler and pikepdf, and looked at as pictures: the reported slip, a Chrome print, a LibreOffice export, object streams, linearized, pdftk.",
+        "Mutation: 30 rules broken one at a time; 29 caught; the one left is a second guard on \"delivered\" that the first already covers."
+      ],
+      "evidence": [
+        "2026-12-11 SignedDeliverySlipTest 12 tests, 299 assertions; full suite 1046 tests, 7805 assertions pass; access matrix has the two new routes for managers and the pharmacy's own staff."
+      ],
+      "notes": "Cause of the report: the PDF reader (smalot/pdfparser 0.18.2) reads one item past the end of its list on this slip, PHP reports a warning, and the application turns warnings into errors; the reader's warnings are now set aside while it reads. The reader also went by fixed positions in the file, which this slip does not share; it now goes by the slip's words. The patient's name was put first-name-last; the slip prints LAST, FIRST and is read so. Migration 2026_12_13_000000_add_delivery_slip_to_orders (orders.slip_file, slip_name). No new package: the signature is added to the PDF as an incremental update written by App\\Support\\PdfStamper. The file given is a QA recreation of the slip made with ReportLab; a slip straight from the pharmacy system has not been tried. Only orders made from an uploaded slip after this change have one to sign."
     }
   ]
 }

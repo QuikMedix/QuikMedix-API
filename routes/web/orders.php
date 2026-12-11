@@ -44,6 +44,9 @@ Route::post('/orders/{pharmacy_id}/exceptions/{order_id}/{exception_id}/reject',
 Route::post('/orders/{pharmacy_id}/show/{order_id}', [OrderController::class, 'handleShowAction']);
 Route::post('/orders/{pharmacy_id}/quote', \App\Http\Controllers\OrderQuoteController::class)->whereNumber('pharmacy_id');
 Route::get('/orders/{pharmacy_id}/id-photo/{order_id}', \App\Http\Controllers\CustomerIdPhotoController::class)->whereNumber(['pharmacy_id', 'order_id']);
+// The delivery slip a pharmacy uploaded: as uploaded, and with the signature on it once the order is delivered.
+Route::get('/orders/{pharmacy_id}/slip/{order_id}', [\App\Http\Controllers\DeliverySlipController::class, 'show'])->whereNumber(['pharmacy_id', 'order_id'])->name('orders.slip');
+Route::get('/orders/{pharmacy_id}/slips', [\App\Http\Controllers\DeliverySlipController::class, 'day'])->whereNumber('pharmacy_id')->name('orders.slips');
 // Many orders from one spreadsheet: upload, check every row, then create.
 Route::get('/orders/{pharmacy_id}/import', [OrderSheetImportController::class, 'form'])->whereNumber('pharmacy_id')->name('orders.import');
 Route::post('/orders/{pharmacy_id}/import', [OrderSheetImportController::class, 'check'])->whereNumber('pharmacy_id')->name('orders.import.check');

@@ -327,6 +327,16 @@
         "no permission": "hub",
         "blocked account": "blocked"
     },
+    "GET /orders/1/slip/1": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "GET /orders/1/slips": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "GET /orders/1/statistic": {
         "login": "guest",
         "no permission": "logist sale driver user facility hub",
