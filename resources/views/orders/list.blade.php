@@ -600,6 +600,13 @@
                             <button type="button" onclick="$('#my-dropzone').submit()" class="btn btn-primary waves-effect waves-light">Send Files
                             </button>
                         </div>
+                        @if(! empty($pharmacy_id) && \Illuminate\Support\Facades\Route::has('orders.import'))
+                        <hr>
+                        {{-- A slip is one order from a PDF. Many orders from Excel are on their own page; who looks for them here is sent there. --}}
+                        <h5>Many orders from Excel</h5>
+                        <p class="text-muted small">This box takes one delivery slip as a PDF. To create many orders at once, upload a spreadsheet (.xlsx or .csv) with one delivery on each row.</p>
+                        <a class="btn btn-secondary waves-effect waves-light" id="import-sheet-link" href="{{ route('orders.import', $pharmacy_id) }}"><i class="mdi mdi-file-excel"></i> Import Spreadsheet</a>
+                        @endif
                         @if(\App\Support\DeliverySlips::ready() && ! empty($pharmacy_id))
                         <hr>
                         {{-- The uploaded slips of a day's delivered orders, each with its signature on it, in one file. --}}
@@ -619,7 +626,7 @@
 <script src="{{ URL::asset('/libs/rwd-table/rwd-table.min.js')}}"></script>
 
 <!-- Init js -->
-<script src="{{ URL::asset('/js/pages/table-responsive.init.js?v=page-routes-2')}}"></script>
+<script src="{{ \App\Support\Assets::versioned('/js/pages/table-responsive.init.js') }}"></script>
 <script>
     $(function() {
         $(".select2").selectize()
