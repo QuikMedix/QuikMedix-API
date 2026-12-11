@@ -124,7 +124,7 @@ class HubCheckout
             if (count($received[$orderId]) < $bags) {
                 return [200, ['result' => 'bag', 'order_id' => $orderId, 'bags' => $bags, 'scanned_bags' => count($received[$orderId]), 'message' => "Bag $bag of package #$orderId received: ".count($received[$orderId])." of $bags."]];
             }
-            self::handIn($driverId, $orderId);
+            self::handIn($driverId, $orderId, $staff);
 
             return [200, ['result' => 'received', 'order_id' => $orderId, 'bags' => $bags, 'scanned_bags' => $bags, 'message' => "Package #$orderId received at the hub."]];
         });
@@ -302,9 +302,11 @@ class HubCheckout
      * The package is at the hub: off the driver's name and route. The hub stop is logged and paid
      * nothing, because the trip back to the hub is not paid.
      */
-    private static function handIn(int $driverId, int $orderId): void
+    private static function handIn(int $driverId, int $orderId, ?object $staff = null): void
     {
         Order::query()->where('id', $orderId)->where('driver_id', $driverId)->update(['statuse_id' => OrderStatus::HUB, 'driver_id' => null]);
+        // A delivery the customer moved while the driver had the package: this scan ends its return.
+        NotHome::returnedToHub($orderId, $staff);
         $stops = RouteStop::query()->where('driver_id', $driverId)->where('order_id', $orderId);
         foreach ($stops->get() as $stop) {
             RouteStopLog::query()->insert(['id' => $stop->id, 'driver_id' => $stop->driver_id, 'order_id' => $stop->order_id, 'type' => $stop->type, 'type_id' => $stop->type_id, 'type_pay' => $stop->type_pay, 'pay_value' => $stop->pay_value]);

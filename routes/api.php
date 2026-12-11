@@ -124,6 +124,11 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/orders/id_photo', [\App\Http\Controllers\Api\CustomerIdController::class, 'photo']);
     Route::post('/orders/update_status', [OrderController::class, 'update_status']);
     Route::post('/orders/{order_id}/add_note', [OrderFeedbackController::class, 'storeNote']);
+    // "I won't be home": the patient asks for the package to be left at a spot, or for another day; the driver reports a spot that cannot be reached.
+    Route::get('/orders/{order_id}/not-home', [\App\Http\Controllers\Api\NotHomeController::class, 'show'])->whereNumber('order_id');
+    Route::post('/orders/{order_id}/not-home/leave', [\App\Http\Controllers\Api\NotHomeController::class, 'leave'])->whereNumber('order_id');
+    Route::post('/orders/{order_id}/not-home/reschedule', [\App\Http\Controllers\Api\NotHomeController::class, 'reschedule'])->whereNumber('order_id');
+    Route::post('/orders/{order_id}/not-home/no-access', [\App\Http\Controllers\Api\NotHomeController::class, 'noAccess'])->whereNumber('order_id');
     Route::post('/orders/{order_id}/rating', [OrderFeedbackController::class, 'storeRating']);
     Route::post('/orders/copay/pay/{order_id}', [PaymentController::class, 'payCopay']);
     Route::post('/orders/copay/pay_cash/{order_id}', [PaymentController::class, 'PayedCashCopay']);

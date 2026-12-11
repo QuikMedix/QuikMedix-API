@@ -171,6 +171,8 @@ class OrderController extends Controller
             $id_max = $this->createOrder($request, $pharmacy_id);
             // The pharmacy's "ID check" switch: the driver scans the customer's ID and photographs its front at the door.
             \App\Actions\CustomerIdCheck::ask($id_max, $request->boolean('id_check'));
+            // Whether the customer may have this order left unattended: the pharmacy's yes or no, or the delivery option when it says neither.
+            \App\Actions\NotHome::allow($id_max, $request->input('unattended'));
             // The delivery fee the form showed is kept on the order, so the price saved at delivery is the quoted one.
             app(\App\Actions\QuoteDelivery::class)->remember($id_max);
             $this->announceNewOrder($request, $pharmacy_id, $id_max);
@@ -377,7 +379,10 @@ class OrderController extends Controller
         [$pendingException, $pharmacyStaff] = Gate::allows('review-delivery-report', $order->pharmacy_id) ? $this->dispatchReview($order) : [null, collect()];
         // The delivery fee: the price saved on the order, or the one quoted for it and what it was worked out from.
         $deliveryFee = DB::table('orders')->where('id', $order_id)->first(\App\Support\PriceTable::ready() ? ['tariff', 'quote_fee', 'quote_basis'] : ['tariff']);
-        $res_view = view('orders.show',['slip'=>\App\Support\DeliverySlips::of($order_id),'idCheck'=>\App\Actions\CustomerIdCheck::of((int) $order_id),'deliveryFee'=>$deliveryFee,'statuses'=>DB::table('statuses')->orderBy('id')->get(), 'pendingException'=>$pendingException, 'pharmacyStaff'=>$pharmacyStaff, 'order'=>$order,'rxs'=>$rxs,'family'=>$family,'dispatcher_notes'=>$dispatcher_notes,'customer_notes'=>$customer_notes,'additional_recipients'=>$additional_recipients,'orders_transitions'=>$orders_transitions,'medicines'=>$medicines,'driver'=>$driver,'locations'=>$locations,'locationDrivers'=>$locationDrivers,'title'=>'Order Show','br1'=>'Orders','br2'=>'Order Show']);
+        // "I won't be home": what the customer asked for, the request that waits for the pharmacy's answer, and the timeline everyone reads.
+        $notHome = ! \App\Actions\NotHome::ready() ? [] : ['waiting' => \App\Actions\NotHome::awaitingApproval($order_id),
+            'requests' => DB::table('not_home_requests')->where('order_id', $order_id)->orderByDesc('id')->limit(10)->get(), 'mayDecide' => Auth::user()->can('manage-pharmacy', $order->pharmacy_id)];
+        $res_view = view('orders.show',['notHome'=>$notHome,'timeline'=>\App\Support\OrderTimeline::of($order_id),'slip'=>\App\Support\DeliverySlips::of($order_id),'idCheck'=>\App\Actions\CustomerIdCheck::of((int) $order_id),'deliveryFee'=>$deliveryFee,'statuses'=>DB::table('statuses')->orderBy('id')->get(), 'pendingException'=>$pendingException, 'pharmacyStaff'=>$pharmacyStaff, 'order'=>$order,'rxs'=>$rxs,'family'=>$family,'dispatcher_notes'=>$dispatcher_notes,'customer_notes'=>$customer_notes,'additional_recipients'=>$additional_recipients,'orders_transitions'=>$orders_transitions,'medicines'=>$medicines,'driver'=>$driver,'locations'=>$locations,'locationDrivers'=>$locationDrivers,'title'=>'Order Show','br1'=>'Orders','br2'=>'Order Show']);
         if(request()->query->has('ajax')) {
             return $res_view->renderSections();
         } else {
@@ -554,6 +559,9 @@ class OrderController extends Controller
 
             $this->saveOrderChanges($request, $order, $validated);
             // The switch is on the form only where ID checks are set up; a form without it changes nothing.
+            if ($request->has('unattended')) {
+                \App\Actions\NotHome::allow($order_id, $request->input('unattended'));
+            }
             if ($request->has('id_check')) {
                 \App\Actions\CustomerIdCheck::ask($order_id, $request->boolean('id_check'));
             }

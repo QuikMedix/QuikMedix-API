@@ -84,6 +84,7 @@ audio {
 @section('content')
     <x-flash-messages />
     @include('orders.tracking', ['order' => $order, 'statuses' => $statuses])
+    @include('orders.not_home', ['order' => $order, 'notHome' => $notHome ?? []])
  <!-- start page title -->
 	<ul class="nav nav-tabs">
                 <li class="nav-item">
@@ -1163,6 +1164,7 @@ of coverage and/or violation of a policy condition due to the actions or conduct
     </div>
 	</div>
 	 <div class="tab-pane fade" id="history">
+		  @include('orders.timeline', ['timeline' => $timeline ?? collect()])
 		  <div class="row">
                     <div class="col-12">
                         <div class="card">

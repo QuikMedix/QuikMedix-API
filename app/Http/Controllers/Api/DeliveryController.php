@@ -86,6 +86,8 @@ class DeliveryController extends Controller
                 $file = $request->file('image');
                 $file->move(public_path() . '/images/drop_off/',\App\Support\PublicUpload::name($request->file('image')));
                 $src = '/images/drop_off/'.\App\Support\PublicUpload::name($request->file('image'));
+                // A customer who will not be home signed for this delivery in the app: the photo at the spot completes it.
+                $order = \App\Actions\NotHome::beforeDropOff($order);
                 if(empty($order->signature_photo)) {
                     Order::query()->where('id',$order_id)->update(['drop_off_photo'=>$src]);
                 } else {
@@ -122,6 +124,7 @@ class DeliveryController extends Controller
                         }
                     }
                     $route->delete();
+                    \App\Actions\NotHome::afterDropOff($order_id, $src, Auth::user());
                     Notifications::send_push($order->user_id,"QuikMedix","Your order #$order_id has been delivered. \nIf you have any questions please contact ".\App\Support\Branding::supportContact()." \nBest regards, QuikMedix");
                     $next_route = DB::table('routes_priority')->where('driver_id',Auth::user()->id)->orderBy("priority","asc")->first();
                     if(!empty($next_route)) {

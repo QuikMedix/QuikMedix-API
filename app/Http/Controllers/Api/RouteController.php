@@ -103,6 +103,8 @@ class RouteController extends Controller
                     // What the patient asked of the driver, such as where to leave the order.
                     $routes[$key]->order->customer_note=\App\Support\DeliveryProgress::patientNote($order->id);
                     \App\Actions\CustomerIdCheck::forDriver($routes[$key]->order);
+                    // A customer who will not be home: where to leave the package, once confirmed and approved.
+                    \App\Actions\NotHome::forDriver($routes[$key]->order);
                     // A patient with several orders on the route is one stop. "order" above is the first of them;
                     // "orders" is every one, each with its own bags, co-pay and notes, so each is handed over on its own.
                     $routes[$key]->orders = DB::table('orders')->whereIn('id', explode(',', (string) $value->order_id))->orderBy('id')->get()
@@ -116,7 +118,7 @@ class RouteController extends Controller
                             $each->customer_note = \App\Support\DeliveryProgress::patientNote($each->id);
 
                             // Whether the customer's ID has to be checked at the door, and how far that is.
-                            return \App\Actions\CustomerIdCheck::forDriver($each);
+                            return \App\Actions\NotHome::forDriver(\App\Actions\CustomerIdCheck::forDriver($each));
                         })->all();
                 }
                 if($value->type=='office') {
