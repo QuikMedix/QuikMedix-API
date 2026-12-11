@@ -100,6 +100,8 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::get('/refills', [RefillController::class, 'index']);
     Route::post('/refills', [RefillController::class, 'store']);
     Route::get('/orders', [OrderController::class, 'ordersList']);
+    // Every order of a stop with its prescriptions in one answer, instead of one request an order.
+    Route::get('/orders/batch', \App\Http\Controllers\Api\StopOrdersController::class);
     Route::get('/orders/show/{order_id}', [OrderController::class, 'ordersShow']);
     Route::post('/orders/show/{order_id}', [OrderController::class, 'ordersShowHandler']);
     Route::get('/cards', [PaymentController::class, 'cards']);

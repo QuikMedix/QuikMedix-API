@@ -1259,6 +1259,22 @@
         "2026-12-10 CustomerIdCheckTest: 6 tests of its own pass (181 assertions with the inherited ones). Full suite: 1005 tests, 7117 assertions pass. Mutation check: six rules broken one at a time (anybody's ID accepted, an expired ID accepted, the photo not required, delivery not blocked, another pharmacy seeing the photo, dispatchers and drivers seeing it) each failed a test. Xcode: the driver app compiled with DriverCustomerId.swift and started on the phone."
       ],
       "notes": "Needs migration 2026_12_11_000000_add_customer_id_check_to_orders. Until it runs no order asks for an ID and the switch is not shown. Drivers need the new app build: an older build has no ID buttons, so an order marked ID check could not be completed by it. Only IDs with an AAMVA barcode (US and Canadian licenses and ID cards) can be scanned; a passport cannot. Not verified: a real ID under the phone's camera, the photo upload from the phone, MySQL, production. The picture is kept until someone deletes it; no retention period was asked for."
+    },
+    {
+      "id": "stop-orders-batch",
+      "priority": 64,
+      "area": "driver-app",
+      "title": "A stop with many orders is read in one request, and the driver app lists it natively",
+      "user_visible_behavior": "Opening a pharmacy or hub stop in the driver app no longer asks the server once for each order. GET /api/orders/batch?ids= answers for up to 300 orders at once with each order's status, bags, fridge and ID-check flags, delivery time and prescriptions, for the driver's own orders and those on the driver's route only; the rest are listed under not_found. The stop's screen is a system grouped list with Call and Directions rows, one row an order, a search field for longer lists and pull to refresh. The app's shared styles use the system's colors, button styles and navigation bar.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (StopOrdersBatchTest): 91 orders on a hub stop answered in one request with fewer than 15 queries, while asking one by one has at least 30 of the 91 refused by the 60-a-minute limit; only the driver's own orders answered, another driver's listed as not found and its prescription not in the answer; a non-driver, no ids, a malformed list and more than 300 ids refused.",
+        "Driver iOS app: built and launched from Xcode on the owner's phone after the change. The screens were not seen by the session."
+      ],
+      "evidence": [
+        "2026-12-10 StopOrdersBatchTest: 2 tests of its own pass. Full suite recorded in PROGRESS.md. Xcode: status \"Running QuikMedixDriver\" with DriverStopOrders.swift and the rewritten RouteDetailsViewController."
+      ],
+      "notes": "No migration. The API's limit stays at 60 requests a minute for each account; the cause was the number of requests, not the limit. Against a server without orders/batch the app loads one order every 1.1 seconds. The app's new look was changed in the shared UI file and on the stop screen only; Dashboard, Routes, Delivery, Account, Route offers and Scan packages are still stacks of groups and are to be rebuilt as system lists. None of it was seen on a screen by the session: the owner's screenshots are the check."
     }
   ]
 }
