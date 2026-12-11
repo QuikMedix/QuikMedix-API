@@ -10,12 +10,13 @@ use Illuminate\Support\Facades\Route;
 
 // Drivers, patients and facilities. Loaded by routes/web.php for signed-in, active accounts.
 
-Route::get('/drivers/{pharmacy_id}/users', [PharmacyDriverController::class, 'index']);
-Route::post('/drivers/{pharmacy_id}/users', [PharmacyDriverController::class, 'updateStatus']);
-Route::get('/drivers/{pharmacy_id}/users/edit/{user_id}', [PharmacyDriverController::class, 'edit']);
-Route::post('/drivers/{pharmacy_id}/users/edit/{user_id}', [PharmacyDriverController::class, 'update']);
-Route::get('/drivers/{pharmacy_id}/users/add', [PharmacyDriverController::class, 'create']);
-Route::post('/drivers/{pharmacy_id}/users/add', [PharmacyDriverController::class, 'store']);
+// A pharmacy's own drivers: for its staff, part of the software subscription (own-drivers).
+Route::get('/drivers/{pharmacy_id}/users', [PharmacyDriverController::class, 'index'])->middleware('own-drivers');
+Route::post('/drivers/{pharmacy_id}/users', [PharmacyDriverController::class, 'updateStatus'])->middleware('own-drivers');
+Route::get('/drivers/{pharmacy_id}/users/edit/{user_id}', [PharmacyDriverController::class, 'edit'])->middleware('own-drivers');
+Route::post('/drivers/{pharmacy_id}/users/edit/{user_id}', [PharmacyDriverController::class, 'update'])->middleware('own-drivers');
+Route::get('/drivers/{pharmacy_id}/users/add', [PharmacyDriverController::class, 'create'])->middleware('own-drivers');
+Route::post('/drivers/{pharmacy_id}/users/add', [PharmacyDriverController::class, 'store'])->middleware('own-drivers');
 Route::get('/drivers/{driver_id}/profile', [DriverController::class, 'driversProfile'])->middleware('allowed:admin');
 Route::post('/drivers/{driver_id}/profile', [DriverController::class, 'driversProfileHandler'])->middleware('allowed:admin');
 Route::get('/drivers/{driver_id}/payouts', [DriverController::class, 'driversPayouts'])->middleware('role:superadmin,admin,dispadmin,driver');

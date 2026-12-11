@@ -30,7 +30,8 @@ class WebAccessMatrixTest extends TestCase
         Redis::spy();
         foreach (['pharmacys' => 2] as $table => $count) {
             for ($id = 1; $id <= $count; $id++) {
-                $this->row($table, ['id' => $id, 'isactive' => 1, 'isblocked' => 0]);
+                // With the software subscription, so that the pages for a pharmacy's own drivers answer by role; OwnDriverToolsTest covers a pharmacy without it.
+                $this->row($table, ['id' => $id, 'isactive' => 1, 'isblocked' => 0, 'saas' => 1]);
             }
         }
         $users = [];

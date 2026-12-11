@@ -39,8 +39,8 @@ Route::post('/offices/edit/{office_id}', [OfficeController::class, 'officesListE
 Route::get('/offices/add', [OfficeController::class, 'officesListAdd'])->middleware('role:superadmin');
 Route::post('/offices/add', [OfficeController::class, 'officesListAddHandler'])->middleware('role:superadmin');
 
-Route::get('/process/{pharmacy_id}', [PharmacyProcessController::class, 'process']);
-Route::get('/process/{pharmacy_id}/show/{driver_id}', [PharmacyProcessController::class, 'processShow'])->middleware('role:superadmin,admin,dispadmin,medic');
+Route::get('/process/{pharmacy_id}', [PharmacyProcessController::class, 'process'])->middleware('own-drivers');
+Route::get('/process/{pharmacy_id}/show/{driver_id}', [PharmacyProcessController::class, 'processShow'])->middleware(['role:superadmin,admin,dispadmin,medic', 'own-drivers']);
 
 Route::get('/import/{pharmacy_id}/order', [ImportController::class, 'import_order']);
 Route::post('/import/{pharmacy_id}/order', [ImportController::class, 'import_orderHandler']);

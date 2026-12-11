@@ -43,7 +43,7 @@ class NoServerErrorsTest extends TestCase
         foreach (['statuses' => 10, 'delivery_methods' => 2, 'delivery_times' => 4, 'plans' => 1, 'offices' => 1, 'pharmacys' => 2] as $table => $count) {
             for ($id = 1; $id <= $count; $id++) {
                 if (! DB::table($table)->where('id', $id)->exists()) {
-                    $this->row($table, ['id' => $id] + ($table === 'pharmacys' ? ['isactive' => 1, 'isblocked' => 0, 'plan_id' => 1, 'location' => '40.65,-73.95'] : []));
+                    $this->row($table, ['id' => $id] + ($table === 'pharmacys' ? ['isactive' => 1, 'isblocked' => 0, 'plan_id' => 1, 'location' => '40.65,-73.95', 'saas' => 1] : []));
                 }
             }
         }

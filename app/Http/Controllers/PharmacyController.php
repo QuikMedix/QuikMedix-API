@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SavePharmacyRequest;
+use App\Models\ActionLog;
 use App\Models\Plan;
 use App\Models\Area;
 use App\Models\Pharmacy;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Support\AccessMessages;
+use App\Support\OwnDriverTools;
 
 /**
  * Pharmacies: the list with its bulk actions, adding and editing a pharmacy, its tariff map, and
@@ -86,7 +88,7 @@ class PharmacyController extends Controller
             $pages = PageLinks::around($page, $max_pages);
             $pharmacys = $pharmacys->offset(($page-1)*$countOnPage)->limit($countOnPage)->get();
             $res_arr = ['pages'=>$pages,'page0'=>$page,'search'=>$search,'pharmacys'=>$pharmacys,'filter'=>$filter,'title'=>'Pharmacies List','br1'=>'Pharmacy','br2'=>'List'];
-            return view('pharmacy.list',$res_arr);
+            return view('pharmacy.list',$res_arr + ['subscribed' => OwnDriverTools::subscribed()]);
         } else if(Auth::user()->hasRole('sale')) {
             $pharmacys = DB::table('pharmacys')->where("ref_id",Auth::user()->id);
             if(!empty(request()->query('search'))) {
@@ -297,6 +299,7 @@ class PharmacyController extends Controller
             $data = app(\App\Actions\GeocodeAddress::class)->response($request->input('address'));
             $location = $data->results[0]->geometry->location->lat.','.$data->results[0]->geometry->location->lng;
             Pharmacy::query()->where('id', $pharmacy_id)->update(['name' => $request->input('name'),'email' => $request->input('email'),'plan_id' => $request->input('plan_id'),'date_end_trial'=>$date_end_trial,'tariff' => $request->input('tariff'),'tariff_next_day' => $request->input('tariff_next_day'),'tariff_same_day' => $request->input('tariff_same_day'),'tariff_asap' => $request->input('tariff_asap'),'tariff_after_hours' => $request->input('tariff_after_hours'),'tariff_fridge' => $request->input('tariff_fridge'),'tariff_area2' => $request->input('tariff_area2'),'tariff_area3' => $request->input('tariff_area3'),'tariff_area_more' => $request->input('tariff_area_more'),'phone' => $request->input('phone'),'logo' => $src,'image_front'=>$src2,'site' => $request->input('site'),'copay_bill'=>$copay_bill,'massiveBagsTransfer'=>$massiveBagsTransfer,'merchantFunc'=>$merchantFunc,'merchantKey'=>$merchantKey,'merchantSecret'=>$merchantSecret,'npi'=>$npi,'ncpdp'=>$ncpdp,'dea'=>$dea,'bestrxFunc'=>$bestrxFunc,'bestrx_pharmacy_id'=>$bestrx_pharmacy_id,'bestrxKey'=>$bestrxKey,'bestrxSecret'=>$bestrxSecret,'address' => $request->input('address'),'schedule'=>json_encode($schedule),'location' => $location,'zone_id'=>$request->input('zone_id')]);
+            $this->saveSubscription($pharmacy, $request->boolean('saas'));
         }
         return redirect("pharmacys/edit/$pharmacy_id");
     }
@@ -496,5 +499,22 @@ class PharmacyController extends Controller
             Pharmacy::query()->where('pharmacys.merchantFunc','1')->where('id',$request->input('pharmacy_id'))->update(['merchant_agreement'=>$src]);
         }
         return redirect("/pharmacys/integrations");
+    }
+
+    /**
+     * The software subscription for running deliveries with the pharmacy's own drivers: what its
+     * staff see of Drivers, Process and Routes. A change is recorded with who made it.
+     */
+    private function saveSubscription(object $pharmacy, bool $subscribed): void
+    {
+        if (! OwnDriverTools::ready() || (bool) ($pharmacy->saas ?? false) === $subscribed) {
+            return;
+        }
+        Pharmacy::query()->where('id', $pharmacy->id)->update(['saas' => $subscribed ? 1 : 0]);
+        OwnDriverTools::forget($pharmacy->id);
+        ActionLog::query()->insert([
+            'type' => 'pharmacy subscription', 'user_id' => Auth::id(), 'action_user_id' => Auth::id(),
+            'comment' => 'Pharmacy #'.$pharmacy->id.' ('.$pharmacy->name.'): software subscription for own drivers turned '.($subscribed ? 'on' : 'off').'.',
+        ]);
     }
 }

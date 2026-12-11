@@ -291,13 +291,16 @@
                                         <p class="my-4 pt-4 text-black text-center">Will be here soon</p>                                        
                                     </div>    
                                 </div>
-                                <div class="card" >
+                                {{-- A pharmacy's own drivers: only with the software subscription. The number is its drivers on shift now. --}}
+                                @if(Auth::user()->hasOwnDriverTools())
+                                <div class="card" id="own-drivers-panel">
                                     <div class="card-body">
                                         <img src="{{ URL::asset('/images/icon-d5.gif')}}" alt="icon-d4" class="ml-0 pr-4 float-left" height="75" style="margin-top: -15px;">
                                         <h4 class="card-title-3 mb-4">Available drivers in your area</h4>                                        
-                                        <p class="my-4 pt-4 text-black text-center">Nearby drivers found - <strong><?php echo mt_rand(1, 7), "\n";?></strong></p>
+                                        <p class="my-4 pt-4 text-black text-center">Your drivers on shift now - <strong>{{ \App\Support\OwnDriverTools::driversOnShift(Auth::user()->pharmacy_id) }}</strong></p>
                                     </div>    
                                 </div>
+                                @endif
                             </div>                                                  
                         </div>
                         <div class="row">

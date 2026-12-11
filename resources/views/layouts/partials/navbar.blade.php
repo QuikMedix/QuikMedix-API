@@ -357,18 +357,21 @@
                                         </div>
                                     </li>
 
+                                    {{-- Its own drivers and their routes: only for a pharmacy with the software subscription. --}}
+                                    @if(Auth::user()->hasOwnDriverTools())
                                     <li class="nav-item">
-                                        <a href="/drivers/{{ Auth::user()->pharmacy_id }}/users" class="nav-link">
+                                        <a href="/drivers/{{ Auth::user()->pharmacy_id }}/users" class="nav-link" id="topnav-own-drivers">
                                             <i class="ti-truck"></i>
                                             <span>Drivers</span>
                                         </a>
                                     </li>
                                     <li class="nav-item">
-                                        <a href="/process/{{ Auth::user()->pharmacy_id }}" class="nav-link">
+                                        <a href="/process/{{ Auth::user()->pharmacy_id }}" class="nav-link" id="topnav-own-process">
                                             <i class="ti-direction-alt"></i>
                                             <span>Process</span>
                                         </a>
                                     </li>
+                                    @endif
                                 @endif
 
                                 @if(Auth::user()->hasRole('driver'))
@@ -380,9 +383,9 @@
                                     </li>
                                 @endif
 
-                                @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin', 'logist', 'medic'))
+                                @if(Auth::user()->hasAnyRole('superadmin', 'admin', 'dispadmin', 'logist', 'medic') && Auth::user()->hasOwnDriverTools())
                                     <li class="nav-item dropdown">
-                                        <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-email" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                        <a class="nav-link dropdown-toggle arrow-none" href="#" id="topnav-routes" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                                             @php
                                             $get_pharmacy_route = Auth::user()->get_pharmacy_route();
                                             @endphp
@@ -392,7 +395,7 @@
                                             <i class="ti-location-arrow"></i>
                                             <span>Routes</span> 
                                         </a>
-                                        <div class="dropdown-menu dropdown-menu-left" aria-labelledby="topnav-email">
+                                        <div class="dropdown-menu dropdown-menu-left" aria-labelledby="topnav-routes">
                                             @if(Auth::user()->hasRole('medic'))
                                             <a href="/routes-drivers" class="dropdown-item">Drivers</a>
                                             @else
@@ -435,12 +438,13 @@
                                             @endif
                                         </div>
                                     </li>
-                                    @endif
+                                    {{-- The dispatching board is QuikMedix staff's own: the page has always refused a pharmacy's staff, so they are not shown the way to it. --}}
                                     <li class="nav-item dropdown">
-                                        <a class="nav-link" href="/dispatching">
+                                        <a class="nav-link" href="/dispatching" id="topnav-dispatching">
                                             <i class="ti-headphone-alt"></i>Dispatching 
                                         </a>
                                     </li>
+                                    @endif
                                 @endif
                                 @if(Auth::user()->hasRole('medic'))
                                     <li class="nav-item">

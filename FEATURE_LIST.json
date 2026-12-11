@@ -1292,6 +1292,23 @@
         "2026-12-11 OrderSheetImportTest 14 tests, 215 assertions pass; full suite 1027 tests, 7392 assertions pass; access matrix regenerated with the four new routes (managers and the pharmacy's own staff)."
       ],
       "notes": "No migration and no new package: .xlsx is read with PHP's zip and XML readers (a server without the zip extension says to upload CSV). Up to 300 rows and 5 MB a file. Checked rows wait in storage/app/order-imports under a random name until Create, for a day at most. Facility orders, a driver and a delivery window are not in the sheet; the order form is for those. Pint and Larastan are not installed in the session's workspace and were not run. Not tried with a file saved by Microsoft Excel itself, nor against the real map service."
+    },
+    {
+      "id": "own-driver-tools",
+      "priority": 66,
+      "area": "pharmacy-portal",
+      "title": "Drivers, Process and Routes in the pharmacy portal belong to the software subscription",
+      "user_visible_behavior": "A pharmacy has a switch, \"Software subscription (SaaS): own drivers\", on its edit form, off for every pharmacy until a manager turns it on. Without it the pharmacy's staff do not see Drivers, Process, Routes or Dispatching in their menu, nor the \"Available drivers in your area\" panel on the dashboard, and opening the pages for a pharmacy's own drivers (driver accounts, Process, the route pages, route templates) answers 403 with a sentence saying it is part of the subscription. With it they see and use Drivers, Process and Routes as before, and the dashboard panel shows the number of their own drivers on shift. QuikMedix staff are not affected. The list of pharmacies marks subscribed ones \"SaaS\".",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (OwnDriverToolsTest, 7): 20 addresses refused for a pharmacy without the subscription, with nothing changed; the same pages open for a pharmacy with it, its own pharmacy only; QuikMedix staff open them for any pharmacy; the menu and the dashboard for both; the hand-over page for QuikMedix drivers stays open; the switch on the pharmacy form, on and off, recorded with who changed it, not settable by a pharmacy's staff; before the migration nothing is taken away.",
+        "Mutation: 18 rules broken one at a time; each is caught.",
+        "Headless Chrome, 1366 and 390 px: the pharmacy home with and without the subscription, the refusal page, the pharmacy form and list."
+      ],
+      "evidence": [
+        "2026-12-11 OwnDriverToolsTest 7 tests, 114 assertions pass; full suite 1034 tests, 7506 assertions pass; the access matrix is unchanged (its pharmacies are subscribed, so it keeps recording the answer by role)."
+      ],
+      "notes": "Migration 2026_12_12_000000_add_saas_to_pharmacys (pharmacys.saas, default 0): after it runs, every pharmacy is without the subscription until it is turned on at Pharmacies > edit. Dispatching: the board has always refused a pharmacy's staff (role check on /dispatching); the menu entry they saw led to \"Permission error\". It is now hidden from them with or without the subscription; a board for a subscribed pharmacy's own drivers is not built. Not changed: the \"Pharmacy driver\" choice on the order forms, the Calendar entry, the drivers' mobile app and API, and billing of the subscription fee itself."
     }
   ]
 }

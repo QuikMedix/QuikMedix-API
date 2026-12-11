@@ -342,6 +342,15 @@ class User extends Authenticatable implements OAuthenticatable
         return false;
     }
 
+    /**
+     * Whether this person sees the pages for running deliveries with a pharmacy's own drivers:
+     * anyone but the staff of a pharmacy without the software subscription.
+     */
+    public function hasOwnDriverTools(): bool
+    {
+        return \App\Support\OwnDriverTools::allowedFor($this);
+    }
+
     public function is_massiveBagsTransfer() {
         $pharmacy = DB::table('pharmacys')->where('pharmacys.id',$this->pharmacy_id)->first();
         if(!empty($pharmacy)) {
