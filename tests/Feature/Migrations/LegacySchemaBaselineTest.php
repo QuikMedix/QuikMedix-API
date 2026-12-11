@@ -42,7 +42,7 @@ class LegacySchemaBaselineTest extends TestCase
         }
         // A table made by the baseline has exactly its columns, in order, followed by what later migrations added.
         $addedLater = ['orders' => ['copay_method', 'dispatch_zone_id', 'start_notice_at', 'fridge_photo', 'fridge_photo_at', 'fridge_photo_by', 'quote_fee', 'quote_zone', 'quote_miles', 'quote_key', 'quote_basis',
-            'id_check', 'id_check_at', 'id_check_by', 'id_check_name', 'id_check_expires', 'id_photo', 'id_photo_at', 'slip_file', 'slip_name'], 'pharmacys' => ['saas']];
+            'id_check', 'id_check_at', 'id_check_by', 'id_check_name', 'id_check_expires', 'id_photo', 'id_photo_at', 'slip_file', 'slip_name', 'unattended'], 'pharmacys' => ['saas']];
         foreach (['orders', 'pharmacys', 'routes_priority', 'area', 'action_log'] as $name) {
             $this->assertSame([...array_column($tables[$name]['columns'], 0), ...($addedLater[$name] ?? [])], Schema::getColumnListing($name));
         }

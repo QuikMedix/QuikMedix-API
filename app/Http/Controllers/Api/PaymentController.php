@@ -77,6 +77,8 @@ class PaymentController extends Controller
                         if ($charge->completed()) {
                             Order::query()->where('id',$order_id)->update(['statuse_copay'=>3]);
                             DB::table('payments')->insert(['order_id'=>$order_id,'transaction_id'=>$charge->paymentId,'type'=>'copay']);
+                            // Paying confirms no drop-off by itself; one that waited only for the pharmacy's approval of the unpaid co-pay no longer waits.
+                            \App\Actions\NotHome::copayPaid($order_id, Auth::user());
                             return response()->json([
                                 'message' => 'OK'
                             ], 200);

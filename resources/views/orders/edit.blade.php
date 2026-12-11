@@ -184,6 +184,17 @@
                                                         <input type="checkbox" class="form-check-input" value="1" name="fridge" id="fridge" {{ ($order->fridge>0)?'checked':'' }}>
                                                     </div>
                                                 </div>
+                                                @if(\App\Actions\NotHome::ready())
+                                                @php $unattended = DB::table('orders')->where('id', $order->id)->value('unattended'); @endphp
+                                                <div class="col-sm-12 d-flex order-last mt-2" title="A customer who will not be home can ask in the app to have the order left at a spot they name and sign for">
+                                                    <label for="unattended" class="col-form-label">May be left unattended</label>
+                                                    <select name="unattended" id="unattended" class="form-select ml-4" style="max-width: 230px;">
+                                                        <option value="" @selected($unattended === null)>By delivery option</option>
+                                                        <option value="1" @selected($unattended !== null && (int) $unattended === 1)>Yes, if the customer asks</option>
+                                                        <option value="0" @selected($unattended !== null && (int) $unattended === 0)>No, hand it to someone</option>
+                                                    </select>
+                                                </div>
+                                                @endif
                                                 @if(\App\Actions\CustomerIdCheck::ready())
                                                 <div class="col-sm-12 d-flex order-last mt-2" title="The driver scans the customer's ID and takes a picture of the front of it before handing the order over">
                                                     <label for="id_check" class="col-form-label">ID check</label>

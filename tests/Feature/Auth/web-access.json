@@ -1099,6 +1099,11 @@
         "no permission": "sale facility hub",
         "blocked account": "blocked"
     },
+    "POST /orders/1/show/1/not-home/1": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /orders/1/statistic": {
         "login": "guest",
         "no permission": "logist sale driver user facility hub",

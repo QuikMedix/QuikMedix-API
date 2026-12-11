@@ -1326,6 +1326,24 @@
         "2026-12-11 SignedDeliverySlipTest 12 tests, 299 assertions; full suite 1046 tests, 7805 assertions pass; access matrix has the two new routes for managers and the pharmacy's own staff."
       ],
       "notes": "Cause of the report: the PDF reader (smalot/pdfparser 0.18.2) reads one item past the end of its list on this slip, PHP reports a warning, and the application turns warnings into errors; the reader's warnings are now set aside while it reads. The reader also went by fixed positions in the file, which this slip does not share; it now goes by the slip's words. The patient's name was put first-name-last; the slip prints LAST, FIRST and is read so. Migration 2026_12_13_000000_add_delivery_slip_to_orders (orders.slip_file, slip_name). No new package: the signature is added to the PDF as an incremental update written by App\\Support\\PdfStamper. The file given is a QA recreation of the slip made with ReportLab; a slip straight from the pharmacy system has not been tried. Only orders made from an uploaded slip after this change have one to sign."
+    },
+    {
+      "id": "not-home",
+      "priority": 68,
+      "area": "delivery",
+      "title": "\"I won't be home\": the patient has the package left at a signed-for spot, or moves the delivery to another day",
+      "user_visible_behavior": "On an order that is not over, the patient app shows I won't be home. It opens two choices, neither selected. Leave my package is offered only when the pharmacy allows the order to be left unattended (its own yes or no on the order, otherwise the delivery option Leave at door or Leave with front desk; never an ID-check order): the patient types the exact spot, reviews it, signs and taps Confirm drop-off at this spot. A co-pay is paid in the app or the pharmacy is asked to approve leaving it unpaid; paying alone confirms nothing. The driver sees the signed instructions only once confirmed and, where needed, approved; the photo at the spot completes the delivery, and Can't reach this spot tells dispatch. Reschedule delivery lists the next days the pharmacy is open, then shows the current and the new date with Keep my current delivery and Confirm new date; the order moves and leaves the driver's stops, and a package the driver carries becomes a Return to hub stop until the hub scans it in. Once the driver has tapped Arrived nothing can be changed and the app shows Contact dispatch. Dispatch and super admins are alerted at each request, the pharmacy when approval is needed, and the order's page shows every step with who did it and when, the same for the pharmacy, dispatch and the super admin.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (NotHomeTest, 15 of its own): what the app is told and only for the patient's own order; the pharmacy's yes or no and the delivery option; spot and signature needed, a blank signature refused, the driver sees it only once confirmed; co-pay paid in the app or approved, denied, paid while approval is awaited; the photo at the spot completes the delivery with the in-app signature; the driver who cannot reach the spot; rescheduling with and without the package on the driver, the return scan at the hub; only days the pharmacy is open; the arrival cutoff at the options and at each Confirm; an order that is over; the same timeline for the pharmacy, dispatch and the super admin, and who may approve; before the migration.",
+        "Mutation: 41 rules broken one at a time, all caught.",
+        "Order page blocks and the form field opened in headless Chrome at 1366 and 390 px.",
+        "Patient and driver apps compiled, installed and launched from Xcode on a phone; their screens were not seen running."
+      ],
+      "evidence": [
+        "2026-12-11 NotHomeTest 21 tests, 431 assertions; full suite 1067 tests, 8236 assertions pass; access matrix has the one new web route for managers and the pharmacy's own staff."
+      ],
+      "notes": "New API routes only; /api/routes gains leave_spot, leave_signature, leave_signed_at and leave_copay on an order. Needs the migration 2026_12_14_000000_create_not_home_requests; before it runs the routes answer 404 and deliveries go on as before. The apps need this server: the patient screen shows the server's answer and Try again against a server without it. Not seen: the app screens on a device, push alerts."
     }
   ]
 }
