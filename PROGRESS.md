@@ -1030,3 +1030,21 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: full suite 1005 tests, 7117 assertions pass; `CustomerIdCheckTest` 6 tests of its own; six mutation checks failed as they should; Xcode status "Running QuikMedixDriver" after the change.
 - Commit status: commits on `feature/customer-id-check`. Not pushed by the session.
 - Next action: owner to push, merge, deploy and migrate; install the new driver build; mark a test order, and try it with a real ID at a test stop.
+
+## Session log — 2026-12-10: a stop with 91 orders; the driver app's look
+
+- Goal: the owner's screenshot of the driver app's Hub stop screen: 91 orders, every one "Too many requests in a minute", the app struggling with that much data; and the app to look like Apple's own, with fewer cards.
+- Cause: the screen asked `GET /api/orders/show/{id}` once for each order, on every appearance. The API allows 60 requests a minute for an account (`RateLimiter::for('api')`), so most of 91 were refused with 429. Each answer, and each refusal, rebuilt all 91 cards: about 180 rebuilds of the whole screen.
+- Built, server (branch `feature/stop-orders-batch`, no migration): `GET /api/orders/batch?ids=1,2,3` (`Api\StopOrdersController`), up to 300 ids, drivers only, the driver's own orders and those on the driver's route; each with `id`, `statuse_id`, `count_bags`, `fridge`, `id_check`, `delivery_time`, `rxs`; the others under `not_found`. Three queries whatever the number of orders. The rate limit was not changed.
+- Built, driver iOS app (edited in place; copies of the three changed files are in the device session's scratch folder, not in the project):
+  - `QuikMedix/DriverStopOrders.swift`: `StopOrder`, `ServerService.getStopOrders` (200 ids a request; `.unsupported` for an older server). Project entries `51AF000B…/51AF000C…` (next free `51AF000D…/000E…`).
+  - `RouteDetailsViewModel`: one load for the stop, not repeated within a minute of coming back, an older answer dropped, and for an older server one order every 1.1 seconds.
+  - `RouteDetailsViewController` rewritten as a `UITableView(.insetGrouped)` of system rows (`UIListContentConfiguration`): place, Call, Directions; then the orders with a count in the header, a snowflake or ID symbol at the end of a row, a search controller above eight orders, pull to refresh, and the reason in the footer when something did not load.
+  - `QuikMedix/QuikMedixUI.swift`: `QM.ink/muted/background/border/green` are the system's colors; `QM.group`, `QM.groupRadius`; `QM.button` uses `UIButton.Configuration.filled()/.tinted()`; small bold capitals become a footnote caption in the secondary color; `QMCard` has no outline, the system's group ground and corner; `QM.screen` uses 16-point margins; the navigation bar uses the system's default and transparent appearances.
+- Read as, for the owner to confirm: "Apple-like" taken as the system's grouped lists, system colors and type, one tint, standard buttons and bars, and no decoration of the session's own.
+- Not done: Dashboard, Routes, Delivery, Account, Route offers, Scan packages, Hub check-in and the sign-up screens are still built from stacked groups; they changed only through the shared styles. Rebuilding them as system lists is the next step, screen by screen.
+- Not verified: nothing of the app was seen. It compiled and started on the phone; the session cannot see the phone's screen. Buttons across the app changed style at once (67 uses) and some may sit badly; the owner's screenshots are needed.
+  - Also: `QMButton.plain()` and `.fill(_:)` (text-only buttons for Back, Skip, Delete account; the availability button's color); the tab bar is the system's own; Dashboard tiles, Account rows, the pharmacy chooser rows and chat bubbles lost their outlines and use the group ground.
+- Evidence: `StopOrdersBatchTest` passes; full suite 1013 tests, 7177 assertions, all passing; Xcode status "Running QuikMedixDriver on Shohin's iPhone" with a new process after the change.
+- Commit status: commits on `feature/stop-orders-batch`. Not pushed by the session.
+- Next action: owner to push, merge and deploy the server branch, run the new build, and send screenshots of the main screens.
