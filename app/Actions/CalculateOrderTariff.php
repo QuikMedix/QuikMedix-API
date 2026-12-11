@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Log;
 /**
  * Works out the delivery price of an order: the base price of the area the patient lives in
  * and, for QuikMedix drivers, the price of the delivery window, the order's extra driver charge
- * and the fridge surcharge. A pharmacy's own prices take the place of its plan's.
+ * and the fridge surcharge. A pharmacy's own prices take the place of its plan's. Where the
+ * plan prices by its table, each attempt after the first adds the table's repeat price.
  *
  * Used when an order is delivered, handed back at the pharmacy, or added to an invoice by hand.
  */
@@ -26,7 +27,22 @@ class CalculateOrderTariff
      */
     public function handle(object $order): float
     {
-        return \App\Support\PriceTable::ready() ? app(QuoteDelivery::class)->forOrder($order) : $this->legacy($order);
+        if (! \App\Support\PriceTable::ready()) {
+            return $this->legacy($order);
+        }
+
+        // The fee is the first attempt's; each time the driver had to go back adds the destination's repeat price.
+        return \App\Support\OrderAttempts::charge($order, app(QuoteDelivery::class)->priced($order));
+    }
+
+    /**
+     * Whether the order is priced by its plan's table of destinations and services, and not by
+     * the older area prices. The places that still carry the older calculation of their own ask
+     * this first.
+     */
+    public function byTable(object $order): bool
+    {
+        return \App\Support\PriceTable::ready() && app(QuoteDelivery::class)->quote($order)['pricing'] === 'table';
     }
 
     /**

@@ -19,6 +19,8 @@
     Delivered: {{date('m.d.Y g:i A', strtotime($order->finish ?? ''))}}<br>
     Co-Pay: ${{number_format($order->copay ?? 0,2)}}</p>                                                
     <h5 class="list-inline-item mt-1 mb-0" >Cost: ${{number_format($order->tariff ?? 0,2)}}</h5>
+    {{-- An order the driver went back for costs more than its service price; its page shows each attempt. --}}
+    @if(($attempts[$order->id] ?? 0) > 1)<span class="text-muted small order-attempts-note">{{ $attempts[$order->id] }} attempts</span>@endif
     <a target="_blank" href="/orders/{{$order->pharmacy_id}}/show/{{$order->id}}" class="float-right"><button type="button" class="btn btn-outline-dark waves-effect waves-light py-1 px-1" style="font-size: 10px;">View Order</button></a>
 </div>
 @endforeach

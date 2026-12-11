@@ -92,6 +92,8 @@ class DeliveryController extends Controller
                     Order::query()->where('id',$order_id)->update(['drop_off_photo'=>$src]);
                 } else {
                     $patient=DB::table('users')->where('users.id',$order->user_id)->first(['address', 'address2', 'address3', 'apartment', 'apartment2', 'apartment3', 'location', 'location2', 'location3', 'primary_address', 'zip', 'zip2', 'zip3']);
+                    // The attempt that delivered it; what the order costs is its attempts added up.
+                    \App\Support\OrderAttempts::record($order, \App\Support\OrderAttempts::DELIVERED, Auth::id());
                     $tariff_res = app(CalculateOrderTariff::class)->orNull($order);
                     if($patient->primary_address==3){
                         $user_address = $patient->address3.', '.$patient->zip3.', Apt '.$patient->apartment3;
@@ -191,6 +193,8 @@ class DeliveryController extends Controller
                         Order::query()->where('id',$order_id)->update(['signature_photo'=>$src,'signature_type'=>$request->input('signature_type')]);
                     } else {
                         $patient=DB::table('users')->where('users.id',$order->user_id)->first(['address', 'address2', 'address3', 'apartment', 'apartment2', 'apartment3', 'location', 'location2', 'location3', 'primary_address', 'zip', 'zip2', 'zip3']);
+                        // The attempt that delivered it; what the order costs is its attempts added up.
+                        \App\Support\OrderAttempts::record($order, \App\Support\OrderAttempts::DELIVERED, Auth::id());
                         $tariff_res = app(CalculateOrderTariff::class)->orNull($order);
                         if($patient->primary_address==3){
                             $user_address = $patient->address3.', '.$patient->zip3.', Apt '.$patient->apartment3;
