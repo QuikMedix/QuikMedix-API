@@ -242,6 +242,23 @@ audio {
                                     @endif
                                     </div><br>
                                     @endif 
+                                @if(session('slip_error'))
+                                <div class="alert alert-danger" role="alert" id="slip-error">{{ session('slip_error') }}</div>
+                                @endif
+                                @if(! empty($slip))
+                                {{-- The slip the pharmacy uploaded to make this order, and the same file with the signature on it after delivery. --}}
+                                <div id="delivery-slip" style="margin: 8px 0">
+                                    <b>Pharmacy's delivery slip:</b>
+                                    @if($order->statuse_id == 4)
+                                    <a class="btn btn-primary btn-sm waves-effect waves-light" id="slip-signed" href="{{ route('orders.slip', [$slip->pharmacy_id, $slip->id]) }}">Signed slip (PDF) <i class="mdi mdi-download"></i></a>
+                                    <a class="btn btn-outline-secondary btn-sm" id="slip-original" href="{{ route('orders.slip', [$slip->pharmacy_id, $slip->id]) }}?original=1">As uploaded</a>
+                                    <div class="small text-muted d-none d-md-block">The slip you uploaded, with who received the order, the date and time, the signature and the driver written on it. Upload it to your pharmacy system.</div>
+                                    @else
+                                    <a class="btn btn-outline-secondary btn-sm" id="slip-original" href="{{ route('orders.slip', [$slip->pharmacy_id, $slip->id]) }}?original=1">As uploaded (PDF)</a>
+                                    <div class="small text-muted d-none d-md-block">The signed copy can be downloaded here once the order is delivered.</div>
+                                    @endif
+                                </div>
+                                @endif
 							    <div style="margin: 8px 0">
                                     <button class="btn btn-dark waves-effect waves-light printbt" onclick="PrintElem('#finish-print')" style="margin-top: 8px;">Delivery Slip <i class="mdi mdi-printer-check"></i></button>
                                     <button class="btn btn-dark waves-effect waves-light printbt" onclick="PrintElem2('#HIPAA')" style="margin-top: 8px;">HIPAA <i class="mdi mdi-printer-check"></i></button>

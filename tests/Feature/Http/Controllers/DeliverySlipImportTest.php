@@ -97,7 +97,8 @@ class DeliverySlipImportTest extends TestCase
         $page = $this->send(['step2' => 1, 'import' => $this->upload($this->slip(), 'slip.pdf')])->assertOk();
 
         $page->assertDontSee('could not be read as a delivery slip');
-        foreach (['name="name" value="DOE"', 'name="last_name" value="JANE"', 'name="phone" id="phone" value="(917) 555-0102"', 'name="address" value="12 Court St APT 4B, Brooklyn, NY 11201"',
+        // The slip prints the patient as "LAST, FIRST".
+        foreach (['name="name" value="JANE"', 'name="last_name" value="DOE"', 'name="phone" id="phone" value="(917) 555-0102"', 'name="address" value="12 Court St APT 4B, Brooklyn, NY 11201"',
             'name="apartment" value="4B"', 'name="zip" value="11201"', 'value="12.5" name="copay"', 'name="rx_id[]" value="1234567-00"', 'name="rx_date[]" value="2026-12-01"'] as $field) {
             $page->assertSee($field, false);
         }

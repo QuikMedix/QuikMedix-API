@@ -195,6 +195,9 @@
 @endsection
 
 @section('content')
+    @if(session('slip_error'))
+        <div class="alert alert-danger" role="alert" id="slip-error">{{ session('slip_error') }}</div>
+    @endif
     @if(request()->integer('added') > 0)
         <div class="alert alert-success" role="status">
             Order created.
@@ -597,6 +600,16 @@
                             <button type="button" onclick="$('#my-dropzone').submit()" class="btn btn-primary waves-effect waves-light">Send Files
                             </button>
                         </div>
+                        @if(\App\Support\DeliverySlips::ready() && ! empty($pharmacy_id))
+                        <hr>
+                        {{-- The uploaded slips of a day's delivered orders, each with its signature on it, in one file. --}}
+                        <h5>Signed delivery slips</h5>
+                        <p class="text-muted small">The slips you uploaded for the orders delivered on a day, each with the receiver's signature on it. One slip can also be downloaded from its order.</p>
+                        <form method="GET" action="{{ route('orders.slips', $pharmacy_id) }}" id="signed-slips">
+                            <input class="form-control mb-2" type="date" name="date" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required>
+                            <button type="submit" class="btn btn-secondary waves-effect waves-light"><i class="mdi mdi-download"></i> Download the day (zip)</button>
+                        </form>
+                        @endif
                     </div>
                 </div>               
 @endsection

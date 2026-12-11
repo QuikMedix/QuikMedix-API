@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Support\AccessMessages;
+use App\Support\DeliverySlips;
 
 /**
  * Imports for a pharmacy: patients from a spreadsheet and an order from a PDF. Formerly actions of
@@ -196,9 +197,11 @@ class ImportController extends Controller
                 'import' => 'required|mimes:pdf|max:2048'
             ]);
             $slip = app(\App\Actions\ReadDeliverySlip::class)->handle($request->file('import')->getRealPath());
+            // A slip that was read is kept for its order, so that it can be given back signed once the order is delivered.
+            $kept = $slip['recognised'] ? ['word' => DeliverySlips::setAside($request->file('import'), Auth::id()), 'name' => $request->file('import')->getClientOriginalName()] : [];
 
             return $this->slipReview($pharmacy_id, $slip['patient'], $slip['copay'], $slip['rxs'], $slip['recognised'] ? ''
-                : 'This PDF could not be read as a delivery slip, so nothing was filled in and nothing was saved. Enter the patient and the prescriptions below to make the order by hand, or go back and upload the slip your pharmacy system prints.');
+                : 'This PDF could not be read as a delivery slip, so nothing was filled in and nothing was saved. Enter the patient and the prescriptions below to make the order by hand, or go back and upload the slip your pharmacy system prints.', $kept);
         }
         if($request->input('save')>0) {
             // What the review screen sends is checked before anything is saved: a gap brings the screen back with what was typed, not an error page.
@@ -207,7 +210,8 @@ class ImportController extends Controller
             $rx_dates = (array) $request->input('rx_date');
             $rx_typed = collect((array) $request->input('rx_id'))->map(fn ($id, $key): array => ['rx_id' => (string) $id, 'rx_date' => (string) ($rx_dates[$key] ?? '')])
                 ->filter(fn (array $rx): bool => trim($rx['rx_id']) !== '')->values()->all();
-            $again = fn (string $alert) => $this->slipReview($pharmacy_id, $typed, floatval($request->input('copay')), $rx_typed, $alert);
+            $kept = ['word' => $request->input('slip_word'), 'name' => $request->input('slip_name')];
+            $again = fn (string $alert) => $this->slipReview($pharmacy_id, $typed, floatval($request->input('copay')), $rx_typed, $alert, $kept);
             foreach (['name' => "the patient's first name", 'last_name' => "the patient's last name", 'phone' => "the patient's phone", 'address' => 'the delivery address', 'zip' => 'the ZIP code'] as $field => $what) {
                 if (trim($typed[$field]) === '') {
                     return $again("The order was not saved: enter $what.");
@@ -281,6 +285,7 @@ class ImportController extends Controller
             Order::query()->insert(['id'=>$id_max,'pharmacy_id' => $pharmacy_id, 'medic_id' => Auth::user()->id, 'driver_id'=>$driver_id, 'user_id' => $user->id, 'copay' => $copay, 'statuse_copay' => $statuse_copay, 'delivery_method_id' => $request->input('delivery_method'), 'special_instructions' => $special_instructions, 'count_bags' => $request->input('count_bags'), 'extra_charge_driver'=>floatval($request->input('extra_charge_driver')), 'type_driver' => $request->input('type_driver'), 'delivery_time_id' => $request->input('delivery_time'), 'delivery_time_range' => $delivery_time_range, 'delivery_date'=>$delivery_date, 'fridge' => $fridge]);
             DispatchZones::stampOrder($id_max);
             app(\App\Actions\QuoteDelivery::class)->remember($id_max);
+            DeliverySlips::attach($id_max, Auth::id(), is_string($kept['word']) ? $kept['word'] : null, is_string($kept['name']) ? $kept['name'] : null);
             Notifications::send_push($user->id,"QuikMedix","QuikMedix is greeting you! Your order #$id_max is ready to be shipped to this address: $user->address If the address is wrong, please contact ".\App\Support\Branding::supportContact()." as soon as possible");
             if($request->input('delivery_time')==3 || $request->input('delivery_time')==4) {
                 $pharmacy = DB::table('pharmacys')->where('id', $pharmacy_id)->first();
@@ -302,8 +307,9 @@ class ImportController extends Controller
      * @param  int|string  $pharmacy_id
      * @param  array<string, string>  $patient
      * @param  list<array{rx_date: string, rx_id: string}>  $rxs
+     * @param  array{word?: ?string, name?: ?string}  $kept  the uploaded slip, set aside until the order is saved
      */
-    private function slipReview($pharmacy_id, array $patient, float $copay, array $rxs, string $alert)
+    private function slipReview($pharmacy_id, array $patient, float $copay, array $rxs, string $alert, array $kept = [])
     {
         $user = new User;
         foreach ($patient as $field => $value) {
@@ -314,6 +320,6 @@ class ImportController extends Controller
 
         return view('import.step2', ['user' => $user, 'pharmacy' => DB::table('pharmacys')->where('pharmacys.id', $pharmacy_id)->first(), 'time_ranges' => $time_ranges,
             'drivers' => DB::table('users')->where('role', 'driver')->where('pharmacy_id', $pharmacy_id)->get(), 'delivery_methods' => DB::table('delivery_methods')->get(),
-            'delivery_times' => DB::table('delivery_times')->get(), 'copay' => $copay, 'rxs' => $rxs, 'alert' => $alert, 'title' => 'Import Order', 'br1' => 'Import', 'br2' => 'Import Order']);
+            'delivery_times' => DB::table('delivery_times')->get(), 'copay' => $copay, 'rxs' => $rxs, 'alert' => $alert, 'slipWord' => $kept['word'] ?? null, 'slipName' => $kept['name'] ?? null, 'title' => 'Import Order', 'br1' => 'Import', 'br2' => 'Import Order']);
     }
 }
