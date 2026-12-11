@@ -1149,3 +1149,12 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Not verified: on production with the owner's browser. Other scripts with a typed version were not looked at.
 - Commit status: commit on `fix/import-spreadsheet-button`. Not pushed by the session.
 - Next action: owner to push and merge (no migration). Until then a hard reload of the Orders page (Cmd+Shift+R) shows the button, and `/orders/{pharmacy}/import` opens the page directly.
+
+## Session log — 2026-12-11: one Import Spreadsheet button
+
+- Request (owner, with pictures of both): the Import Spreadsheet button in the bar above the orders list is not needed, because the Upload Delivery Slip panel has it.
+- Built (branch `fix/one-import-button`): the button is no longer added by `public/js/pages/table-responsive.init.js`. The panel's "Many orders from Excel" section and its Import Spreadsheet link stay, as the one way in. The import page and its address (`/orders/{pharmacy}/import`) are unchanged.
+- Evidence: `OrderSheetImportTest` 15 tests, 227 assertions (the page shows Import Spreadsheet once, in the panel; the script has none); full suite 1068 tests, 8248 assertions, all passing; the Orders page in headless Chrome at 1366 and 390 px: the bar has Focus, Add New Order, Upload Delivery Slip and Print Day, and the panel's link leads to `/orders/2/import`; smoke scripts pass.
+- Not verified: on production. The script's address follows its content since PR #70, so browsers take the new script without a hard reload.
+- Commit status: commit on `fix/one-import-button`. Not pushed by the session.
+- Next action: owner to push and merge (no migration).

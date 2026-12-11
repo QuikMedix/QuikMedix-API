@@ -20,7 +20,7 @@ use Tests\Support\SpeaksMySql;
 use Tests\TestCase;
 
 /**
- * Import Spreadsheet on a pharmacy's Orders page: a workbook or CSV file with one delivery a row
+ * Import Spreadsheet, in the Upload Delivery Slip panel of a pharmacy's Orders page: a workbook or CSV file with one delivery a row
  * goes to /orders/{pharmacy}/import, which shows every row checked, and makes the orders when
  * that page is sent.
  */
@@ -166,15 +166,18 @@ class OrderSheetImportTest extends TestCase
         unlink($path);
     }
 
-    public function test_the_orders_page_leads_to_the_import_from_the_slip_panel_and_from_a_script_no_browser_keeps_stale(): void
+    public function test_the_orders_page_leads_to_the_import_from_the_slip_panel_alone_and_no_browser_keeps_a_stale_script(): void
     {
         $page = $this->as(7)->get('/orders/2')->assertOk();
         // Who opens Upload Delivery Slip looking for Excel finds the way there, written by the page itself.
         $page->assertSeeInOrder(['id="offcanvasRight"', 'Drop PDF file here or click to upload.', 'Many orders from Excel', 'id="import-sheet-link" href="http://localhost/orders/2/import"'], false);
-        // The button beside it is added by a script. Its address follows what is in the file, so a browser
-        // that kept the script from before the button asks for it again.
+        // That link is the one way in: the bar above the list has no second Import Spreadsheet button.
+        // The bar's buttons are added by a script, whose address follows what is in the file, so a browser
+        // that kept an older script asks for it again.
         $script = public_path('js/pages/table-responsive.init.js');
-        $this->assertStringContainsString('id="import-orders-button"', (string) file_get_contents($script));
+        $this->assertStringContainsString('Upload Delivery Slip', (string) file_get_contents($script));
+        $this->assertStringNotContainsString('Import Spreadsheet', (string) file_get_contents($script));
+        $this->assertSame(1, substr_count((string) $page->getContent(), 'Import Spreadsheet'));
         $page->assertSee('/js/pages/table-responsive.init.js?v='.substr((string) md5_file($script), 0, 10).'"', false)->assertDontSee('page-routes-2');
 
         $folder = sys_get_temp_dir().'/qm-assets-'.uniqid();
