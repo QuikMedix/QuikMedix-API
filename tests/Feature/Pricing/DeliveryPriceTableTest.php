@@ -33,7 +33,7 @@ class DeliveryPriceTableTest extends TestCase
     use InsertsRows;
     use SpeaksMySql;
 
-    private const float MILE = 1609.344;
+    protected const float MILE = 1609.344;
 
     /** A customer of QA Test Pharmacy 2 at each kind of address, by user id. */
     private const array PLACES = [
@@ -42,7 +42,7 @@ class DeliveryPriceTableTest extends TestCase
     ];
 
     /** Metres by road the faked map service answers, by "lat,lng" of the destination; null makes it fail. */
-    private static array $meters = [];
+    protected static array $meters = [];
 
     protected function setUp(): void
     {
@@ -98,17 +98,17 @@ class DeliveryPriceTableTest extends TestCase
     }
 
     /** An order as the forms and the saved row describe it. */
-    private function order(int $patient, int $service, array $more = []): object
+    protected function order(int $patient, int $service, array $more = []): object
     {
         return (object) ($more + ['id' => null, 'pharmacy_id' => 2, 'user_id' => $patient, 'delivery_time_id' => $service, 'fridge' => 0, 'type_driver' => 1, 'extra_charge_driver' => 0, 'created' => now()->toDateTimeString()]);
     }
 
-    private function fee(int $patient, int $service, array $more = []): float
+    protected function fee(int $patient, int $service, array $more = []): float
     {
         return app(QuoteDelivery::class)->forOrder($this->order($patient, $service, $more));
     }
 
-    private function saved(array $order): object
+    protected function saved(array $order): object
     {
         $id = $this->row('orders', $order + ['pharmacy_id' => 2, 'statuse_id' => 1, 'delivery_method_id' => 1, 'type_driver' => 1, 'fridge' => 0, 'extra_charge_driver' => 0, 'copay' => 0, 'statuse_copay' => '1',
             'invoice_payed' => '0', 'created' => now()->toDateTimeString(), 'count_bags' => 1]);
@@ -116,19 +116,19 @@ class DeliveryPriceTableTest extends TestCase
         return DB::table('orders')->where('id', $id)->first();
     }
 
-    private function as(int $userId): static
+    protected function as(int $userId): static
     {
         $this->app['auth']->forgetGuards();
 
         return $this->actingAs(User::findOrFail($userId))->withSession(['user_2fa' => $userId]);
     }
 
-    private function askQuote(array $form, int $pharmacy = 2, int $as = 7): TestResponse
+    protected function askQuote(array $form, int $pharmacy = 2, int $as = 7): TestResponse
     {
         return $this->as($as)->postJson("/orders/$pharmacy/quote", $form);
     }
 
-    private function routingRequests(): int
+    protected function routingRequests(): int
     {
         return Http::recorded(fn ($request): bool => str_contains($request->url(), 'router.hereapi.com'))->count();
     }
@@ -139,14 +139,16 @@ class DeliveryPriceTableTest extends TestCase
     public static function ninePrices(): array
     {
         return [
-            'NYC, Next Day' => [11, 1, 8.00], 'NYC, Same Day' => [11, 2, 12.00], 'NYC, ASAP' => [11, 3, 25.00],
+            'Manhattan, Next Day' => [13, 1, 8.50], 'Manhattan, Same Day' => [13, 2, 12.00], 'Manhattan, ASAP' => [13, 3, 25.00],
+            'Brooklyn, Next Day' => [11, 1, 8.00], 'Brooklyn, Same Day' => [11, 2, 12.00], 'Brooklyn, ASAP' => [11, 3, 25.00],
+            'Queens, Next Day' => [12, 1, 8.00], 'the Bronx, Next Day' => [14, 1, 8.00], 'Staten Island, Next Day' => [15, 1, 8.00],
             'up to 50 miles, Next Day' => [21, 1, 9.00], 'up to 50 miles, Same Day' => [21, 2, 15.00], 'up to 50 miles, ASAP' => [21, 3, 30.00],
             'over 50 miles, Next Day' => [22, 1, 11.00], 'over 50 miles, Same Day' => [22, 2, 20.00], 'over 50 miles, ASAP' => [22, 3, 40.00],
         ];
     }
 
     #[DataProvider('ninePrices')]
-    public function test_each_of_the_nine_prices_is_the_whole_fee(int $patient, int $service, float $price): void
+    public function test_each_service_price_is_the_whole_fee_of_the_first_attempt(int $patient, int $service, float $price): void
     {
         // The plan's older area price ($5 to $20) and service markup ($1 to $3) are not added again.
         $this->assertSame($price, $this->fee($patient, $service));
@@ -154,12 +156,15 @@ class DeliveryPriceTableTest extends TestCase
         $this->assertSame([true, 'table', $price, 'Plan Standard: price table', 1], [$quote['ok'], $quote['pricing'], $quote['fee'], $quote['source'], count($quote['lines'])]);
     }
 
-    public function test_each_of_the_five_boroughs_is_the_nyc_row_without_asking_for_a_distance(): void
+    public function test_each_of_the_five_boroughs_is_a_city_row_without_asking_for_a_distance_and_manhattan_has_its_own(): void
     {
         foreach ([11 => 'Brooklyn', 12 => 'Queens', 13 => 'Manhattan', 14 => 'The Bronx', 15 => 'Staten Island'] as $patient => $borough) {
             $quote = app(QuoteDelivery::class)->quote($this->order($patient, 2));
-            $this->assertSame([12.00, 'nyc', null, "NYC ($borough), Same Day"], [$quote['fee'], $quote['zone'], $quote['miles'], $quote['lines'][0]['label']], $borough);
+            $this->assertSame([12.00, $borough === 'Manhattan' ? 'manh' : 'nyc', null, "NYC ($borough), Same Day"], [$quote['fee'], $quote['zone'], $quote['miles'], $quote['lines'][0]['label']], $borough);
         }
+        // Manhattan's own row is its own price: raised, it moves Manhattan and no other borough.
+        DB::table('plans')->where('id', 1)->update(['price_table' => json_encode(['manh' => [1 => 9.75, 2 => 13, 3 => 26, 'a2' => 6, 'a3' => 6]] + PriceTable::STANDARD)]);
+        $this->assertSame([9.75, 8.0, 8.0], [$this->fee(13, 1), $this->fee(11, 1), $this->fee(14, 1)]);
         $this->assertSame(0, $this->routingRequests());
         // Places next to the city are not in it.
         foreach (['40.9312,-73.8988' => 'Yonkers', '40.7178,-74.0431' => 'Jersey City', '40.7268,-73.6343' => 'Garden City', '0,0' => 'no place', '' => 'nothing'] as $location => $name) {
@@ -410,12 +415,16 @@ class DeliveryPriceTableTest extends TestCase
         DB::table('plans')->where('id', 1)->update(['price_table' => null, 'price_table_active' => 0]);
         $form = ['save' => 1, 'name' => 'Standard', 'order_rate' => 100, 'tariff' => 5, 'tariff_next_day' => 1, 'tariff_same_day' => 2, 'tariff_asap' => 3, 'tariff_after_hours' => 4, 'tariff_fridge' => 2.5,
             'tariff_area2' => 7, 'tariff_area3' => 9, 'tariff_area_more' => 20];
-        $table = ['nyc' => [1 => '8.00', 2 => '12.00', 3 => '25.00'], 'near' => [1 => '9.00', 2 => '15.00', 3 => '30.00'], 'far' => [1 => '11.00', 2 => '20.00', 3 => '40.00']];
+        $table = ['manh' => [1 => '8.50', 2 => '12.00', 3 => '25.00', 'a2' => '6.00', 'a3' => '6.00'], 'nyc' => [1 => '8.00', 2 => '12.00', 3 => '25.00', 'a2' => '6.00', 'a3' => '6.00'],
+            'near' => [1 => '9.00', 2 => '15.00', 3 => '30.00', 'a2' => '7.00', 'a3' => '7.00'], 'far' => [1 => '11.00', 2 => '20.00', 3 => '40.00', 'a2' => '9.00', 'a3' => '9.00']];
 
         // The editor: the standard prices to begin with, and each pharmacy on the plan with the price in force and its source.
         $page = $this->as(1)->get('/settings/plans/1/edit')->assertOk();
-        $page->assertSeeInOrder(['Delivery prices by service and destination (USD)', 'Next Day', 'Same Day', 'ASAP', 'Any of the five NYC boroughs', 'name="price_table[nyc][1]" value="8.00"', 'name="price_table[nyc][3]" value="25.00"',
-            'Outside NYC, up to 50 driving miles', 'name="price_table[near][2]" value="15.00"', 'Outside NYC, over 50 driving miles', 'name="price_table[far][3]" value="40.00"',
+        $page->assertSeeInOrder(['Delivery prices by service and destination (USD)', 'Next Day', 'Same Day', 'ASAP', '2nd attempt', '3rd attempt',
+            '<td>Manhattan</td>', 'name="price_table[manh][1]" value="8.50"', 'name="price_table[manh][3]" value="25.00"', 'name="price_table[manh][a2]" value="6.00"', 'name="price_table[manh][a3]" value="6.00"',
+            'Brooklyn, Queens, the Bronx and Staten Island', 'name="price_table[nyc][1]" value="8.00"', 'name="price_table[nyc][3]" value="25.00"', 'name="price_table[nyc][a2]" value="6.00"',
+            'Outside NYC, up to 50 driving miles', 'name="price_table[near][2]" value="15.00"', 'name="price_table[near][a2]" value="7.00"', 'name="price_table[near][a3]" value="7.00"',
+            'Outside NYC, over 50 driving miles', 'name="price_table[far][3]" value="40.00"', 'name="price_table[far][a2]" value="9.00"', 'name="price_table[far][a3]" value="9.00"',
             'They are not saved on this plan yet.', 'Not in use', 'Pharmacies on this plan'], false);
         $page->assertSeeInOrder(['data-pharmacy="5" data-priced-by="table"', 'data-pharmacy="3" data-priced-by="own"', 'Its own prices', 'Area 1 price: <strong>$6.00</strong>', "pharmacy's own", 'Area 2 price: <strong>$7.00</strong>', 'plan',
             'Same Day markup: <strong>$2.50</strong>', "pharmacy's own", 'data-pharmacy="2" data-priced-by="table"', 'This table', 'I have seen which pharmacies keep their own prices'], false);
@@ -437,11 +446,21 @@ class DeliveryPriceTableTest extends TestCase
 
         // A price that is no price is refused, and what was saved stays.
         $this->as(1)->post('/settings/plans/1/edit', $form + ['price_table' => ['nyc' => [1 => '-1']] + $table, 'price_table_active' => 1])->assertRedirect('settings/plans/1/edit');
-        $this->as(1)->get('/settings/plans/1/edit')->assertOk()->assertSee('The delivery price table was not saved. Enter a price from 0 to 9999.99 for Next Day, Any of the five NYC boroughs.');
+        $this->as(1)->get('/settings/plans/1/edit')->assertOk()->assertSee('The delivery price table was not saved. Enter a price from 0 to 9999.99 for Next Day, Brooklyn, Queens, the Bronx and Staten Island.');
         $this->assertSame(8.5, PriceTable::of(DB::table('plans')->find(1))['nyc'][1]);
+        // So is a table that leaves out what going back costs, or Manhattan.
+        $without = $table;
+        unset($without['far']['a3']);
+        $this->as(1)->post('/settings/plans/1/edit', $form + ['price_table' => $without, 'price_table_active' => 1])->assertRedirect('settings/plans/1/edit');
+        $this->as(1)->get('/settings/plans/1/edit')->assertOk()->assertSee('Enter a price from 0 to 9999.99 for 3rd attempt, Outside NYC, over 50 driving miles.');
+        $this->as(1)->post('/settings/plans/1/edit', $form + ['price_table' => array_diff_key($table, ['manh' => 1]), 'price_table_active' => 1])->assertRedirect('settings/plans/1/edit');
+        $this->as(1)->get('/settings/plans/1/edit')->assertOk()->assertSee('Enter a price from 0 to 9999.99 for Next Day, Manhattan.');
+        // A repeat price is changed like any other.
+        $this->as(1)->post('/settings/plans/1/edit', $form + ['price_table' => ['near' => ['a2' => '7.25'] + $table['near']] + $table, 'price_table_active' => 1])->assertRedirect('settings/plans');
+        $this->assertSame([7.25, 7.0], [PriceTable::of(DB::table('plans')->find(1))['near']['a2'], PriceTable::of(DB::table('plans')->find(1))['near']['a3']]);
 
         // Only a Super Admin changes the table: an admin sees it and saves the rest of the plan.
-        $this->as(2)->get('/settings/plans/1/edit')->assertOk()->assertSee('Only a Super Admin changes these prices.')->assertSee('name="price_table[nyc][1]" value="8.50" aria-label="Next Day, Any of the five NYC boroughs" disabled', false);
+        $this->as(2)->get('/settings/plans/1/edit')->assertOk()->assertSee('Only a Super Admin changes these prices.')->assertSee('name="price_table[nyc][1]" value="8.50" aria-label="Next Day, Brooklyn, Queens, the Bronx and Staten Island" disabled', false);
         $table['nyc'][1] = '1.00';
         $this->as(2)->post('/settings/plans/1/edit', ['tariff' => 5.5] + $form + ['price_table' => $table, 'price_table_active' => 0])->assertRedirect('settings/plans');
         $plan = DB::table('plans')->find(1);
@@ -470,8 +489,8 @@ class DeliveryPriceTableTest extends TestCase
 
     public function test_the_tariff_map_shows_the_prices_in_force(): void
     {
-        $this->as(1)->get('/pharmacys/tariff_map/2')->assertOk()->assertSeeInOrder(['id="price-table-in-force"', 'Delivery prices in force: the price table of plan Standard', 'Any of the five NYC boroughs', '$8.00', '$12.00', '$25.00',
-            'Outside NYC, over 50 driving miles', '$40.00'], false);
+        $this->as(1)->get('/pharmacys/tariff_map/2')->assertOk()->assertSeeInOrder(['id="price-table-in-force"', 'Delivery prices in force: the price table of plan Standard', '2nd attempt', '3rd attempt', '<td>Manhattan</td>', '$8.50', '$12.00', '$25.00', '$6.00', '$6.00',
+            'Brooklyn, Queens, the Bronx and Staten Island', '$8.00', 'Outside NYC, up to 50 driving miles', '$7.00', '$7.00', 'Outside NYC, over 50 driving miles', '$40.00', '$9.00', '$9.00'], false);
         $this->as(1)->get('/pharmacys/tariff_map/3')->assertOk()->assertSee("Delivery prices in force: Own Price Pharmacy's own prices", false)->assertSee('Area 1 price $6.00, Same Day markup $2.50');
         $this->as(1)->get('/pharmacys/tariff_map/4')->assertOk()->assertDontSee('id="price-table-in-force"', false);
     }

@@ -8,7 +8,9 @@ use App\Models\PharmacyArea;
 use App\Models\Area;
 use App\Support\Notifications;
 use App\Support\GeoPoint;
+use App\Support\OrderAttempts;
 use App\Support\OrderStatus;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use stdClass;
@@ -39,6 +41,10 @@ class ChangeOrderStatus
 
             $changes = ['statuse_id' => $statusId];
             if (in_array($statusId, [4, 8, 9, 10], true)) {
+                if ($statusId === OrderStatus::DELIVERED) {
+                    // Marked delivered by hand: the attempt that delivered it, by the order's driver when it has one.
+                    OrderAttempts::record($order, OrderAttempts::DELIVERED, $order->driver_id ?? null, Auth::id());
+                }
                 $changes += $this->completionDetails($order);
                 RouteStop::query()->where('order_id', $orderId)->delete();
             } elseif (in_array((int) $order->statuse_id, [4, 8, 9, 10], true)) {
@@ -60,10 +66,16 @@ class ChangeOrderStatus
     /**
      * Preserve the existing manual completion tariff and delivery address rules.
      *
-     * @return array{finish: string, delivery_address: string, delivery_location: ?string, tariff: float}
+     * An order priced by its plan's table gets the table's price and what its attempts add, from
+     * the one calculation; when that cannot be worked out now it is left without a price and
+     * priced with its invoice.
+     *
+     * @return array{finish: string, delivery_address: string, delivery_location: ?string, tariff: ?float}
      */
     private function completionDetails(stdClass $order): array
     {
+        $pricing = app(CalculateOrderTariff::class);
+        $byTable = $pricing->byTable($order);
         $pharmacy = DB::table('pharmacys')->where('id', $order->pharmacy_id)->first();
         $plan = DB::table('plans')->where('id', $pharmacy->plan_id)->first();
         $patient = DB::table('users')->where('id', $order->user_id)->first();
@@ -103,7 +115,7 @@ class ChangeOrderStatus
             'finish' => now()->toDateTimeString(),
             'delivery_address' => $patient->{'address'.$suffix}.', '.$patient->{'zip'.$suffix}.', Apt '.$patient->{'apartment'.$suffix},
             'delivery_location' => $patient->{'location'.$suffix},
-            'tariff' => $tariff,
+            'tariff' => $byTable ? $pricing->orNull($order) : $tariff,
         ];
     }
 

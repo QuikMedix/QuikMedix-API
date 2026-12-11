@@ -87,7 +87,7 @@ class PlanController extends Controller
     }
 
     /**
-     * What the plan form shows of the delivery price table: the nine prices, whether the plan
+     * What the plan form shows of the delivery price table: its prices, whether the plan
      * prices by them, who may change them, and each pharmacy on the plan with the prices that
      * will be in force for it and where they come from.
      *

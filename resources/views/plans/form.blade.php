@@ -105,16 +105,17 @@
                                         <hr>
                                         <h4 class="card-title" id="price-table">Delivery prices by service and destination (USD)</h4>
                                         <p class="text-muted mb-2">Each price is the whole standard delivery fee for a QuikMedix driver: the area prices and the Next Day, Same Day and ASAP markups above are not added to it.
-                                            An address in Brooklyn, Queens, Manhattan, the Bronx or Staten Island is the first row whatever the mileage. Outside the city the driving distance from the pharmacy that hands over the package decides, and exactly 50 miles is still the middle row.
+                                            A delivery address in Manhattan is the first row and one in Brooklyn, Queens, the Bronx or Staten Island the second, whatever the mileage. Outside the city the driving distance from the pharmacy that hands over the package decides, and exactly 50 miles is still the nearer row.
+                                            The service price is charged for the first attempt. Each time the driver has to go back, the 2nd attempt or 3rd attempt price of the row is added once, whatever the service; an attempt after the third costs what the third does.
                                             A refrigerated package still adds the fridge markup above, After Hours orders keep the area price and the After Hours markup, and co-pays are never part of the delivery fee.</p>
                                         <div class="table-responsive">
-                                            <table class="table table-bordered mb-2" style="max-width: 820px;">
-                                                <thead><tr><th>Destination</th>@foreach(\App\Support\PriceTable::COLUMNS as $service)<th style="width: 150px;">{{ $service }}</th>@endforeach</tr></thead>
+                                            <table class="table table-bordered mb-2" style="max-width: 1080px;">
+                                                <thead><tr><th>Destination</th>@foreach(\App\Support\PriceTable::COLUMNS + \App\Support\PriceTable::ATTEMPTS as $service)<th style="width: 150px;">{{ $service }}</th>@endforeach</tr></thead>
                                                 <tbody>
                                                     @foreach(\App\Support\PriceTable::ROWS as $row => $destination)
                                                     <tr>
                                                         <td>{{ $destination }}</td>
-                                                        @foreach(\App\Support\PriceTable::COLUMNS as $column => $service)
+                                                        @foreach(\App\Support\PriceTable::COLUMNS + \App\Support\PriceTable::ATTEMPTS as $column => $service)
                                                         <td><div class="input-group"><div class="input-group-prepend"><span class="input-group-text">$</span></div><input type="number" step="0.01" min="0" max="9999.99" class="form-control" required name="price_table[{{ $row }}][{{ $column }}]" value="{{ number_format($priceTable[$row][$column], 2, '.', '') }}" aria-label="{{ $service }}, {{ $destination }}" @disabled(! $canPrice)></div></td>
                                                         @endforeach
                                                     </tr>
@@ -142,7 +143,7 @@
                                                         <td><a href="/pharmacys/edit/{{ $pharmacy->id }}">{{ $pharmacy->name }}</a></td>
                                                         @if($pharmacy->own === [])
                                                         <td><span class="badge badge-success">This table</span>@unless($priceTableActive) <span class="text-muted">once it is switched on</span>@endunless</td>
-                                                        <td>The nine prices above. Refrigerated: +${{ number_format($pharmacy->fridge['amount'], 2) }} <span class="text-muted">({{ $pharmacy->fridge['from'] === 'pharmacy' ? "the pharmacy's own" : 'plan' }})</span>.</td>
+                                                        <td>The prices above. Refrigerated: +${{ number_format($pharmacy->fridge['amount'], 2) }} <span class="text-muted">({{ $pharmacy->fridge['from'] === 'pharmacy' ? "the pharmacy's own" : 'plan' }})</span>.</td>
                                                         @else
                                                         <td><span class="badge badge-warning">Its own prices</span><div class="small text-muted">The table does not apply to it. Clear its own area prices and markups on the pharmacy's page to move it to the table.</div></td>
                                                         <td>

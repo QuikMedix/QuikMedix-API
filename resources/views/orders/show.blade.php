@@ -85,6 +85,7 @@ audio {
     <x-flash-messages />
     @include('orders.tracking', ['order' => $order, 'statuses' => $statuses])
     @include('orders.not_home', ['order' => $order, 'notHome' => $notHome ?? []])
+    @include('orders.attempts', ['attempts' => $attempts ?? collect(), 'deliveryFee' => $deliveryFee ?? null])
  <!-- start page title -->
 	<ul class="nav nav-tabs">
                 <li class="nav-item">

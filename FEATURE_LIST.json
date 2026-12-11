@@ -1240,7 +1240,8 @@
         "Browser (headless Chrome): the order form's Cost box driven through the real customer picker: a price, Same Day, fridge, the map service down, Try again, a server error; no NaN on the page. Plan editor and tariff map at 1366 and 390 px."
       ],
       "evidence": [
-        "2026-12-09 DeliveryPriceTableTest: 29 tests, 228 assertions pass. Full suite 993 tests, 6936 assertions pass. tests/smoke/order-quote.js: 28 checks; 16 smoke scripts pass. Mutation check: eight rules broken one at a time (50 miles in the upper band, rounded miles compared, borough check skipped, quoted fee not held, fridge dropped, a failed distance as zero miles, distance not remembered) each failed a test. The browser run found the Cost box started only inside another handler on the add form; fixed and re-run."
+        "2026-12-09 DeliveryPriceTableTest: 29 tests, 228 assertions pass. Full suite 993 tests, 6936 assertions pass. tests/smoke/order-quote.js: 28 checks; 16 smoke scripts pass. Mutation check: eight rules broken one at a time (50 miles in the upper band, rounded miles compared, borough check skipped, quoted fee not held, fridge dropped, a failed distance as zero miles, distance not remembered) each failed a test. The browser run found the Cost box started only inside another handler on the add form; fixed and re-run.",
+        "2026-12-11 The table now has Manhattan's own row ($8.50 / $12 / $25), the other four boroughs in theirs, and a 2nd and 3rd attempt price for each destination (see delivery-attempt-charges). DeliveryPriceTableTest 35 tests pass."
       ],
       "notes": "Needs migration 2026_12_10_000000_add_delivery_price_table (plans.price_table*, orders.quote_*). Until it runs everything is priced as before. No plan uses the table until a Super Admin switches it on. The map service was faked in tests; HERE's real answers, MySQL and production were not exercised. The borough outlines are the Census 1:500,000 county boundaries the application ships: an address within about a hundred metres of the city line can fall on the wrong side. Under the table the same-day minimum does not turn a Same Day order into the ASAP price. Orders made by the web order form and the slip import are quoted when saved; orders made elsewhere are priced at delivery. Facility order forms were not changed."
     },
@@ -1346,6 +1347,24 @@
         "2026-12-11 NotHomeTest 21 tests, 431 assertions; full suite 1067 tests, 8236 assertions pass; access matrix has the one new web route for managers and the pharmacy's own staff."
       ],
       "notes": "New API routes only; /api/routes gains leave_spot, leave_signature, leave_signed_at and leave_copay on an order. Needs the migration 2026_12_14_000000_create_not_home_requests; before it runs the routes answer 404 and deliveries go on as before. The apps need this server: the patient screen shows the server's answer and Try again against a server without it. Not seen: the app screens on a device, push alerts."
+    },
+    {
+      "id": "delivery-attempt-charges",
+      "priority": 69,
+      "area": "pricing",
+      "title": "The first attempt costs the service price; each time the driver goes back adds the destination's repeat price, and the order shows every attempt with its charge",
+      "user_visible_behavior": "A tariff plan's price table has four destinations (Manhattan; Brooklyn, Queens, the Bronx and Staten Island; outside NYC up to and including 50 driving miles from the pharmacy; outside NYC over 50) and five prices each: Next Day, Same Day, ASAP, 2nd attempt, 3rd attempt (8.50/12/25/6/6, 8/12/25/6/6, 9/15/30/7/7, 11/20/40/9/9 to begin with). An order is charged its service price, with fridge surcharge and extra charge, for the first attempt. Each further attempt adds the destination's repeat price once, whatever the service; a 4th and later attempts cost what the 3rd does. An attempt is a trip to the door that ended: delivered, or the customer unavailable or the order refused once dispatch confirmed it. The order's page shows \"Delivery attempts and charges\" to the pharmacy's staff, dispatch and managers: each attempt with its time, outcome, driver, charge and how the charge comes about, and the total, which is the delivery fee saved on the order and taken by its invoice. A Manhattan ASAP order: $25.00, then $31.00, then $37.00.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (DeliveryAttemptsTest, 12): the owner's example through the driver's report, dispatch's approval and the driver's photo; an order delivered the first time; the repeat price by destination whatever the service, and a 4th attempt; fridge and extra charge in the first attempt only; a charged attempt held when the table changes; orders the table does not price; an order that cannot be priced yet; Delivered set by hand, once; Returned is no attempt; the order page for the pharmacy, dispatch and the super admin and not the driver; the invoice's total and its note; a fee changed by hand; an order quoted before Manhattan's row; a table saved before, through the migration and before it; before the migration.",
+        "DeliveryPriceTableTest (35): Manhattan's own row and price, the other boroughs, the editor with 20 prices, a table without a repeat price or without Manhattan refused, the tariff map.",
+        "Mutation: 29 rules broken one at a time; 28 caught, one equivalent.",
+        "Order page, plan editor and tariff map opened in headless Chrome at 1366 and 390 px."
+      ],
+      "evidence": [
+        "2026-12-11 DeliveryAttemptsTest and DeliveryPriceTableTest pass; full suite 1121 tests pass."
+      ],
+      "notes": "Migration 2026_12_15_000000_create_order_attempts (table order_attempts; saved price tables get Manhattan's row and the repeat prices, prices already saved untouched). The table is switched on per plan as before. FinalizeFailedDelivery and ChangeOrderStatus price a table-priced order through the one calculation now; orders priced the older way keep those two places' own older sums. Open: an order invoiced after a failed attempt and delivered in a later invoice period is billed as invoices have always billed an order completed twice, not by the difference."
     }
   ]
 }

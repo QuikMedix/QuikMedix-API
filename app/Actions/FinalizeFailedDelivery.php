@@ -8,12 +8,15 @@ use App\Models\DriverPayout;
 use App\Models\PackageTransition;
 use App\Models\RouteStop;
 use App\Support\GeoPoint;
+use App\Support\OrderAttempts;
+use App\Support\OrderStatus;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
 /**
  * Closes a stop the driver could not deliver (patient unavailable or refused): sets the status,
- * charges the pharmacy tariff, pays the driver, and sends the packages back to the office or pharmacy.
+ * writes down the attempt, charges the pharmacy tariff, pays the driver, and sends the packages
+ * back to the office or pharmacy.
  *
  * Extracted unchanged from the driver API's update_status so dispatch approval can run it for the
  * reporting driver instead of the signed-in user.
@@ -26,12 +29,16 @@ class FinalizeFailedDelivery
         abort_if($order === null, 404, 'Order not found');
 
         Order::query()->where('id', $orderId)->update(['statuse_id' => $statusId]);
+        // The driver went to the door and it did not end in a delivery: an attempt, charged like any other.
+        OrderAttempts::record($order, $statusId === OrderStatus::REFUSED ? OrderAttempts::REFUSED : OrderAttempts::UNAVAILABLE, $driverId);
+        $pricing = app(CalculateOrderTariff::class);
         Order::query()->where('id', $orderId)->update([
             'finish' => date('Y-m-d H:i:s'),
             'drop_off_photo' => null,
             'signature_photo' => null,
             'signature_type' => null,
-            'tariff' => $this->tariff($order),
+            // An order priced by its plan's table gets the table's price and what its attempts add; any other keeps the calculation below.
+            'tariff' => $pricing->byTable($order) ? $pricing->orNull($order) : $this->tariff($order),
         ]);
 
         $routes = DB::table('routes_priority')->where('order_id', $orderId)->where('driver_id', $driverId)->where('type', 'patient')->get();

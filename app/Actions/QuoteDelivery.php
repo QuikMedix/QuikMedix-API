@@ -17,11 +17,13 @@ use Throwable;
  * price saved on the order, and through that the invoice.
  *
  * A pharmacy whose tariff plan has an active price table is priced by the table:
- *   1. the delivery address in any of the five boroughs is the NYC row, whatever the mileage;
+ *   1. the delivery address in any of the five boroughs is a city row, whatever the mileage:
+ *      Manhattan its own, the other four boroughs theirs;
  *   2. otherwise the driving distance from the pharmacy that hands over the package decides:
  *      up to and including 50 miles the nearer row, above it the farther one;
- *   3. the cell of that row and the order's service is the whole standard fee;
+ *   3. the cell of that row and the order's service is the whole standard fee of the first attempt;
  *   4. a refrigerated package adds the fridge surcharge, and an order's own extra charge is added.
+ * Going back after an attempt that did not deliver is charged on top, once an attempt (OrderAttempts).
  * After Hours orders, orders a pharmacy's own driver delivers, and pharmacies with prices of
  * their own keep the older calculation (CalculateOrderTariff::legacy).
  *
@@ -45,6 +47,18 @@ class QuoteDelivery
      */
     public function forOrder(object $order): float
     {
+        return $this->priced($order)['fee'];
+    }
+
+    /**
+     * The same, with how the fee comes about: the quote as quote() gives it, kept on the order.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws PriceUnavailable
+     */
+    public function priced(object $order): array
+    {
         $quote = $this->quote($order, true);
         if (! $quote['ok']) {
             throw new PriceUnavailable($quote['missing']);
@@ -54,7 +68,17 @@ class QuoteDelivery
                 'quote_key' => $quote['key'], 'quote_basis' => mb_substr($quote['basis'], 0, 255)]);
         }
 
-        return $quote['fee'];
+        return $quote;
+    }
+
+    /** The customer's delivery address as a stored "lat,lng": the one of their addresses they marked as the one to deliver to. */
+    public static function addressOf(?object $patient): ?string
+    {
+        return match ((int) ($patient->primary_address ?? 1)) {
+            3 => $patient->location3 ?? null,
+            2 => $patient->location2 ?? null,
+            default => $patient->location ?? null,
+        };
     }
 
     /**
@@ -149,11 +173,7 @@ class QuoteDelivery
     private function byTable(object $order, object $pharmacy, object $plan, object $patient, int $service): array
     {
         $table = PriceTable::of($plan);
-        $address = match ((int) ($patient->primary_address ?? 1)) {
-            3 => $patient->location3 ?? null,
-            2 => $patient->location2 ?? null,
-            default => $patient->location ?? null,
-        };
+        $address = self::addressOf($patient);
         $fridge = (int) ($order->fridge ?? 0) === 1;
         $extra = round((float) ($order->extra_charge_driver ?? 0), 2);
         $where = substr(md5($pharmacy->id.'|'.$pharmacy->location.'|'.$address), 0, 16);
@@ -172,7 +192,7 @@ class QuoteDelivery
         if ($missing === []) {
             $borough = NycBoroughs::of($address);
             if ($borough !== null) {
-                $zone = 'nyc';
+                $zone = PriceTable::cityRow($borough);
             } elseif (str_starts_with((string) ($order->quote_key ?? ''), $where.':') && in_array($order->quote_zone ?? null, ['near', 'far'], true) && is_numeric($order->quote_miles ?? null)) {
                 // Same pharmacy and same address as when the order was last priced: the distance measured then stands.
                 [$zone, $miles] = [$order->quote_zone, (float) $order->quote_miles];
@@ -194,7 +214,7 @@ class QuoteDelivery
         }
 
         $destination = match ($zone) {
-            'nyc' => 'NYC ('.ucfirst($borough).')',
+            'manh', 'nyc' => 'NYC ('.ucfirst($borough).')',
             'near' => 'Outside NYC, '.self::milesText($miles, false).' driving miles (up to 50)',
             default => 'Outside NYC, '.self::milesText($miles, true).' driving miles (over 50)',
         };

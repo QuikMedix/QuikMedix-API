@@ -46,13 +46,13 @@
                                 <div class="card-body" id="price-table-in-force">
                                     @if($priceTable !== null)
                                     <h4 class="card-title">Delivery prices in force: the price table of plan {{ $pharmacy_plan->name }}</h4>
-                                    <p class="text-muted mb-2">A delivery by a QuikMedix driver costs the price below for its destination and service. The areas on the map no longer set that price; they still set the After Hours price and the price for the pharmacy's own driver.</p>
+                                    <p class="text-muted mb-2">A delivery by a QuikMedix driver costs the price below for its destination and service. If the driver has to go back, the 2nd attempt or 3rd attempt price is added once for each further attempt, whatever the service. The areas on the map no longer set that price; they still set the After Hours price and the price for the pharmacy's own driver.</p>
                                     <div class="table-responsive">
-                                        <table class="table table-bordered mb-0" style="max-width: 760px;">
-                                            <thead><tr><th>Destination</th>@foreach(\App\Support\PriceTable::COLUMNS as $service)<th>{{ $service }}</th>@endforeach</tr></thead>
+                                        <table class="table table-bordered mb-0" style="max-width: 980px;">
+                                            <thead><tr><th>Destination</th>@foreach(\App\Support\PriceTable::COLUMNS + \App\Support\PriceTable::ATTEMPTS as $service)<th>{{ $service }}</th>@endforeach</tr></thead>
                                             <tbody>
                                                 @foreach(\App\Support\PriceTable::ROWS as $row => $destination)
-                                                <tr><td>{{ $destination }}</td>@foreach(\App\Support\PriceTable::COLUMNS as $column => $service)<td>${{ number_format($priceTable[$row][$column], 2) }}</td>@endforeach</tr>
+                                                <tr><td>{{ $destination }}</td>@foreach(\App\Support\PriceTable::COLUMNS + \App\Support\PriceTable::ATTEMPTS as $column => $service)<td>${{ number_format($priceTable[$row][$column], 2) }}</td>@endforeach</tr>
                                                 @endforeach
                                             </tbody>
                                         </table>
