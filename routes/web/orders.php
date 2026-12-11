@@ -6,6 +6,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderCreationController;
 use App\Http\Controllers\OrderExceptionController;
 use App\Http\Controllers\OrderPrintController;
+use App\Http\Controllers\OrderSheetImportController;
 use App\Http\Controllers\OrderStatusController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RefillController;
@@ -43,6 +44,11 @@ Route::post('/orders/{pharmacy_id}/exceptions/{order_id}/{exception_id}/reject',
 Route::post('/orders/{pharmacy_id}/show/{order_id}', [OrderController::class, 'handleShowAction']);
 Route::post('/orders/{pharmacy_id}/quote', \App\Http\Controllers\OrderQuoteController::class)->whereNumber('pharmacy_id');
 Route::get('/orders/{pharmacy_id}/id-photo/{order_id}', \App\Http\Controllers\CustomerIdPhotoController::class)->whereNumber(['pharmacy_id', 'order_id']);
+// Many orders from one spreadsheet: upload, check every row, then create.
+Route::get('/orders/{pharmacy_id}/import', [OrderSheetImportController::class, 'form'])->whereNumber('pharmacy_id')->name('orders.import');
+Route::post('/orders/{pharmacy_id}/import', [OrderSheetImportController::class, 'check'])->whereNumber('pharmacy_id')->name('orders.import.check');
+Route::get('/orders/{pharmacy_id}/import/template', [OrderSheetImportController::class, 'template'])->whereNumber('pharmacy_id')->name('orders.import.template');
+Route::post('/orders/{pharmacy_id}/import/{batch}', [OrderSheetImportController::class, 'create'])->whereNumber('pharmacy_id')->name('orders.import.create');
 Route::get('/orders/{pharmacy_id}/add', [OrderController::class, 'create'])->whereNumber('pharmacy_id')->name('orders.pharmacy.create');
 Route::post('/orders/{pharmacy_id}/add', [OrderController::class, 'store'])->whereNumber('pharmacy_id')->name('orders.pharmacy.store');
 Route::get('/orders/{pharmacy_id}/facilitys_add', [FacilityOrderController::class, 'create'])->whereNumber('pharmacy_id')->name('orders.pharmacy.facility.create');

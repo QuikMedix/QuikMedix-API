@@ -12,6 +12,8 @@ class OrderStatus
 
     public const int DELIVERED = 4;
 
+    public const int CANCELLED = 5;
+
     /** Collected from the pharmacy and on its way to the hub, not to the patient. */
     public const int PICKED_UP = 6;
 
@@ -20,6 +22,9 @@ class OrderStatus
     public const int PATIENT_UNAVAILABLE = 8;
 
     public const int REFUSED = 9;
+
+    /** Brought back to the pharmacy without being delivered. */
+    public const int RETURNED = 10;
 
     /**
      * Statuses a driver may report only with dispatcher approval.

@@ -311,6 +311,16 @@
         "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "GET /orders/1/import": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "GET /orders/1/import/template": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "GET /orders/1/show/1": {
         "login": "guest",
         "refused": "medic",
@@ -1051,6 +1061,16 @@
         "login": "guest",
         "refused": "medic",
         "no permission": "sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /orders/1/import": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /orders/1/import/1": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /orders/1/quote": {

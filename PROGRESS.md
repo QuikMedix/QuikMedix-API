@@ -1048,3 +1048,24 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `StopOrdersBatchTest` passes; full suite 1013 tests, 7177 assertions, all passing; Xcode status "Running QuikMedixDriver on Shohin's iPhone" with a new process after the change.
 - Commit status: commits on `feature/stop-orders-batch`. Not pushed by the session.
 - Next action: owner to push, merge and deploy the server branch, run the new build, and send screenshots of the main screens.
+
+## Session log — 2026-12-11: many orders from one spreadsheet
+
+- Goal (owner's request): an Excel-like bulk import, so a sheet with many deliveries (customer name, address, phone, RX number and the rest) becomes orders without typing each one; every row validated; less manual work.
+- Intended behavior, recorded before building: upload → every row checked and shown, nothing saved → Create makes the orders. A bad row never stops the good ones and is named with its row number and reason. Uploading the same rows twice never makes a second order.
+- Built (branch `feature/order-sheet-import`, no migration, no new package):
+  - `App\Support\SheetReader`: rows of the first sheet of an .xlsx (ZipArchive + XMLReader: shared and inline strings, date styles, the 1904 calendar, numbers as typed, row numbers kept) or of a CSV (delimiter guessed, byte-order mark, UTF-16, Windows-1252). `App\Exceptions\UnreadableSheet` carries the message for the person.
+  - `App\Actions\ReadOrderSheet`: headings matched by a list of names for each column (`COLUMNS`); each row checked; rows for one customer, address, delivery time, option and date put together (RX numbers joined, copays added, the most bags, any Yes kept); a second address for one phone is a problem; addresses looked up ten at a time (`GeocodeAddress::lookupMany`); the customer found by phone in any spelling within the pharmacy; `alreadyOrdered()` holds back an RX that is on the customer's open order, or on one delivered today. `MOST_ROWS` 300.
+  - `App\Actions\CreateSheetOrders`: customer found or added (an app-registered number is claimed, as elsewhere), the address deliveries go to brought up to date in its own slot (1, 2 or 3), order and prescriptions saved in one transaction with the order form's fields, zone and ID check set at once; the fee quote and the notice to the customer run after the result page is sent (`app()->terminating`). One notice to dispatch for all urgent orders of a file.
+  - `OrderSheetImportController` and routes `GET/POST /orders/{pharmacy}/import`, `GET …/import/template`, `POST …/import/{batch}`; views `import/sheet`, `sheet_check`, `sheet_done`; `resources/templates/order-import.xlsx`; the Import Spreadsheet button in `public/js/pages/table-responsive.init.js`; `OrderStatus::CANCELLED`, `RETURNED`.
+- Read as, for the owner to confirm:
+  - "Delivery personnel" are the people who add orders on the web today: the pharmacy's own staff and the managers. Drivers work in the mobile app and cannot import.
+  - One click stands between upload and creation (the check page). A wrong file would otherwise notify every customer in it and there is no bulk undo.
+  - Each customer is told about their order, in the app or by text, as with an order added by hand. A file of 200 new orders can send up to 200 texts.
+  - A new customer is not texted an app login unless the box on the check page is ticked (the two older imports send none; adding a customer by hand sends one).
+  - An existing customer's delivery address is replaced by the sheet's when it is another place; the check page says so for each such row. An existing customer's name is not changed; a different name goes into the order's notes as "For …".
+  - Orders are made for QuikMedix drivers, unassigned, with the whole-day window.
+- Not verified: a file saved by Microsoft Excel itself (openpyxl and LibreOffice files were read); the real Google lookup and its quota for 300 addresses; the time a full file takes on the production server; the template opened in Excel (LibreOffice opened it). Pint and Larastan are not installed in the session's workspace.
+- Evidence: `OrderSheetImportTest` 14 tests, 215 assertions; full suite 1027 tests, 7392 assertions, all passing; 24 mutations caught (two survived at first: another pharmacy's customer with the same phone, and checked rows sent to another pharmacy's address; tests added, both now caught); browser pages at 1366 and 390 px without overflow or script errors; smoke scripts pass.
+- Commit status: commit on `feature/order-sheet-import`. Not pushed by the session.
+- Next action: owner to push and merge; try it at QA Test Pharmacy 2 with a short file before a pharmacy uses it.
