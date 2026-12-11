@@ -42,6 +42,7 @@ Route::post('/orders/{pharmacy_id}/exceptions/{order_id}/{exception_id}/approve'
 Route::post('/orders/{pharmacy_id}/exceptions/{order_id}/{exception_id}/reject', [OrderExceptionController::class, 'reject'])->whereNumber(['pharmacy_id', 'order_id', 'exception_id'])->name('orders.exceptions.reject');
 Route::post('/orders/{pharmacy_id}/show/{order_id}', [OrderController::class, 'handleShowAction']);
 Route::post('/orders/{pharmacy_id}/quote', \App\Http\Controllers\OrderQuoteController::class)->whereNumber('pharmacy_id');
+Route::get('/orders/{pharmacy_id}/id-photo/{order_id}', \App\Http\Controllers\CustomerIdPhotoController::class)->whereNumber(['pharmacy_id', 'order_id']);
 Route::get('/orders/{pharmacy_id}/add', [OrderController::class, 'create'])->whereNumber('pharmacy_id')->name('orders.pharmacy.create');
 Route::post('/orders/{pharmacy_id}/add', [OrderController::class, 'store'])->whereNumber('pharmacy_id')->name('orders.pharmacy.store');
 Route::get('/orders/{pharmacy_id}/facilitys_add', [FacilityOrderController::class, 'create'])->whereNumber('pharmacy_id')->name('orders.pharmacy.facility.create');
