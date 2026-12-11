@@ -73,6 +73,10 @@ class DeliveryController extends Controller
             }
             $order=DB::table('orders')->where('id',$order_id)->where('driver_id',Auth::user()->id)->first();
             if(!empty($order)) {
+                // An order the pharmacy wants handed over against ID is not completed until the ID was scanned and photographed.
+                if (($idCheck = \App\Actions\CustomerIdCheck::blocker($order)) !== null) {
+                    return response()->json(['message' => $idCheck, 'errors' => 'Conflict', 'id_check' => \App\Actions\CustomerIdCheck::state($order)], 409);
+                }
                 if(!$request->hasFile('image')) {
                     return response()->json([
                         'message' => 'Image is required',
@@ -166,6 +170,10 @@ class DeliveryController extends Controller
             }
             $order=DB::table('orders')->where('id',$order_id)->where('driver_id',Auth::user()->id)->first();
             if(!empty($order)) {
+                // An order the pharmacy wants handed over against ID is not completed until the ID was scanned and photographed.
+                if (($idCheck = \App\Actions\CustomerIdCheck::blocker($order)) !== null) {
+                    return response()->json(['message' => $idCheck, 'errors' => 'Conflict', 'id_check' => \App\Actions\CustomerIdCheck::state($order)], 409);
+                }
                 if(!$request->hasFile('image')) {
                     return response()->json([
                         'message' => 'Image is required',

@@ -117,6 +117,9 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     Route::post('/orders/signature', [DeliveryController::class, 'signatureHandler']);
     // A fridge order: the driver's photo of the medication in the portable fridge, for the pharmacy.
     Route::post('/orders/fridge_photo', [FridgePhotoController::class, 'store']);
+    // An order that needs an ID check: the scan of the customer's ID and the picture of its front.
+    Route::post('/orders/id_check', [\App\Http\Controllers\Api\CustomerIdController::class, 'scan']);
+    Route::post('/orders/id_photo', [\App\Http\Controllers\Api\CustomerIdController::class, 'photo']);
     Route::post('/orders/update_status', [OrderController::class, 'update_status']);
     Route::post('/orders/{order_id}/add_note', [OrderFeedbackController::class, 'storeNote']);
     Route::post('/orders/{order_id}/rating', [OrderFeedbackController::class, 'storeRating']);

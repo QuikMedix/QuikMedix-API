@@ -205,6 +205,9 @@ class OrderController extends Controller
                         'errors' => 'Forbidden',
                     ], 403);
                 } else {
+                    if ($status_id === OrderStatus::DELIVERED && ($idCheck = \App\Actions\CustomerIdCheck::blocker(DB::table('orders')->where('id', $order_id)->first())) !== null) {
+                        return response()->json(['message' => $idCheck, 'errors' => 'Conflict'], 409);
+                    }
                     Order::query()->where('id', $order_id)->update(['statuse_id'=>$status_id]);
                 }
                 return response()->json([
