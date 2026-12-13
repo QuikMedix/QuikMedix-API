@@ -1228,3 +1228,18 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `LiveCheckTest` 6 tests, 76 assertions (Square, Twilio and Google are stand-ins that record what they were asked: only reads); 13 mutations caught; full suite passes.
 - Commit status: commit on `feature/live-check`. Not pushed by the session.
 - Next action: owner to merge, deploy, run `php artisan quikmedix:live-check` on the server, then `sms:test` and `push:test`; decide what the three Authorize.net pages should do.
+
+## Session log — 2026-12-13: cards saved in Square's sandbox, once the server is live
+
+- Reported by the owner: `quikmedix:live-check` run on the owner's Mac copy (environment "local") said Square is in its sandbox, `FCM_CREDENTIALS` is missing and debug is on; Twilio is live. "Fix it."
+- Not something code can set: the production Square access token, application id and location id, and the Firebase service-account file, are the owner's to enter in the server's settings; the session does not read or write them. Steps given to the owner.
+- Found while reading what the switch changes: a customer and a card saved in Square's sandbox do not exist in production. `SaveCardOnFile` created a Square customer only for an account with no row yet, so a pharmacy or a patient who saved a card in the sandbox could never save one again after the switch (the $1 charge names a customer Square does not have); and a co-pay charged to such a card answered the app with Square's raw error.
+- Fixed (branch `fix/cards-after-going-live`):
+  - `SaveCardOnFile`: an account that already has a Square customer asks Square for it first (`retrieveCustomer`). When Square answers that it does not have it (every error code ends with `NOT_FOUND`), a new customer is created and the old payment id, card id and last four digits are cleared before the new card is saved. Any other answer (Square unreachable, token refused) is reported and nothing is replaced or charged.
+  - `SquareCharge`: `cardUnknown()` and `unknownHere()`; `failure()` says "The saved card is not on file with the payment service any more. Add the card again, then pay." for the staff pages.
+  - `Api\PaymentController::payCopay`: a co-pay whose saved card Square does not have answers as "Card not added" (403), which the patient app already handles by asking for a card. Stored ids are left as they are until a card is saved again.
+- Contract: no response shape changed; one more read at Square when a card is saved by an account that has one already. No stored row is changed by deploying this.
+- Not verified against Square itself (no real call is made by the session): the exact error codes Square returns for a customer or card of the other environment. The rule is "every code ends with NOT_FOUND" (`NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `CARD_NOT_FOUND`…); a different code would be shown as Square's own message, as before.
+- Evidence: `SquareCardsTest` (one new test, two extended), with the other card tests 34 tests, 305 assertions; 6 mutations caught; full suite 1134 tests, 9219 assertions pass. Pint and Larastan are not installed in the session and were not run.
+- Commit status: commit on `fix/cards-after-going-live`. Not pushed by the session.
+- Next action: owner to enter the production Square settings and `FCM_CREDENTIALS` on the server, turn debug off, run `php artisan config:clear` and `php artisan quikmedix:live-check`; then save a card again for each pharmacy and test patient that saved one in the sandbox.

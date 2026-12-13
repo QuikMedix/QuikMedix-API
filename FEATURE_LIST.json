@@ -1382,6 +1382,22 @@
         "2026-12-13 LiveCheckTest 6 tests, 76 assertions; full suite passes."
       ],
       "notes": "Not run against the real services by the session. Does not check carrier registration of the Twilio number, Apple's delivery (APNs key in Firebase) or Authorize.net; sms:test and push:test send one real message each."
+    },
+    {
+      "id": "cards-after-going-live",
+      "priority": 71,
+      "area": "payments",
+      "title": "A card saved in Square's sandbox can be saved again once the server is live",
+      "user_visible_behavior": "A pharmacy or patient whose Square customer was created in Square's other environment (sandbox before going live) can save a card again: Square is asked for the customer first, and when it does not have it a new customer is created and the old card details are cleared. When Square cannot answer, nothing is replaced or charged and its message is shown. A co-pay charged in the app to a card Square does not have answers 'Card not added', so the app asks for a card.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (SquareCardsTest): a pharmacy and a patient with a customer Square does not have get a new customer and card; a refused charge leaves no old card behind; an authentication error replaces and charges nothing; an existing customer Square has is kept; a co-pay on an unknown card answers 403 'Card not added'; mixed errors are told as Square told them.",
+        "Mutation: 6 rules broken one at a time, all caught."
+      ],
+      "evidence": [
+        "2026-12-13 card tests 34 tests, 305 assertions; full suite 1134 tests, 9219 assertions pass."
+      ],
+      "notes": "Square's exact error codes for a customer or card of the other environment were not verified against Square; the rule is that every error code ends with NOT_FOUND."
     }
   ]
 }

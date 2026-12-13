@@ -10,6 +10,7 @@ use Square\Models\Card;
 use Square\Models\CreateCardRequest;
 use Square\Models\CreateCustomerRequest;
 use Square\SquareClient;
+use App\Support\SquareCharge;
 
 /**
  * Saves a payment method at Square for a pharmacy or a patient.
@@ -17,6 +18,10 @@ use Square\SquareClient;
  * The first time, the owner becomes a Square customer. A card is then proved with a one-dollar
  * charge, stored on the customer, and the dollar is refunded. Each step that succeeds is written
  * to the account at once, so a later refusal does not lose it.
+ *
+ * A customer saved while the server was set to Square's sandbox does not exist in production,
+ * and the other way round. An account whose customer Square does not know is given a new one,
+ * so the owner can save a card again after the server went live.
  */
 class SaveCardOnFile
 {
@@ -37,7 +42,15 @@ class SaveCardOnFile
         $name = explode(' ', $holder['name']) + [1 => ''];
         $address = $this->address($holder['address'], $holder['zip']);
 
-        if (! $account->exists) {
+        $known = $account->exists ? $this->knows($account->profile_id) : false;
+        if (is_string($known)) {
+            return $known;
+        }
+        if (! $known) {
+            // What was saved for a customer Square does not know is of no use here either.
+            if ($account->exists) {
+                $account->fill(['payment_id' => null, 'payment_profile_id' => null, 'card' => null]);
+            }
             $body = new CreateCustomerRequest;
             $body->setGivenName($name[0]);
             $body->setFamilyName($name[1]);
@@ -79,6 +92,24 @@ class SaveCardOnFile
         $refundErrors = $this->payments->refund($proof->paymentId, self::PROOF_DOLLARS);
 
         return $refundErrors === null ? null : 'Payment Method successfully added, but refund payment not completed. '.$refundErrors;
+    }
+
+    /**
+     * Whether Square, in the environment the server is set to, has this customer.
+     *
+     * @return bool|string true or false, or Square's errors as JSON when it could not say
+     */
+    private function knows(?string $customerId): bool|string
+    {
+        if (empty($customerId)) {
+            return false;
+        }
+        $response = $this->client->getCustomersApi()->retrieveCustomer($customerId);
+        if ($response->isSuccess()) {
+            return true;
+        }
+
+        return SquareCharge::unknownHere(json_encode($response->getErrors())) ? false : (string) json_encode($response->getErrors());
     }
 
     /**

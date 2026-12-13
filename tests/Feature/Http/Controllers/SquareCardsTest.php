@@ -83,10 +83,47 @@ class SquareCardsTest extends TestCase
 
         $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('success', 'Payment Method successfully added!');
 
+        // Square was asked whether it still has the customer, and it has.
+        $this->assertSame(['cust_old'], $this->square['retrieveCustomer']);
         $this->assertCount(0, $this->square['createCustomer']);
         $this->assertSame('cust_old', $this->square['createPayment'][0]->getCustomerId());
         $this->assertSame(['card', 'cust_old', 'card_new'], array_values((array) DB::table('payment_pharmacy_accounts')->first(['type', 'profile_id', 'payment_profile_id'])));
         $this->assertSame(1, DB::table('payment_pharmacy_accounts')->count());
+    }
+
+    public function test_a_customer_saved_in_squares_other_environment_is_replaced_when_the_card_is_saved_again(): void
+    {
+        // Saved while the server was set to Square's sandbox; the server is live now and Square does not have them.
+        $this->row('payment_pharmacy_accounts', ['pharmacy_id' => 1, 'type' => 'card', 'profile_id' => 'cust_sandbox', 'payment_id' => 'pay_sandbox', 'payment_profile_id' => 'card_sandbox', 'card' => '1111']);
+        $this->row('payment_accounts', ['user_id' => 2, 'type' => 'card', 'profile_id' => 'cust_sandbox_2', 'payment_profile_id' => 'card_sandbox_2', 'card' => '2222']);
+        $notFound = [['category' => 'INVALID_REQUEST_ERROR', 'code' => 'NOT_FOUND', 'detail' => 'Customer with ID `cust_sandbox` not found.']];
+
+        $this->fakeSquare(['retrieveCustomer' => $notFound]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('success', 'Payment Method successfully added!')->assertViewHas('error', '');
+        $this->assertSame(['cust_sandbox'], $this->square['retrieveCustomer']);
+        $this->assertCount(1, $this->square['createCustomer']);
+        $this->assertSame('cust_new', $this->square['createPayment'][0]->getCustomerId());
+        $this->assertSame('cust_new', $this->square['createCard'][0]->getCard()->getCustomerId());
+        $this->assertSame(['card', 'cust_new', 'pay_123', 'card_new', '4242'], array_values((array) DB::table('payment_pharmacy_accounts')->first(['type', 'profile_id', 'payment_id', 'payment_profile_id', 'card'])));
+        $this->assertSame(1, DB::table('payment_pharmacy_accounts')->count());
+
+        // The same for a patient in the app.
+        $this->fakeSquare(['retrieveCustomer' => $notFound]);
+        $this->asPatient()->postJson('/api/cards/add', self::FORM)->assertOk();
+        $this->assertSame(['cust_new', 'card_new', '4242'], array_values((array) DB::table('payment_accounts')->first(['profile_id', 'payment_profile_id', 'card'])));
+
+        // A card that the new charge refuses leaves no card of the old customer behind as if it could be charged.
+        DB::table('payment_pharmacy_accounts')->update(['profile_id' => 'cust_sandbox', 'payment_profile_id' => 'card_sandbox', 'card' => '1111']);
+        $this->fakeSquare(['retrieveCustomer' => $notFound, 'createPayment' => [['code' => 'CARD_DECLINED']]]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('error', '[{"code":"CARD_DECLINED"}]');
+        $this->assertSame(['cust_new', null, null], array_values((array) DB::table('payment_pharmacy_accounts')->first(['profile_id', 'payment_profile_id', 'card'])));
+
+        // When Square cannot say whether it has the customer, nothing is replaced and nothing is charged.
+        DB::table('payment_pharmacy_accounts')->update(['profile_id' => 'cust_live', 'payment_profile_id' => 'card_live', 'card' => '3333']);
+        $this->fakeSquare(['retrieveCustomer' => [['category' => 'AUTHENTICATION_ERROR', 'code' => 'UNAUTHORIZED']]]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('error', '[{"category":"AUTHENTICATION_ERROR","code":"UNAUTHORIZED"}]')->assertViewHas('success', '');
+        $this->assertSame([0, 0], [count($this->square['createCustomer']), count($this->square['createPayment'])]);
+        $this->assertSame(['cust_live', 'card_live', '3333'], array_values((array) DB::table('payment_pharmacy_accounts')->first(['profile_id', 'payment_profile_id', 'card'])));
     }
 
     public function test_switching_a_pharmacy_to_a_bank_account_only_needs_the_customer(): void
@@ -199,6 +236,13 @@ class SquareCardsTest extends TestCase
 
         $this->fakeSquare(['createPayment' => [['code' => 'DECLINED']]]);
         $this->asPatient()->postJson('/api/orders/copay/pay/5')->assertStatus(400)->assertExactJson(['message' => 'Transaction Failed: [{"code":"DECLINED"}]', 'errors' => 'Error']);
+
+        // A card Square does not have (saved in its other environment) is, for the app, a card that is not on file: it asks for one.
+        $this->fakeSquare(['createPayment' => [['category' => 'INVALID_REQUEST_ERROR', 'code' => 'NOT_FOUND', 'detail' => 'Card on file not found.']]]);
+        $this->asPatient()->postJson('/api/orders/copay/pay/5')->assertForbidden()->assertExactJson(['message' => 'Card not added', 'errors' => 'Forbidden']);
+        $this->assertSame('The saved card is not on file with the payment service any more. Add the card again, then pay.', (new \App\Support\SquareCharge(errors: '[{"code":"CUSTOMER_NOT_FOUND"}]'))->failure());
+        // One error of another kind among them, and it is told as Square told it.
+        $this->assertSame('[{"code":"NOT_FOUND"},{"code":"CARD_DECLINED"}]', (new \App\Support\SquareCharge(errors: '[{"code":"NOT_FOUND"},{"code":"CARD_DECLINED"}]'))->failure());
 
         // Pending is not enough for a copay: only a completed or approved charge marks it paid.
         $this->fakeSquare(['createPayment' => 'PENDING']);
