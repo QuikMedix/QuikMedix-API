@@ -45,6 +45,28 @@ class CheckLiveServices extends Command
     }
 
     /** Square: the environment the server is set to, and whether its token reads its location there. */
+    /**
+     * The locations the access token may use, one line each, or null when Square does not list them (a token it refuses).
+     *
+     * @return list<string>|null
+     */
+    private function squareLocations(): ?array
+    {
+        try {
+            $response = app(SquareClient::class)->getLocationsApi()->listLocations();
+        } catch (\Throwable) {
+            return null;
+        }
+        if (! $response->isSuccess()) {
+            return null;
+        }
+
+        return array_values(array_map(
+            fn ($place): string => $place->getId().'  '.($place->getBusinessName() ?: $place->getName()).', '.$place->getStatus(),
+            $response->getResult()->getLocations() ?? [],
+        ));
+    }
+
     private function square(): bool
     {
         $this->newLine();
@@ -72,6 +94,17 @@ class CheckLiveServices extends Command
         if (! $response->isSuccess()) {
             $error = $response->getErrors()[0] ?? null;
             $said = $error === null ? 'no reason given' : trim($error->getCategory().' '.$error->getCode().': '.$error->getDetail());
+
+            // The token may be good and the location not one of its account's: Square then lists the ones that are.
+            $own = $this->squareLocations();
+            if ($own !== null) {
+                $this->line('  Access token: accepted by Square.');
+                foreach ($own as $line) {
+                    $this->line("  A location of this Square account: $line");
+                }
+
+                return $this->notLive("SQUARE_LOCATION_ID is not a location of the Square account this access token belongs to ($said). ".($own === [] ? 'The account has no location yet: create one in the Square Dashboard.' : 'Set SQUARE_LOCATION_ID to one of the ids above (a sandbox location id does not exist in production), then run "php artisan config:clear".'));
+            }
 
             return $this->notLive("Square refused the access token for the $environment environment ($said). A sandbox token does not work in production, nor a production token in the sandbox.");
         }
