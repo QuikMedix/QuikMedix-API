@@ -77,11 +77,18 @@ class PaymentController extends Controller
                         if ($charge->completed()) {
                             Order::query()->where('id',$order_id)->update(['statuse_copay'=>3]);
                             DB::table('payments')->insert(['order_id'=>$order_id,'transaction_id'=>$charge->paymentId,'type'=>'copay']);
-                            // Paying confirms no drop-off by itself; one that waited only for the pharmacy's approval of the unpaid co-pay no longer waits.
+                            // Paying confirms and approves nothing; a request that waits for the pharmacy is told the co-pay is settled.
                             \App\Actions\NotHome::copayPaid($order_id, Auth::user());
                             return response()->json([
                                 'message' => 'OK'
                             ], 200);
+                        }
+                        if ($charge->cardUnknown()) {
+                            // Saved in Square's other environment, or removed there: for the app it is a card that is not on file.
+                            return response()->json([
+                                'message' => 'Card not added',
+                                'errors' => 'Forbidden'
+                            ], 403);
                         }
                         return response()->json([
                             'message' => $charge->errors === null ? 'Payment not completed!' : 'Transaction Failed: '.$charge->errors,
