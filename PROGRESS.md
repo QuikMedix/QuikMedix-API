@@ -1212,3 +1212,19 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `NotHomeTest` 27 tests (21 of its own), 741 assertions; full suite 1127 tests pass; access matrix has the photo route for the pharmacy's staff and managers only; 36 mutations, 34 caught at first, one more after a test was added (a code confirmed for one order used for another), one equivalent (the order number inside the code's hash, beside the lookup by order); the approval block opened in headless Chrome at 1366 and 390 px.
 - Commit status: commit on `feature/delivery-management`. Not pushed by the session.
 - Next action: owner to let Xcode finish its install and build both apps (errors, if any, back to the session); push, merge, migrate; try one request at QA Test Pharmacy 2 with a test customer whose phone can be texted.
+
+## Session log — 2026-12-13: a check that Square, Twilio and push are live
+
+- Request (owner): make sure Twilio and Square use production, as testing is about to be done with real money and real texts and push.
+- Found in the code:
+  - Square: one switch, `SQUARE_ENVIRONMENT` (production unless it says sandbox), with `SQUARE_ACCESS_TOKEN`, `SQUARE_APPLICATION_ID` and `SQUARE_LOCATION_ID`; one client is built from them (`AppServiceProvider`). The patient's card page follows the switch for Square's script; the two pharmacy card pages always load the production script.
+  - Twilio: no switch. The account behind `TWILIO_SID` and `TWILIO_AUTH_TOKEN` decides: live credentials send, test credentials accept a text and send nothing, a trial account texts verified numbers only.
+  - Push: Firebase, by the service account in `FCM_CREDENTIALS`. A user without the app on a phone is texted instead.
+  - Saving a card at Square charges it $1 and refunds it (`SaveCardOnFile`): real, in production.
+  - Still open from before: three staff pages charge through Authorize.net and not Square, always in its live mode, with the login id and transaction key written in `config/app.php`: `/cards`, `/payment-method/{pharmacy}/refill`, `/pay/copay/{order}`.
+- Not done, and why: the session does not read `.env` files (reading the copy on the owner's Mac was refused by the session's own safeguard, rightly), cannot reach the server, and makes no real charge and sends no real text. What the server is set to has to be read on the server.
+- Built (branch `feature/live-check`): `php artisan quikmedix:live-check` (`App\Console\Commands\CheckLiveServices`). It asks Square for its location (mode, kind of application id, active, takes cards), Twilio for its account (Full or Trial, active) and its sending number (its own, can text), and Google for a sign-in; counts the phones signed in for push; names the Authorize.net pages; warns when `APP_DEBUG` is on. It charges, sends and writes nothing and prints no secret; exit code 0 only when all three are live. `FirebaseMessaging::projectId()` added for it.
+- Not checked by the command: whether carriers accept the Twilio number (toll-free verification or A2P 10DLC), whether Apple delivers to iPhones (the APNs key in Firebase, still to be uploaded by the owner), and Authorize.net. `sms:test` and `push:test` send one real message each.
+- Evidence: `LiveCheckTest` 6 tests, 76 assertions (Square, Twilio and Google are stand-ins that record what they were asked: only reads); 13 mutations caught; full suite passes.
+- Commit status: commit on `feature/live-check`. Not pushed by the session.
+- Next action: owner to merge, deploy, run `php artisan quikmedix:live-check` on the server, then `sms:test` and `push:test`; decide what the three Authorize.net pages should do.
