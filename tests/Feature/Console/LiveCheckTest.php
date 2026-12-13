@@ -12,6 +12,7 @@ use Mockery;
 use Square\Apis\LocationsApi;
 use Square\Http\ApiResponse;
 use Square\Models\Error;
+use Square\Models\ListLocationsResponse;
 use Square\Models\Location;
 use Square\Models\RetrieveLocationResponse;
 use Square\SquareClient;
@@ -53,7 +54,11 @@ class LiveCheckTest extends TestCase
     }
 
     /** @param  array<string, mixed>|list<Error>  $location  what Square knows of the location, or its errors */
-    private function square(array $location = []): void
+    /**
+     * @param  array<int|string, mixed>  $location  what Square answers for the location: its fields, or a list of errors
+     * @param  array<string, string>|null  $own  the locations Square lists for the token (id => status), or null when it refuses to list
+     */
+    private function square(array $location = [], ?array $own = null): void
     {
         $response = Mockery::mock(ApiResponse::class);
         $refused = isset($location[0]);
@@ -75,6 +80,21 @@ class LiveCheckTest extends TestCase
             $this->squareAsked[] = "retrieveLocation $id";
 
             return $response;
+        });
+        $list = Mockery::mock(ApiResponse::class);
+        $list->shouldReceive('isSuccess')->andReturn($own !== null);
+        $list->shouldReceive('getResult')->andReturn(tap(new ListLocationsResponse, fn ($result) => $result->setLocations($own === [] ? null : array_map(function (string $id, string $status) {
+            $place = new Location;
+            $place->setId($id);
+            $place->setName("Shop $id");
+            $place->setStatus($status);
+
+            return $place;
+        }, array_keys($own ?? []), $own ?? []))));
+        $locations->shouldReceive('listLocations')->andReturnUsing(function () use ($list) {
+            $this->squareAsked[] = 'listLocations';
+
+            return $list;
         });
         $client = Mockery::mock(SquareClient::class);
         $client->shouldReceive('getLocationsApi')->andReturn($locations);
@@ -191,6 +211,26 @@ class LiveCheckTest extends TestCase
         [$code, $printed] = $this->check();
         $this->assertSame(1, $code);
         $this->assertStringContainsString('NOT LIVE: Square refused the access token for the production environment (AUTHENTICATION_ERROR UNAUTHORIZED: This request could not be authorized.). A sandbox token does not work in production', $printed);
+
+        $this->assertStringNotContainsString('Access token: accepted', $printed);
+        $this->assertSame(['retrieveLocation LOC1', 'listLocations'], $this->squareAsked);
+
+        // The token is good and the location is not one of its account's (a sandbox location id left in place): the ones that are, are listed.
+        $forbidden = [tap(new Error('AUTHENTICATION_ERROR', 'FORBIDDEN'), fn (Error $error) => $error->setDetail('Access forbidden to the requested location.'))];
+        $this->square($forbidden, ['LPROD1' => 'ACTIVE', 'LPROD2' => 'INACTIVE']);
+        [$code, $printed] = $this->check();
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('Access token: accepted by Square.', $printed);
+        $this->assertStringContainsString('A location of this Square account: LPROD1  Shop LPROD1, ACTIVE', $printed);
+        $this->assertStringContainsString('A location of this Square account: LPROD2  Shop LPROD2, INACTIVE', $printed);
+        $this->assertStringContainsString('NOT LIVE: SQUARE_LOCATION_ID is not a location of the Square account this access token belongs to (AUTHENTICATION_ERROR FORBIDDEN: Access forbidden to the requested location.). Set SQUARE_LOCATION_ID to one of the ids above', $printed);
+        $this->assertStringNotContainsString('refused the access token', $printed);
+        $this->assertStringNotContainsString('LIVE: a payment here', $printed);
+
+        $this->square($forbidden, []);
+        $printed = $this->check()[1];
+        $this->assertStringContainsString('The account has no location yet: create one in the Square Dashboard.', $printed);
+        $this->assertStringNotContainsString('A location of this Square account', $printed);
 
         foreach ([['status' => 'INACTIVE'], ['capabilities' => []]] as $unready) {
             $this->square($unready);

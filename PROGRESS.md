@@ -1243,3 +1243,13 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `SquareCardsTest` (one new test, two extended), with the other card tests 34 tests, 305 assertions; 6 mutations caught; full suite 1134 tests, 9219 assertions pass. Pint and Larastan are not installed in the session and were not run.
 - Commit status: commit on `fix/cards-after-going-live`. Not pushed by the session.
 - Next action: owner to enter the production Square settings and `FCM_CREDENTIALS` on the server, turn debug off, run `php artisan config:clear` and `php artisan quikmedix:live-check`; then save a card again for each pharmacy and test patient that saved one in the sandbox.
+
+## Session log — 2026-12-13: live-check says when the Square location, not the token, is wrong
+
+- Reported by the owner: with production mode, a production application id and a production token, `quikmedix:live-check` printed "Square refused the access token… (AUTHENTICATION_ERROR FORBIDDEN: Access forbidden to the requested location.)". The token was not the trouble: `SQUARE_LOCATION_ID` still held a location the token's account does not have (a sandbox location id does not exist in production). The message pointed at the wrong setting.
+- Fixed (branch `fix/live-check-location`): when Square does not give the location, the command asks it for the locations the token may use (`listLocations`, a read). When Square lists them, it prints "Access token: accepted by Square.", each location's id, name and status, and says to set `SQUARE_LOCATION_ID` to one of them; with no location, to create one. When Square refuses the list too, the old message about the token stays.
+- Still only reads; a location id is not a secret.
+- Not verified against Square itself: that a location of another account answers FORBIDDEN as the owner's output shows is taken from that output; the rule does not depend on the code, only on whether Square lists locations for the token.
+- Evidence: `LiveCheckTest` 6 tests, 87 assertions; 5 mutations caught; full suite 1134 tests, 9230 assertions pass. Pint and Larastan not installed in the session, not run.
+- Commit status: commit on `fix/live-check-location`. Not pushed by the session.
+- Next action: owner to set the production location id and turn debug off, on the Mac copy and on the VPS, and run the check again.
