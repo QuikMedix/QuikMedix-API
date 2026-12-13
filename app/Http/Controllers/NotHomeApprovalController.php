@@ -6,12 +6,15 @@ use App\Actions\NotHome;
 use App\Support\AccessMessages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * The pharmacy's answer to a customer who will not be home and asks to have the package left
- * with its co-pay unpaid. The pharmacy that placed the order answers; a QuikMedix manager can too.
+ * The pharmacy's answer to a customer who will not be home and asks to have the medication left
+ * unattended. The pharmacy that placed the order answers; a QuikMedix manager can too. The
+ * picture taken while the customer signed is shown to them and to nobody else.
  */
 class NotHomeApprovalController extends Controller
 {
@@ -27,5 +30,19 @@ class NotHomeApprovalController extends Controller
         [$done, $message] = $notHome->decide($requestId, Auth::user(), $decision === 'approve', $request->input('note'));
 
         return redirect()->route('orders.show', [$pharmacyId, $orderId])->with($done ? 'success' : 'error', $message);
+    }
+
+    /** The picture the app's camera took while the customer signed the request. */
+    public function photo(int $pharmacyId, int $orderId, int $requestId): Response
+    {
+        abort_unless(CustomerIdPhotoController::maySee(Auth::user(), $pharmacyId), 403, AccessMessages::NO_PERMISSION);
+        $path = NotHome::photoOf($requestId, $orderId, $pharmacyId);
+        abort_if($path === null, 404, 'There is no picture for this request.');
+
+        return response(Storage::disk('local')->get($path), 200, [
+            'Content-Type' => 'image/jpeg',
+            // A picture of a customer is not left in a browser's or a proxy's cache.
+            'Cache-Control' => 'no-store, private', 'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

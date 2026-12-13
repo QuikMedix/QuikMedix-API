@@ -1248,6 +1248,8 @@ of coverage and/or violation of a policy condition due to the actions or conduct
 					 <div class="card">
                         <div class="card-body" style="min-height: 220px;">
 							<h5 class="qm-section-title">Customer Notes</h5>
+							{{-- A note helps the driver find the customer. It never authorizes leaving medication: that takes a request the pharmacy approved. --}}
+							<div class="small text-muted" id="customer-notes-rule" style="margin: 0 10px;"><i class="mdi mdi-lock-outline"></i> A note is not permission to leave an order unattended. That takes a request the pharmacy approved.</div>
 							<div style="margin: 10px">
 								<ol class="activity-feed mb-0">
                                 @foreach($customer_notes as $customer_note)

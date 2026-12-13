@@ -127,6 +127,10 @@ Route::middleware(['auth:api', 'active.api'])->group(function () {
     // "I won't be home": the patient asks for the package to be left at a spot, or for another day; the driver reports a spot that cannot be reached.
     Route::get('/orders/{order_id}/not-home', [\App\Http\Controllers\Api\NotHomeController::class, 'show'])->whereNumber('order_id');
     Route::post('/orders/{order_id}/not-home/leave', [\App\Http\Controllers\Api\NotHomeController::class, 'leave'])->whereNumber('order_id');
+    Route::post('/orders/{order_id}/not-home/code', [\App\Http\Controllers\Api\NotHomeController::class, 'code'])->whereNumber('order_id')->middleware('throttle:10,10');
+    Route::post('/orders/{order_id}/not-home/verify', [\App\Http\Controllers\Api\NotHomeController::class, 'verify'])->whereNumber('order_id')->middleware('throttle:30,10');
+    Route::post('/orders/{order_id}/not-home/withdraw', [\App\Http\Controllers\Api\NotHomeController::class, 'withdraw'])->whereNumber('order_id');
+    Route::post('/orders/{order_id}/not-home/by-phone', [\App\Http\Controllers\Api\NotHomeController::class, 'askByPhone'])->whereNumber('order_id');
     Route::post('/orders/{order_id}/not-home/reschedule', [\App\Http\Controllers\Api\NotHomeController::class, 'reschedule'])->whereNumber('order_id');
     Route::post('/orders/{order_id}/not-home/no-access', [\App\Http\Controllers\Api\NotHomeController::class, 'noAccess'])->whereNumber('order_id');
     Route::post('/orders/{order_id}/rating', [OrderFeedbackController::class, 'storeRating']);
