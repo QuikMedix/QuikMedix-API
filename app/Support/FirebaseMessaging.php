@@ -27,6 +27,12 @@ class FirebaseMessaging
         return self::credentials() !== null;
     }
 
+    /** The Firebase project notices are sent through, or null when push is not set up. */
+    public static function projectId(): ?string
+    {
+        return self::credentials()['project_id'] ?? null;
+    }
+
     /**
      * Confirms the service account can get a token from Google.
      *

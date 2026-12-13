@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-12",
+  "last_updated": "2026-12-13",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1366,6 +1366,22 @@
         "2026-12-11 DeliveryAttemptsTest and DeliveryPriceTableTest pass; full suite 1121 tests pass."
       ],
       "notes": "Migration 2026_12_15_000000_create_order_attempts (table order_attempts; saved price tables get Manhattan's row and the repeat prices, prices already saved untouched). The table is switched on per plan as before. FinalizeFailedDelivery and ChangeOrderStatus price a table-priced order through the one calculation now; orders priced the older way keep those two places' own older sums. Open: an order invoiced after a failed attempt and delivered in a later invoice period is billed as invoices have always billed an order completed twice, not by the difference."
+    },
+    {
+      "id": "live-check",
+      "priority": 70,
+      "area": "operations",
+      "title": "A command that says whether the server takes real money, sends real texts and can send push notices",
+      "user_visible_behavior": "php artisan quikmedix:live-check prints, for Square, Twilio and Firebase, what the server is set to and whether it is live: Square's mode, the kind of its application id, and its location (active, country, currency, takes cards); Twilio's account (Full or Trial, active) and whether the sending number is its own and can text; whether the server can sign in to the Firebase project and how many phones are signed in for notices. It names the three staff pages that still charge through Authorize.net and warns when APP_DEBUG is on. It only reads: no charge, no text, no notice, nothing written, no secret printed. The exit code is 0 only when all three are live.",
+      "status": "passing",
+      "verification_steps": [
+        "Tests (LiveCheckTest, 6): a production setup is said to be live and only reads were made; Square's sandbox, a sandbox application id in production mode, a refused token, an inactive location, one that cannot take cards, missing settings; a Twilio trial or suspended account, a number that is not the account's or cannot text, test credentials, refused credentials, missing settings; Firebase not set or refused by Google; debug on.",
+        "Mutation: 13 rules broken one at a time, all caught."
+      ],
+      "evidence": [
+        "2026-12-13 LiveCheckTest 6 tests, 76 assertions; full suite passes."
+      ],
+      "notes": "Not run against the real services by the session. Does not check carrier registration of the Twilio number, Apple's delivery (APNs key in Firebase) or Authorize.net; sms:test and push:test send one real message each."
     }
   ]
 }
