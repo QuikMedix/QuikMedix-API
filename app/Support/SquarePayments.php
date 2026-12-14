@@ -56,6 +56,14 @@ final class SquarePayments
         return $response->isSuccess() ? $response->getResult()->getPayment()?->getStatus() : null;
     }
 
+    /** The address of Square's card form script for the environment the server is set to. */
+    public static function script(): string
+    {
+        return config('app.SQUARE_ENVIRONMENT') === 'sandbox'
+            ? 'https://sandbox.web.squarecdn.com/v1/square.js'
+            : 'https://web.squarecdn.com/v1/square.js';
+    }
+
     /** Square refuses a repeated key, so each request gets its own. */
     public static function idempotencyKey(): string
     {

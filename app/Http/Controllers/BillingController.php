@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CalculateOrderTariff;
+use App\Actions\RefillPharmacyBalance;
 use App\Models\Invoice;
 use App\Models\Pharmacy;
 use App\Models\PharmacyPayment;
@@ -491,26 +492,6 @@ class BillingController extends Controller
      */
     private function refillBalance(Request $request, $pharmacy, $pharmacy_id, string $error): string
     {
-        $amount = round(floatval($request->input('refill-amount')),2);
-        if ($amount < 1) {
-            return "Enter a refill amount of at least $1.00.";
-        }
-        $payment_account = DB::table('payment_pharmacy_accounts')->where('pharmacy_id',$pharmacy_id)->first();
-        if (!empty($payment_account) && $payment_account->type=="bank") {
-            return "PAYMENT METHOD BANK ACCOUNT CAN`T REFILL BALANCE.";
-        }
-        if (empty($payment_account) || $payment_account->type!="card" || empty($payment_account->payment_profile_id)) {
-            return "PAYMENT METHOD IS EMPTY! PLEASE, ADD YOUR PAYMENT METHOD.";
-        }
-        $charge = app(SquarePayments::class)->charge($payment_account->payment_profile_id, $payment_account->profile_id, $amount, 'Refill #'.$pharmacy_id);
-        if (! $charge->completed()) {
-            return $charge->failure();
-        }
-        DB::transaction(function () use ($pharmacy_id, $amount, $charge): void {
-            PharmacyPayment::query()->insert(['pharmacy_id'=>$pharmacy_id,'amount'=>$amount,'transaction_id'=>$charge->paymentId,'type'=>'refill']);
-            Pharmacy::query()->where('id',$pharmacy_id)->increment('balance', $amount);
-        });
-
-        return $error;
+        return app(RefillPharmacyBalance::class)->handle($pharmacy_id, floatval($request->input('refill-amount'))) ?? $error;
     }
 }

@@ -1253,3 +1253,26 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Evidence: `LiveCheckTest` 6 tests, 87 assertions; 5 mutations caught; full suite 1134 tests, 9230 assertions pass. Pint and Larastan not installed in the session, not run.
 - Commit status: commit on `fix/live-check-location`. Not pushed by the session.
 - Next action: owner to set the production location id and turn debug off, on the Mac copy and on the VPS, and run the check again.
+
+## Session log — 2026-12-13: every staff page charges at Square; Authorize.net is gone from the code
+
+- Asked by the owner, after `quikmedix:live-check` said all three services are live on the server: fix the last notice, "Three staff pages still charge through Authorize.net and not Square… with the account written in config/app.php".
+- What the three pages did: `/cards` (a staff member's own card), `/payment-method/{pharmacy}/refill` (a pharmacy's balance) and `/pay/copay/{order}` (the Pay order Co-Pay window of the order page) took a card number, expiry date and security code in a form of our own, sent them to Authorize.net in its live mode with a login id and transaction key written in `config/app.php`, and stored the whole card number in `payment_accounts.card`. Cards saved in the app or on the pharmacy's Payment Method page are Square's, so these pages could not charge them, and the app could not charge a card these pages saved.
+- Built (branch `feature/square-only`):
+  - `/pay/copay/{order}`: charges the customer's saved card at Square (`SquarePayments`), under the same per-order lock as the app's `POST /api/orders/copay/pay/{id}` so two charges cannot run at once; marks the co-pay paid by card, records the payment and writes the order's timeline ("Co-pay charged to the customer's saved card from the order page: $X", with who did it). A card is added or replaced through Square's own form (`SaveCardOnFile`, the same steps as the app). Who may open it is unchanged.
+  - `/cards`: the same Square form for the signed-in staff member's own card.
+  - `/payment-method/{pharmacy}/refill`: charges the pharmacy's saved card at Square by the rules of the billing page's Refill box, now one action (`RefillPharmacyBalance`) used by both.
+  - New shared views `card/square_form` and `card/square_style`; `SquarePayments::script()` gives the form script for the mode the server is in (the patient's card page uses it too).
+  - Removed: all Authorize.net code, the login id and transaction key from `config/app.php`, the `authorizenet/authorizenet` package from `composer.json` and `composer.lock`, and the Authorize.net notice from `quikmedix:live-check`.
+- Contract: routes, who may open them and the mobile API are unchanged. The pages no longer accept `ncard`, `expire` and `ccv`; nothing stores a card number any more (last four digits only, from Square). `NotHome::copayPaid` takes the timeline's words as an optional third argument.
+- Kept as it was, for the owner to decide: the Pay order Co-Pay window charges the co-pay plus 4% (`PaymentController::copayCharge`), as it always showed and charged; the app charges the co-pay itself. The window now says so in words.
+- Not done, and why:
+  - Rows the old pages saved are left as they are. Their customer and card ids are Authorize.net's: Square does not have them, the window says to add the card again, and saving it replaces the ids and the stored number with the last four digits. Until then `payment_accounts.card` may still hold whole card numbers from those pages; clearing them is a change to live rows and waits for the owner's word.
+  - The key that was in `config/app.php` stays in the repository's history: the owner should disable it in the Authorize.net account.
+  - `public/copay/` (a static demo of a card form titled Authorize.net; it sends nothing) is left in place.
+  - `composer.lock` was edited without Packagist (not reachable from the session): the package's entry removed and the content hash recomputed with Composer's own function; `composer validate` finds the lock current and `composer install --dry-run` lists the one removal.
+  - Square's form itself was not seen loading (its script is not reachable from the session) and no real charge was made; the layout was looked at in headless Chrome at the window's 800 by 700.
+- Evidence: `SquareCardsTest` 18 tests (6 new: staff charge, refused charges and who may not, saving a customer's card with no card number accepted, staff card, refill window, no other processor); `LiveCheckTest` 6; 22 mutations caught; full suite 1140 tests, 9347 assertions pass with `vendor/authorizenet` removed. Pint and Larastan are not installed in the session and were not run.
+- Commit status: commit on `feature/square-only`. Not pushed by the session.
+- Next action: owner to merge and deploy (the image build's `composer install` drops the package); disable the old Authorize.net key; say whether the 4% stays, and whether old stored card numbers should be cut to their last four digits.
+

@@ -1,75 +1,39 @@
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-<title>Pay Co-Pay</title>
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-<link rel="stylesheet" href="/css/payment.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay Co-Pay · QuikMedix</title>
+@include('card.square_style')
 </head>
 <body>
-@if(!empty($error))
-<div class="alert alert-danger" role="alert">{{$error}}</div>
-@endif
-@if(!empty($success))
-<div class="alert alert-success" role="alert">{{$success}}</div>
-@endif
-@if(!empty($payment_account))
-<h2>Patient Card: XXXX{{substr($payment_account->card,-4)}}</h2>
-<form method="POST">
-  @csrf 
-  <input type="hidden" name="pay" value="1">
-  <button class="buy"><i class="material-icons">payment</i> {{round($order->copay*1.04,2)}} $ PAY CO-PAY</button>
-</form>
-@endif
-<h2 style="margin-top:20px;">Add New Patient Card</h2>
-<div class="container">
-  <div class="col1">
-    <div class="card">
-      <div class="front">
-        <div class="type">
-          <img class="bankid"/>
-        </div>
-        <span class="chip"></span>
-        <span class="card_number">&#x25CF;&#x25CF;&#x25CF;&#x25CF; &#x25CF;&#x25CF;&#x25CF;&#x25CF; &#x25CF;&#x25CF;&#x25CF;&#x25CF; &#x25CF;&#x25CF;&#x25CF;&#x25CF; </span>
-        <div class="date"><span class="date_value">MM / YYYY</span></div>
-        <span class="fullname">FULL NAME</span>
-      </div>
-      <div class="back">
-        <div class="magnetic"></div>
-        <div class="bar"></div>
-        <span class="seccode">&#x25CF;&#x25CF;&#x25CF;</span>
-        <span class="chip"></span><span class="disclaimer">This card is property of Random Bank of Random corporation. <br> If found please return to Random Bank of Random corporation - 21968 Paris, Verdi Street, 34 </span>
-      </div>
-    </div>
-  </div>
-  <div class="col2">
-    <form method="POST">
-        @csrf 
-    <label>Card Number</label>
-    <input class="number" type="text" required name="ncard" ng-model="ncard" maxlength="19" onkeypress='return event.charCode >= 48 && event.charCode <= 57'/>
-    <label>Cardholder name</label>
-    <input class="inputname" type="text" required name="name" placeholder=""/>
-    <label>Expiry date</label>
-    <input class="expire" type="text" required name="expire" placeholder="MM / YYYY"/>
-    <label>Security Number</label>
-    <input class="ccv" type="text" required name="ccv" placeholder="CVC" maxlength="3" onkeypress='return event.charCode >= 48 && event.charCode <= 57'/>
-    <label>Billing address</label>
-    <input class="address" id="searchTextField" autocomplete="off" type="text" required name="address" placeholder="Billing address"/>
-    <label>Billing zip code</label>
-    <input class="address" type="text" required name="zip" placeholder="Billing zip code"/>
-    <button class="buy"><i class="material-icons">lock</i> Authorize Card</button>
+<main>
+  <h1>Co-pay for order #{{$order->id}}</h1>
+  @if(!empty($success))
+  <div class="notice ok" role="status">{{$success}}</div>
+  @endif
+  @if(!empty($error))
+  <div class="notice bad" role="alert">{{$error}}</div>
+  @endif
+  @php($onFile = !empty($payment_account) && $payment_account->type == 'card' && !empty($payment_account->payment_profile_id))
+  <div class="panel">
+    @if($onFile)
+    <h2 id="card-on-file">Customer's card: •••• {{substr($payment_account->card,-4)}}</h2>
+    <p>Co-pay ${{number_format((float) $order->copay, 2)}}; charged with the 4% card fee: ${{number_format($amount, 2)}}.</p>
+    <form method="POST" id="pay-copay" onsubmit="this.querySelector('button').disabled = true;">
+      @csrf
+      <input type="hidden" name="pay" value="1">
+      <button type="submit">Charge ${{number_format($amount, 2)}} to this card</button>
     </form>
+    @else
+    <h2 id="no-card-on-file">The customer has no card on file</h2>
+    <p>Add the customer's card below, then charge the co-pay (${{number_format($amount, 2)}} with the 4% card fee).</p>
+    @endif
   </div>
-</div>
-<!-- partial -->
-  <script src='https://cdnjs.cloudflare.com/ajax/libs/angular.js/1.6.1/angular.min.js'></script>
-<script src='https://cdnjs.cloudflare.com/ajax/libs/jquery/3.1.1/jquery.min.js'></script>
-<script src='https://cdnjs.cloudflare.com/ajax/libs/jqueryui/1.12.1/jquery-ui.min.js'></script>
-<script src="{{ URL::asset('/js/payment.js')}}"></script>
-<script src="https://maps.googleapis.com/maps/api/js?key={{config('app.googlemaps_apikey')}}&region=US&language=en&libraries=places&v=weekly&callback=initialize" defer></script>
-<script>
-    function initialize() {
-        var input = document.getElementById('searchTextField');
-        new google.maps.places.Autocomplete(input);
-    }
-</script>
+  <div class="panel">
+    <h2>{{ $onFile ? 'Replace the customer\'s card' : 'Add the customer\'s card' }}</h2>
+    @include('card.square_form', ['button' => 'Save card'])
+  </div>
+</main>
 </body>
 </html>
