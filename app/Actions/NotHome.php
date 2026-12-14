@@ -448,16 +448,20 @@ class NotHome
     }
 
     /**
-     * A co-pay was paid by card in the app. Paying confirms and approves nothing: a request that
-     * waits for the pharmacy still waits, now with only the unattended delivery to be approved.
+     * A co-pay was paid by card: in the app, or charged by staff from the order page. Paying confirms
+     * and approves nothing: a request that waits for the pharmacy still waits, now with only the
+     * unattended delivery to be approved.
+     *
+     * @param  object|null  $payer  the users row of who paid or charged
+     * @param  string|null  $said  the timeline's words when it was not the customer in the app
      */
-    public static function copayPaid(int|string $orderId, ?object $patient): void
+    public static function copayPaid(int|string $orderId, ?object $payer, ?string $said = null): void
     {
         if (! self::ready()) {
             return;
         }
         $order = DB::table('orders')->where('id', $orderId)->first();
-        OrderTimeline::add($orderId, 'copay', 'Co-pay $'.number_format((float) $order->copay, 2).' paid by card in the app.', $patient);
+        OrderTimeline::add($orderId, 'copay', $said ?? 'Co-pay $'.number_format((float) $order->copay, 2).' paid by card in the app.', $payer);
         DB::table('not_home_requests')->where('order_id', $orderId)->where('kind', 'leave')->where('status', 'awaiting_approval')->where('copay_state', 'approval_pending')
             ->update(['copay_state' => 'paid', 'updated_at' => now()]);
     }

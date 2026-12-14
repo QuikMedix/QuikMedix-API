@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Tests\Support\FakesSquare;
@@ -274,5 +275,167 @@ class SquareCardsTest extends TestCase
         // Newest first; the one paid from the balance is not looked up.
         $this->assertEqualsCanonicalizing(['pay_abc', 'pay_def'], $this->square['getPayment']);
         $this->assertSame([null, 'COMPLETED', 'COMPLETED'], $payments->map(fn ($payment) => $payment->status ?? null)->all());
+    }
+
+    public function test_staff_charge_a_copay_to_the_customers_saved_card_at_square(): void
+    {
+        $this->row('payment_accounts', ['user_id' => 2, 'type' => 'card', 'profile_id' => 'cust_2', 'payment_profile_id' => 'card_2', 'card' => '4242']);
+        $this->row('users', ['id' => 3, 'email' => 'dispatch@example.test', 'role' => 'logist', 'name' => 'Dana', 'last_name' => 'Dispatch', 'isactive' => 1, 'isblocked' => 0]);
+        $this->copayOrder();
+        $this->fakeSquare();
+
+        // The page names the card by its last four digits and the amount: the co-pay and the 4% this page has always added.
+        $page = $this->actingAs(User::findOrFail(3))->get('/pay/copay/5')->assertOk();
+        $page->assertSee('Customer\'s card: •••• 4242', false)->assertSee('Charge $12.78 to this card')->assertSee('Co-pay $12.29');
+
+        $this->actingAs(User::findOrFail(3))->post('/pay/copay/5', ['pay' => '1'])->assertOk()->assertSee('window.close()', false);
+
+        $charge = $this->square['createPayment'][0];
+        $this->assertSame(['card_2', 'cust_2', 1278, 'USD', 'LOC-1', 'Pay Copay #5', true], [$charge->getSourceId(), $charge->getCustomerId(), $charge->getAmountMoney()->getAmount(), $charge->getAmountMoney()->getCurrency(), $charge->getLocationId(), $charge->getNote(), $charge->getAutocomplete()]);
+        $this->assertCount(1, $this->square['createPayment']);
+        $this->assertSame(3, (int) DB::table('orders')->where('id', 5)->value('statuse_copay'));
+        $this->assertSame(['order_id' => 5, 'transaction_id' => 'pay_123', 'type' => 'copay'], (array) DB::table('payments')->first(['order_id', 'transaction_id', 'type']));
+        $this->assertSame(['copay', 'Co-pay charged to the customer\'s saved card from the order page: $12.78.', 3, 'Dana Dispatch', 'dispatch'], array_values((array) DB::table('order_events')->where('order_id', 5)->first(['kind', 'text', 'actor_id', 'actor_name', 'actor_role'])));
+
+        // A co-pay that is paid is not charged a second time.
+        $this->fakeSquare();
+        $this->actingAs(User::findOrFail(3))->post('/pay/copay/5', ['pay' => '1'])->assertForbidden();
+        $this->assertCount(0, $this->square['createPayment']);
+    }
+
+    public function test_a_copay_stays_unpaid_when_the_charge_from_the_order_page_does_not_go_through(): void
+    {
+        $this->row('payment_accounts', ['user_id' => 2, 'type' => 'card', 'profile_id' => 'cust_2', 'payment_profile_id' => 'card_2', 'card' => '4242']);
+        $this->copayOrder();
+        $cases = [
+            'declined' => [['createPayment' => [['code' => 'CARD_DECLINED']]], 'Transaction Failed: [{"code":"CARD_DECLINED"}]'],
+            'pending' => [['createPayment' => 'PENDING'], 'Payment not completed!'],
+            'a card Square does not have' => [['createPayment' => [['category' => 'INVALID_REQUEST_ERROR', 'code' => 'NOT_FOUND']]], 'The saved card is not on file with the payment service any more. Add the card again, then pay.'],
+        ];
+        foreach ($cases as $name => [$script, $error]) {
+            $this->fakeSquare($script);
+            $this->asAdmin()->post('/pay/copay/5', ['pay' => '1'])->assertOk()->assertViewHas('error', $error)->assertSee('Charge $12.78 to this card');
+            $this->assertCount(1, $this->square['createPayment'], $name);
+        }
+
+        // While the customer's app (or a second click) is paying the same co-pay, nothing is charged here.
+        $this->fakeSquare();
+        $held = Cache::lock('pay-copay:5', 120);
+        $this->assertTrue($held->get());
+        $this->asAdmin()->post('/pay/copay/5', ['pay' => '1'])->assertOk()->assertViewHas('error', 'This copay is already being paid.');
+        $held->release();
+        $this->assertCount(0, $this->square['createPayment']);
+
+        // No card, a bank account, or a card that was never stored at Square: nothing to charge.
+        foreach ([['payment_profile_id' => null], ['type' => 'bank']] as $unusable) {
+            DB::table('payment_accounts')->update($unusable + ['type' => 'card', 'payment_profile_id' => 'card_2']);
+            $this->asAdmin()->post('/pay/copay/5', ['pay' => '1'])->assertViewHas('error', 'The customer has no card on file. Add the card below, then pay.')->assertSee('The customer has no card on file')->assertDontSee('to this card');
+        }
+        DB::table('payment_accounts')->delete();
+        $this->asAdmin()->post('/pay/copay/5', ['pay' => '1'])->assertViewHas('error', 'The customer has no card on file. Add the card below, then pay.');
+        $this->assertCount(0, $this->square['createPayment']);
+
+        $this->assertSame(2, (int) DB::table('orders')->where('id', 5)->value('statuse_copay'));
+        $this->assertSame(0, DB::table('payments')->count());
+        $this->assertSame(0, DB::table('order_events')->count());
+
+        // Neither the pharmacy's staff nor a driver charge a customer's card.
+        DB::table('payment_accounts')->insert(['user_id' => 2, 'type' => 'card', 'profile_id' => 'cust_2', 'payment_profile_id' => 'card_2', 'card' => '4242']);
+        foreach (['medic', 'driver', 'user'] as $id => $role) {
+            $this->row('users', ['id' => 30 + $id, 'email' => "$role@example.test", 'role' => $role, 'pharmacy_id' => 1, 'isactive' => 1, 'isblocked' => 0]);
+            $this->actingAs(User::findOrFail(30 + $id))->post('/pay/copay/5', ['pay' => '1'])->assertForbidden();
+        }
+        $this->assertCount(0, $this->square['createPayment']);
+    }
+
+    public function test_staff_save_a_customers_card_through_squares_form_and_no_card_number_reaches_the_server(): void
+    {
+        $this->copayOrder();
+        $this->fakeSquare();
+
+        // The page holds Square's form and no field for a card number, expiry date or security code.
+        $page = $this->asAdmin()->get('/pay/copay/5')->assertOk();
+        $page->assertSee('https://web.squarecdn.com/v1/square.js', false)->assertSee('id="card-container"', false)->assertSee('name="card" id="card-token"', false);
+        foreach (['name="ncard"', 'name="ccv"', 'name="expire"', 'payment.js', 'Authorize'] as $gone) {
+            $page->assertDontSee($gone, false);
+        }
+        config(['app.SQUARE_ENVIRONMENT' => 'sandbox']);
+        $this->asAdmin()->get('/pay/copay/5')->assertSee('https://sandbox.web.squarecdn.com/v1/square.js', false);
+        $this->asAdmin()->get('/cards')->assertSee('https://sandbox.web.squarecdn.com/v1/square.js', false);
+        config(['app.SQUARE_ENVIRONMENT' => 'production']);
+
+        // A card number typed the old way is not taken, sent or stored.
+        $this->asAdmin()->post('/pay/copay/5', ['ncard' => '4111 1111 1111 1111', 'name' => 'Pat Payer', 'expire' => '12/2030', 'ccv' => '123', 'address' => '1 Main St', 'zip' => '11201'])
+            ->assertOk()->assertViewHas('error', 'All card input is required.')->assertViewHas('success', '');
+        foreach (['name', 'address', 'zip', 'card'] as $missing) {
+            $this->asAdmin()->post('/pay/copay/5', [$missing => ' '] + self::FORM)->assertViewHas('error', 'All card input is required.');
+        }
+        $this->assertSame([0, 0], [count($this->square['createCustomer']), count($this->square['createPayment'])]);
+        $this->assertSame(0, DB::table('payment_accounts')->count());
+
+        // Square's token saves the card for the customer of the order, by the same steps as in the app.
+        $this->asAdmin()->post('/pay/copay/5', self::FORM)->assertOk()->assertViewHas('success', 'Card successfully added!')->assertViewHas('error', '')
+            ->assertSee('Customer\'s card: •••• 4242', false)->assertSee('Charge $12.78 to this card');
+        $customer = $this->square['createCustomer'][0];
+        $this->assertSame(['pat@example.test', '2', 'User #2'], [$customer->getEmailAddress(), $customer->getReferenceId(), $customer->getNote()]);
+        $this->assertSame(['cnon:token', 100], [$this->square['createPayment'][0]->getSourceId(), $this->square['createPayment'][0]->getAmountMoney()->getAmount()]);
+        $this->assertCount(1, $this->square['refundPayment']);
+        $this->assertSame([2, 'card', 'cust_new', 'card_new', '4242'], array_values((array) DB::table('payment_accounts')->first(['user_id', 'type', 'profile_id', 'payment_profile_id', 'card'])));
+        // Saving a card charges no co-pay.
+        $this->assertSame(2, (int) DB::table('orders')->where('id', 5)->value('statuse_copay'));
+
+        // The card is on file even when only the refund of the confirming dollar failed, and staff are told of the refund.
+        $this->fakeSquare(['refundPayment' => [['code' => 'REFUND_DECLINED']]]);
+        $this->asAdmin()->post('/pay/copay/5', self::FORM)->assertViewHas('success', 'Card successfully added!')
+            ->assertViewHas('error', 'Payment Method successfully added, but refund payment not completed. [{"code":"REFUND_DECLINED"}]');
+        $this->fakeSquare(['createPayment' => [['code' => 'CARD_DECLINED']]]);
+        $this->asAdmin()->post('/pay/copay/5', self::FORM)->assertViewHas('success', '')->assertViewHas('error', '[{"code":"CARD_DECLINED"}]');
+    }
+
+    public function test_a_staff_members_own_card_is_saved_at_square(): void
+    {
+        $this->fakeSquare();
+
+        $this->asAdmin()->get('/cards')->assertOk()->assertSee('Add a card')->assertSee('id="card-container"', false)->assertDontSee('name="ncard"', false)->assertDontSee('Card on file');
+        $this->asAdmin()->post('/cards', ['ncard' => '4111111111111111', 'name' => 'Root', 'expire' => '12/2030', 'ccv' => '123', 'address' => '1 Main St', 'zip' => '11201'])->assertViewHas('error', 'All card input is required.');
+        $this->assertSame(0, DB::table('payment_accounts')->count());
+
+        $this->asAdmin()->post('/cards', self::FORM)->assertOk()->assertViewHas('success', 'Card successfully added!')->assertSee('Card on file: •••• 4242', false)->assertSee('Replace the card');
+        $this->assertSame(['root@example.test', '1', 'User #1'], [$this->square['createCustomer'][0]->getEmailAddress(), $this->square['createCustomer'][0]->getReferenceId(), $this->square['createCustomer'][0]->getNote()]);
+        $this->assertSame([1, 'card', 'cust_new', 'card_new', '4242'], array_values((array) DB::table('payment_accounts')->first(['user_id', 'type', 'profile_id', 'payment_profile_id', 'card'])));
+    }
+
+    public function test_the_refill_window_adds_to_a_pharmacys_balance_from_its_saved_card_at_square(): void
+    {
+        DB::table('pharmacys')->where('id', 1)->update(['balance' => 10]);
+        $this->row('payment_pharmacy_accounts', ['pharmacy_id' => 1, 'type' => 'card', 'profile_id' => 'cust_ph', 'payment_profile_id' => 'card_ph', 'card' => '4242']);
+
+        $this->fakeSquare();
+        $this->asAdmin()->post('/payment-method/1/refill', ['pay' => '1', 'amount' => '50.555'])->assertOk()->assertSee('window.close()', false)->assertSee('/billing/1', false);
+        $charge = $this->square['createPayment'][0];
+        $this->assertSame(['card_ph', 'cust_ph', 5056, 'Refill #1'], [$charge->getSourceId(), $charge->getCustomerId(), $charge->getAmountMoney()->getAmount(), $charge->getNote()]);
+        $this->assertSame('60.56', number_format((float) DB::table('pharmacys')->where('id', 1)->value('balance'), 2));
+        $this->assertSame([1, '50.56', 'pay_123', 'refill'], [(int) DB::table('pharmacy_payments')->value('pharmacy_id'), number_format((float) DB::table('pharmacy_payments')->value('amount'), 2), DB::table('pharmacy_payments')->value('transaction_id'), DB::table('pharmacy_payments')->value('type')]);
+
+        // A refused charge, an amount under a dollar and a bank account add nothing.
+        $this->fakeSquare(['createPayment' => [['code' => 'CARD_DECLINED']]]);
+        $this->asAdmin()->post('/payment-method/1/refill', ['pay' => '1', 'amount' => '20'])->assertOk()->assertViewHas('error', '[{"code":"CARD_DECLINED"}]');
+        $this->fakeSquare();
+        $this->asAdmin()->post('/payment-method/1/refill', ['pay' => '1', 'amount' => '0.5'])->assertViewHas('error', 'Enter a refill amount of at least $1.00.');
+        $this->asAdmin()->post('/payment-method/1/refill', ['amount' => '20'])->assertViewHas('error', '');
+        DB::table('payment_pharmacy_accounts')->update(['type' => 'bank']);
+        $this->asAdmin()->post('/payment-method/1/refill', ['pay' => '1', 'amount' => '20'])->assertViewHas('error', 'PAYMENT METHOD BANK ACCOUNT CAN`T REFILL BALANCE.');
+        $this->assertCount(0, $this->square['createPayment']);
+        $this->assertSame('60.56', number_format((float) DB::table('pharmacys')->where('id', 1)->value('balance'), 2));
+        $this->assertSame(1, DB::table('pharmacy_payments')->count());
+    }
+
+    public function test_no_page_charges_through_another_processor_and_no_processor_key_is_kept_in_the_code(): void
+    {
+        $this->assertNull(config('app.MERCHANT_LOGIN_ID'));
+        $this->assertNull(config('app.MERCHANT_TRANSACTION_KEY'));
+        foreach (['app/Http/Controllers/PaymentController.php', 'config/app.php', 'composer.json', 'resources/views/card/add.blade.php', 'resources/views/card/pay-copay.blade.php'] as $file) {
+            $this->assertStringNotContainsStringIgnoringCase('authorize', (string) preg_replace('/Authorization|authorized/i', '', (string) file_get_contents(base_path($file))), $file);
+        }
     }
 }

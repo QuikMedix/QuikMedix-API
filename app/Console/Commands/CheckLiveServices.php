@@ -31,7 +31,6 @@ class CheckLiveServices extends Command
             $this->warn('  APP_DEBUG is on: an error page would show settings to whoever sees it. Turn it off on a live server.');
         }
         $live = [$this->square(), $this->twilio(), $this->push()];
-        $this->otherProcessors();
 
         $this->newLine();
         if (! in_array(false, $live, true)) {
@@ -179,16 +178,6 @@ class CheckLiveServices extends Command
         $this->line('  Not checked here: whether Apple delivers to iPhones, which needs the APNs key uploaded to this Firebase project. "php artisan push:test <user id>" sends one to a phone.');
 
         return true;
-    }
-
-    /** What moves money and is not Square. */
-    private function otherProcessors(): void
-    {
-        $this->newLine();
-        $this->line('<options=bold>Authorize.net (older pages)</>');
-        $this->warn('  Three staff pages still charge through Authorize.net and not Square, always in its live mode, with the account written in config/app.php:');
-        $this->line('  Cards (/cards), a pharmacy\'s Refill (/payment-method/{pharmacy}/refill) and Pay order Co-pay on an order (/pay/copay/{order}).');
-        $this->line('  Money taken there goes to that Authorize.net account. This check does not test it.');
     }
 
     private function notLive(string $why): bool

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c40c53569e9345af510f387d036d17fc",
+    "content-hash": "c68b4f7d596bded285cb7f5ff1626d43",
     "packages": [
         {
             "name": "apimatic/core",
@@ -223,49 +223,6 @@
                 "source": "https://github.com/apimatic/unirest-php/tree/4.0.8"
             },
             "time": "2026-08-20T09:44:17+00:00"
-        },
-        {
-            "name": "authorizenet/authorizenet",
-            "version": "2.0.4",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/AuthorizeNet/sdk-php.git",
-                "reference": "8555cc245953dd0ac57f7ea424a5572eae4c7191"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/AuthorizeNet/sdk-php/zipball/8555cc245953dd0ac57f7ea424a5572eae4c7191",
-                "reference": "8555cc245953dd0ac57f7ea424a5572eae4c7191",
-                "shasum": ""
-            },
-            "require": {
-                "ext-curl": "*",
-                "ext-json": "*",
-                "php": ">=5.6"
-            },
-            "type": "library",
-            "autoload": {
-                "classmap": [
-                    "lib"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "proprietary"
-            ],
-            "description": "Official PHP SDK for Authorize.Net",
-            "homepage": "http://developer.authorize.net",
-            "keywords": [
-                "authorize.net",
-                "authorizenet",
-                "ecommerce",
-                "payment"
-            ],
-            "support": {
-                "issues": "https://github.com/AuthorizeNet/sdk-php/issues",
-                "source": "https://github.com/AuthorizeNet/sdk-php/tree/2.0.4"
-            },
-            "time": "2024-09-18T06:23:52+00:00"
         },
         {
             "name": "aws/aws-crt-php",

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SaveCardOnFile;
 use App\Models\PaymentAccount;
 use App\Models\User;
+use App\Support\SquarePayments;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -63,9 +64,7 @@ class PatientCardController extends Controller
             'lastFour' => empty($account?->card) ? null : substr((string) $account->card, -4),
             'saved' => $saved,
             'error' => $error,
-            'squareScript' => config('app.SQUARE_ENVIRONMENT') === 'sandbox'
-                ? 'https://sandbox.web.squarecdn.com/v1/square.js'
-                : 'https://web.squarecdn.com/v1/square.js',
+            'squareScript' => SquarePayments::script(),
         ]);
     }
 }

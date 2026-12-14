@@ -161,9 +161,11 @@ class LiveCheckTest extends TestCase
             'LIVE: a payment here charges a real card.', 'Account: Full, active.', 'Sends from +18888988284: a number of this account that can send texts.', 'LIVE: a text here is really sent and billed.',
             'Project: quikmedix-live. The server can sign in to it.', 'Phones signed in with notifications allowed: 2.', 'LIVE: a notice goes to the real apps of this project.',
             'needs the APNs key uploaded to this Firebase project', 'toll-free verification or A2P 10DLC registration',
-            'Three staff pages still charge through Authorize.net and not Square', '/payment-method/{pharmacy}/refill', 'All three are live. Nothing was charged or sent by this check'] as $line) {
+            'All three are live. Nothing was charged or sent by this check'] as $line) {
             $this->assertStringContainsString($line, $printed);
         }
+        // Every page charges at Square now: there is no other processor to warn about.
+        $this->assertStringNotContainsString('Authorize.net', $printed);
         $this->assertStringNotContainsString('NOT LIVE', $printed);
 
         // Square was asked for its location and nothing else; Twilio was only read from; Google was only signed in to.
