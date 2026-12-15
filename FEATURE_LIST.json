@@ -1432,6 +1432,22 @@
         "2026-12-14 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run under PHP 8.3 with stand-ins: 37 checks of SquareContact, 9 scenarios through SaveCardOnFile::handle, 8 mutations caught."
       ],
       "notes": "Status stays failing until the test file has been run and passes. Square's acceptance of the +1 form and its e-mail error code were not verified against Square."
+    },
+    {
+      "id": "billing-preview",
+      "priority": 74,
+      "area": "billing",
+      "title": "Billing automation step 1: a read-only preview of a week's invoices by attempt date",
+      "user_visible_behavior": "php artisan quikmedix:billing-preview shows, for the billing week that just ended (or --week, --pharmacy, --details), when invoices would be made, cards charged and unpaid accounts restricted (New York time, moved by bank holidays), and for each pharmacy the attempts billed inside the week, what is left out as already billed and why, collected co-pays, the prepaid balance used first and what is left to pay. It writes, charges and sends nothing.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing",
+        "On the server: php artisan quikmedix:billing-preview --details, compared with the billing pages."
+      ],
+      "evidence": [
+        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins: unit tests 12 tests, 81 assertions; the command over SQLite with the feature test's rows and lines; 27 mutations, 26 caught, 1 equivalent."
+      ],
+      "notes": "Status stays failing until the test files have been run and pass. Step 1 of the billing automation agreed on 2026-12-15; nothing automatic exists yet."
     }
   ]
 }
