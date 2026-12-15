@@ -145,6 +145,13 @@ class InvoiceDraftTest extends TestCase
         $this->assertSame([9.0, 0.0, 9.0, 0.0, 9.0], $this->sums($zeta));
         $this->assertSame([], $zeta['already_billed']);
 
+        // What a weekly invoice holds already is left out by what the line bills: an attempt, a whole order, a co-pay.
+        $issued = BillingPreview::assemble($pharmacies, [['attempt_id' => 77] + $attempt(12, 1, '2026-12-09 10:00:00', '2026-12-09 10:00:00'), ['attempt_id' => 78] + $attempt(11, 2, '2026-12-08 15:00:00', '2026-12-08 15:00:00', 6.0)],
+            $orders, $copays, [], [], ['attempt:77' => 9, 'order:31' => 9, 'copay:12' => 9, 'attempt:11' => 9, 'order:12' => 9]);
+        $this->assertSame([[12, 'on weekly invoice #9'], [31, 'on weekly invoice #9']], array_map(fn (array $line): array => [$line['order_id'], $line['covered']], $issued[0]['already_billed']));
+        $this->assertSame([[11, 'attempt:78', 78], [32, 'order:32', null]], array_map(fn (array $line): array => [$line['order_id'], $line['key'], $line['attempt_id']], $issued[0]['lines']));
+        $this->assertSame([[13, 'copay:13']], array_map(fn (array $credit): array => [$credit['order_id'], $credit['key']], $issued[0]['credits']));
+
         // A paid old invoice says so.
         $paid = BillingPreview::assemble($pharmacies, [$attempt(40, 1, '2026-11-15 10:00:00', '2026-11-15 10:00:00')], [], [], $invoices, $exclusions);
         $this->assertSame('on invoice #4 (paid)', $paid[0]['already_billed'][0]['covered']);

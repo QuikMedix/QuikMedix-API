@@ -11,6 +11,10 @@ class CreateWeeklyInvoices
 {
     public function __invoke(): void
     {
+        // Weekly invoices made by attempt date (App\Billing\IssueWeekInvoices) take this job's place when they are switched on.
+        if (\App\Billing\IssueWeekInvoices::enabled()) {
+            return;
+        }
         $date_from = date('Y-m-d', strtotime('now -7 day'));
         $date_to = date('Y-m-d', strtotime('now -1 day'));
         $pharmacys = DB::table('orders')->whereDate('finish', '>=', $date_from)->whereDate('finish', '<=', $date_to)->groupBy("pharmacy_id")->pluck('pharmacy_id')->toArray();
