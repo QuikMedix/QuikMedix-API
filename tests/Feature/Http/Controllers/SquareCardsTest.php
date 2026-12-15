@@ -30,8 +30,8 @@ class SquareCardsTest extends TestCase
         Redis::shouldReceive('get')->andReturn(null);
         Redis::shouldReceive('setex')->andReturn(true);
         $this->row('users', ['id' => 1, 'email' => 'root@example.test', 'role' => 'superadmin', 'isactive' => 1, 'isblocked' => 0]);
-        $this->row('users', ['id' => 2, 'email' => 'pat@example.test', 'phone' => '(555) 010-0002', 'role' => 'user', 'isactive' => 1, 'isblocked' => 0]);
-        $this->row('pharmacys', ['id' => 1, 'name' => 'Corner Pharmacy', 'email' => 'corner@example.test', 'phone' => '(555) 010-0001', 'isactive' => 1, 'isblocked' => 0]);
+        $this->row('users', ['id' => 2, 'email' => 'pat@example.test', 'phone' => '(718) 555-0102', 'role' => 'user', 'isactive' => 1, 'isblocked' => 0]);
+        $this->row('pharmacys', ['id' => 1, 'name' => 'Corner Pharmacy', 'email' => 'corner@example.test', 'phone' => '(718) 555-0101', 'isactive' => 1, 'isblocked' => 0]);
     }
 
     private function copayOrder(): void
@@ -59,7 +59,7 @@ class SquareCardsTest extends TestCase
         $this->asAdmin()->post('/payment-method/1', self::FORM)->assertOk()->assertViewHas('success', 'Payment Method successfully added!')->assertViewHas('error', '');
 
         $customer = $this->square['createCustomer'][0];
-        $this->assertSame(['Pat', 'Payer', 'corner@example.test', '5550100001', '1', 'Pharmacy #1'], [$customer->getGivenName(), $customer->getFamilyName(), $customer->getEmailAddress(), $customer->getPhoneNumber(), $customer->getReferenceId(), $customer->getNote()]);
+        $this->assertSame(['Pat', 'Payer', 'corner@example.test', '+17185550101', '1', 'Pharmacy #1'], [$customer->getGivenName(), $customer->getFamilyName(), $customer->getEmailAddress(), $customer->getPhoneNumber(), $customer->getReferenceId(), $customer->getNote()]);
         $address = $customer->getAddress();
         $this->assertSame(['1 Main St', ' Apt 2', ' Brooklyn', 'NY', '11201', 'US'], [$address->getAddressLine1(), $address->getAddressLine2(), $address->getLocality(), $address->getAdministrativeDistrictLevel1(), $address->getPostalCode(), $address->getCountry()]);
         $charge = $this->square['createPayment'][0];
@@ -90,6 +90,107 @@ class SquareCardsTest extends TestCase
         $this->assertSame('cust_old', $this->square['createPayment'][0]->getCustomerId());
         $this->assertSame(['card', 'cust_old', 'card_new'], array_values((array) DB::table('payment_pharmacy_accounts')->first(['type', 'profile_id', 'payment_profile_id'])));
         $this->assertSame(1, DB::table('payment_pharmacy_accounts')->count());
+    }
+
+    public function test_a_profile_phone_or_email_that_square_refuses_does_not_stop_a_card_from_being_saved(): void
+    {
+        // The phone and e-mail sent with a new customer are the profile's, not the card form's, and Square checks them harder.
+        $badPhone = ['category' => 'INVALID_REQUEST_ERROR', 'code' => 'INVALID_PHONE_NUMBER', 'detail' => 'Expected phone_number to be a valid phone number', 'field' => 'phone_number'];
+        $badEmail = ['category' => 'INVALID_REQUEST_ERROR', 'code' => 'INVALID_EMAIL_ADDRESS', 'detail' => 'Expected email_address to be a valid email address', 'field' => 'email_address'];
+        $sent = fn (): array => array_map(fn ($customer): array => [$customer->getPhoneNumber(), $customer->getEmailAddress()], $this->square['createCustomer']);
+        $saved = fn (): array => array_values((array) DB::table('payment_pharmacy_accounts')->first(['profile_id', 'payment_profile_id', 'card']));
+
+        // Square refuses the phone: the customer is made without it, with everything else, and the card is saved.
+        $this->fakeSquare(['createCustomer' => fn ($asked) => $asked->getPhoneNumber() === null ? 'cust_new' : [$badPhone]]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertOk()->assertViewHas('success', 'Payment Method successfully added!')->assertViewHas('error', '');
+        $this->assertSame([['+17185550101', 'corner@example.test'], [null, 'corner@example.test']], $sent());
+        $this->assertSame(['Pat', 'Payer', '1', 'Pharmacy #1', '11201'], [$this->square['createCustomer'][1]->getGivenName(), $this->square['createCustomer'][1]->getFamilyName(), $this->square['createCustomer'][1]->getReferenceId(), $this->square['createCustomer'][1]->getNote(), $this->square['createCustomer'][1]->getAddress()->getPostalCode()]);
+        $this->assertSame(['cust_new', 'card_new', '4242'], $saved());
+        $this->assertCount(1, $this->square['createPayment']);
+
+        // Both refused: both are left out, in one more request.
+        DB::table('payment_pharmacy_accounts')->delete();
+        $this->fakeSquare(['createCustomer' => fn ($asked) => $asked->getPhoneNumber() === null && $asked->getEmailAddress() === null ? 'cust_new' : [$badPhone, $badEmail]]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('success', 'Payment Method successfully added!');
+        $this->assertSame([['+17185550101', 'corner@example.test'], [null, null]], $sent());
+
+        // The same for a patient in the app.
+        $this->fakeSquare(['createCustomer' => fn ($asked) => $asked->getPhoneNumber() === null ? 'cust_new' : [$badPhone]]);
+        $this->asPatient()->postJson('/api/cards/add', self::FORM)->assertOk()->assertExactJson(['message' => 'Payment Method successfully added!']);
+        $this->assertSame([['+17185550102', 'pat@example.test'], [null, 'pat@example.test']], $sent());
+
+        // What cannot be a phone number or an e-mail address is not sent in the first place.
+        DB::table('payment_pharmacy_accounts')->delete();
+        DB::table('pharmacys')->where('id', 1)->update(['phone' => '123-456-7890', 'email' => 'none']);
+        $this->fakeSquare();
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('success', 'Payment Method successfully added!');
+        $this->assertSame([[null, null]], $sent());
+        DB::table('pharmacys')->where('id', 1)->update(['phone' => '(718) 555-0101', 'email' => 'corner@example.test']);
+
+        // Square refuses something else, alone or beside the phone: it is told as Square said it, and not asked again.
+        $other = ['category' => 'INVALID_REQUEST_ERROR', 'code' => 'INVALID_VALUE', 'detail' => 'Postal code is not valid', 'field' => 'address.postal_code'];
+        foreach ([[$other], [$badPhone, $other]] as $errors) {
+            DB::table('payment_pharmacy_accounts')->delete();
+            $this->fakeSquare(['createCustomer' => $errors]);
+            $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('error', json_encode($errors))->assertViewHas('success', '');
+            $this->assertCount(1, $this->square['createCustomer']);
+            $this->assertCount(0, $this->square['createPayment']);
+            $this->assertSame(0, DB::table('payment_pharmacy_accounts')->count());
+        }
+
+        // Square is asked a second time once only, and only when there was something to leave out.
+        $this->fakeSquare(['createCustomer' => [$badPhone]]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('error', json_encode([$badPhone]));
+        $this->assertSame([['+17185550101', 'corner@example.test'], [null, 'corner@example.test']], $sent());
+        DB::table('pharmacys')->where('id', 1)->update(['phone' => '']);
+        $this->fakeSquare(['createCustomer' => [$badPhone]]);
+        $this->asAdmin()->post('/payment-method/1', self::FORM)->assertViewHas('error', json_encode([$badPhone]));
+        $this->assertSame([[null, 'corner@example.test']], $sent());
+        $this->assertSame(0, DB::table('payment_pharmacy_accounts')->count());
+    }
+
+    public function test_a_profile_phone_is_sent_to_square_in_the_form_it_takes_or_not_at_all(): void
+    {
+        $cases = [
+            '(718) 555-0123' => '+17185550123',
+            '718.555.0123' => '+17185550123',
+            '7185550123' => '+17185550123',
+            '1 718 555 0123' => '+17185550123',
+            '+1 (718) 555-0123' => '+17185550123',
+            ' 718-555-0123 ' => '+17185550123',
+            '+998 90 123 45 67' => '+998901234567',
+            // Placeholders and mistypings a profile page lets through.
+            '' => null,
+            '0000000000' => null,
+            '1234567890' => null,
+            '718-155-0123' => null,
+            '555-0123' => null,
+            '718 555 01234' => null,
+            '2 718 555 0123' => null,
+            'none' => null,
+            '+1234' => null,
+            '+1234567890123456' => null,
+        ];
+        foreach ($cases as $typed => $expected) {
+            $this->assertSame($expected, \App\Support\SquareContact::phone((string) $typed), "phone [$typed]");
+        }
+        $this->assertNull(\App\Support\SquareContact::phone(null));
+
+        foreach (['pat@example.test' => 'pat@example.test', ' pat@example.test ' => 'pat@example.test', '' => null, 'none' => null, 'pat@' => null, 'pat example@x.test' => null] as $typed => $expected) {
+            $this->assertSame($expected, \App\Support\SquareContact::email((string) $typed), "email [$typed]");
+        }
+        $this->assertNull(\App\Support\SquareContact::email(null));
+
+        // Only a refusal that is about these two fields, and nothing else, is one to try again without them.
+        $this->assertSame(['phone'], \App\Support\SquareContact::refused([['code' => 'INVALID_PHONE_NUMBER']]));
+        $this->assertSame(['phone'], \App\Support\SquareContact::refused([['code' => 'INVALID_VALUE', 'field' => 'phone_number']]));
+        $this->assertSame(['email'], \App\Support\SquareContact::refused([['code' => 'INVALID_EMAIL_ADDRESS', 'field' => 'email_address']]));
+        $this->assertSame(['phone', 'email'], \App\Support\SquareContact::refused([['code' => 'INVALID_PHONE_NUMBER'], ['code' => 'INVALID_EMAIL_ADDRESS']]));
+        foreach ([[], null, 'nonsense', [['code' => 'CARD_DECLINED']], [['code' => 'INVALID_PHONE_NUMBER'], ['code' => 'UNAUTHORIZED']], [['code' => 'INVALID_VALUE', 'field' => 'address.postal_code']]] as $other) {
+            $this->assertSame([], \App\Support\SquareContact::refused($other));
+        }
+        // Square's client gives its errors as objects.
+        $this->assertSame(['phone'], \App\Support\SquareContact::refused([tap(new \Square\Models\Error('INVALID_REQUEST_ERROR', 'INVALID_PHONE_NUMBER'), fn ($error) => $error->setField('phone_number'))]));
     }
 
     public function test_a_customer_saved_in_squares_other_environment_is_replaced_when_the_card_is_saved_again(): void
@@ -178,7 +279,7 @@ class SquareCardsTest extends TestCase
         $this->asPatient()->postJson('/api/cards/add', self::FORM)->assertOk()->assertExactJson(['message' => 'Payment Method successfully added!']);
 
         $customer = $this->square['createCustomer'][0];
-        $this->assertSame(['Pat', 'Payer', 'pat@example.test', '5550100002', '2', 'User #2'], [$customer->getGivenName(), $customer->getFamilyName(), $customer->getEmailAddress(), $customer->getPhoneNumber(), $customer->getReferenceId(), $customer->getNote()]);
+        $this->assertSame(['Pat', 'Payer', 'pat@example.test', '+17185550102', '2', 'User #2'], [$customer->getGivenName(), $customer->getFamilyName(), $customer->getEmailAddress(), $customer->getPhoneNumber(), $customer->getReferenceId(), $customer->getNote()]);
         $this->assertSame(['cnon:token', 'cust_new', 100, 'Authorization Card'], [$this->square['createPayment'][0]->getSourceId(), $this->square['createPayment'][0]->getCustomerId(), $this->square['createPayment'][0]->getAmountMoney()->getAmount(), $this->square['createPayment'][0]->getNote()]);
         $this->assertSame(['pay_123', 100], [$this->square['refundPayment'][0]->getPaymentId(), $this->square['refundPayment'][0]->getAmountMoney()->getAmount()]);
         $this->assertSame(
