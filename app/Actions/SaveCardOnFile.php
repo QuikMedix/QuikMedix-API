@@ -4,7 +4,9 @@ namespace App\Actions;
 
 use App\Models\PaymentAccount;
 use App\Models\PharmacyPaymentAccount;
+use App\Support\SquareContact;
 use App\Support\SquarePayments;
+use Square\Http\ApiResponse;
 use Square\Models\Address;
 use Square\Models\Card;
 use Square\Models\CreateCardRequest;
@@ -51,15 +53,14 @@ class SaveCardOnFile
             if ($account->exists) {
                 $account->fill(['payment_id' => null, 'payment_profile_id' => null, 'card' => null]);
             }
-            $body = new CreateCustomerRequest;
-            $body->setGivenName($name[0]);
-            $body->setFamilyName($name[1]);
-            $body->setEmailAddress($owner['email']);
-            $body->setAddress($address);
-            $body->setPhoneNumber(str_replace([' ', '-', ')', '('], '', (string) $owner['phone']));
-            $body->setReferenceId($owner['reference']);
-            $body->setNote($owner['note']);
-            $response = $this->client->getCustomersApi()->createCustomer($body);
+            $contact = array_filter(['email' => SquareContact::email($owner['email']), 'phone' => SquareContact::phone($owner['phone'])]);
+            $response = $this->createCustomer($name, $address, $owner, $contact);
+            // The phone and e-mail are the profile's, not the card form's: when they are all Square
+            // refuses, the customer is made without them rather than the card being turned away.
+            $refused = $response->isSuccess() ? [] : SquareContact::refused($response->getErrors());
+            if (array_intersect_key($contact, array_flip($refused)) !== []) {
+                $response = $this->createCustomer($name, $address, $owner, array_diff_key($contact, array_flip($refused)));
+            }
             if (! $response->isSuccess()) {
                 return json_encode($response->getErrors());
             }
@@ -92,6 +93,29 @@ class SaveCardOnFile
         $refundErrors = $this->payments->refund($proof->paymentId, self::PROOF_DOLLARS);
 
         return $refundErrors === null ? null : 'Payment Method successfully added, but refund payment not completed. '.$refundErrors;
+    }
+
+    /**
+     * @param  array{0: string, 1: string}  $name  given and family name
+     * @param  array{email: ?string, phone: ?string, reference: string, note: string}  $owner
+     * @param  array{email?: string, phone?: string}  $contact  what of the owner's e-mail and phone to send
+     */
+    private function createCustomer(array $name, Address $address, array $owner, array $contact): ApiResponse
+    {
+        $body = new CreateCustomerRequest;
+        $body->setGivenName($name[0]);
+        $body->setFamilyName($name[1]);
+        $body->setAddress($address);
+        if (isset($contact['email'])) {
+            $body->setEmailAddress($contact['email']);
+        }
+        if (isset($contact['phone'])) {
+            $body->setPhoneNumber($contact['phone']);
+        }
+        $body->setReferenceId($owner['reference']);
+        $body->setNote($owner['note']);
+
+        return $this->client->getCustomersApi()->createCustomer($body);
     }
 
     /**

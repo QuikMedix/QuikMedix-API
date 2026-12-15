@@ -1276,3 +1276,17 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Commit status: commit on `feature/square-only`. Not pushed by the session.
 - Next action: owner to merge and deploy (the image build's `composer install` drops the package); disable the old Authorize.net key; say whether the 4% stays, and whether old stored card numbers should be cut to their last four digits.
 
+## Session log — 2026-12-14: a profile phone Square refuses no longer stops a card from being saved
+
+- Reported by the owner from the live site: Add New Payment Method for pharmacy 2 (`/payment-method/2`) answered `INVALID_PHONE_NUMBER … Expected phone_number to be a valid phone number`, on a form that has no phone field.
+- Cause: a new Square customer is sent the phone and e-mail of the pharmacy's (or person's) profile, not anything typed into the card form. The phone went as typed, less spaces, dashes and brackets. Square in production refuses the whole customer for a number it finds invalid (a placeholder, a mistyping, an empty one), so the card could not be saved and the message named a field the page does not show. The sandbox was not seen to do this.
+- Fixed (branch `fix/square-customer-phone`):
+  - `App\Support\SquareContact`: the phone goes as "+1" and ten digits (or as typed with a plus sign and country code); what cannot be a United States number (not ten digits, area code or exchange starting with 0 or 1) and what is not an e-mail address is not sent at all.
+  - `SaveCardOnFile`: when Square's refusal is about the phone, the e-mail or both and nothing else, the customer is made once more without what it refused, and saving the card goes on. Any other refusal is told as before and not asked twice.
+- Contract: no response or stored column changed. Square now receives the phone as "+17185550123" where it received "7185550123"; nothing is changed in the profile. Customers Square already has are untouched.
+- NOT run in the session: PHPUnit. The session's machine was replaced and now has PHP 8.3 and no `vendor/` (the project needs PHP 8.4; packages cannot be installed there). The tests are written (`SquareCardsTest`: two new, two expectations changed for the new phone form; `FakesSquare` can answer by what it was sent) and must be run before merging: `php vendor/bin/phpunit tests/Feature/Http/Controllers/SquareCardsTest.php`.
+- What was run instead: the two classes themselves under PHP 8.3 with stand-ins for Square's classes and the models — 37 checks of `SquareContact` (the same table as the test) and 9 scenarios through `SaveCardOnFile::handle` (refused phone, both refused, placeholder never sent, nothing to send, other refusal, phone beside another refusal, refused again after the second request, refused though none was sent, accepted at once); 8 rules broken one at a time, all caught; `php -l` on the changed files.
+- Not verified against Square itself: that it accepts the "+1…" form for the numbers it accepted bare (its documented form), and its exact error for an e-mail it refuses (`INVALID_EMAIL_ADDRESS` or field `email_address` is assumed).
+- Commit status: commit on `fix/square-customer-phone`. Not pushed by the session.
+- Next action: owner to run the test file, merge, deploy, and add pharmacy 2's payment method again. Worth correcting pharmacy 2's phone in its profile all the same: texts to the pharmacy use it.
+

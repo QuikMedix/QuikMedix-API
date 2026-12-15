@@ -1416,6 +1416,22 @@
         "2026-12-13 SquareCardsTest 18 tests; full suite 1140 tests, 9347 assertions pass without vendor/authorizenet."
       ],
       "notes": "Square's form was not seen loading and no real charge was made by the session. The 4% on the staff window is kept for the owner to decide. Rows saved by the old pages may still hold whole card numbers until the card is saved again; not changed. composer.lock was edited without Packagist and checked with composer validate and a dry-run install."
+    },
+    {
+      "id": "square-customer-contact",
+      "priority": 73,
+      "area": "payments",
+      "title": "A profile phone or e-mail Square refuses does not stop a card from being saved",
+      "user_visible_behavior": "Saving a payment method for a pharmacy, or a card for a patient or staff member, no longer fails with INVALID_PHONE_NUMBER when the profile's phone is a placeholder or mistyped: the phone is sent to Square as +1 and ten digits, an impossible number or address is not sent, and when Square still refuses the phone or e-mail alone the customer is made without it.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/Http/Controllers/SquareCardsTest.php (two new tests: refused phone and e-mail for a pharmacy and a patient, placeholder not sent, other refusals told and not retried, at most two requests; the table of phone and e-mail forms).",
+        "On the live site: add a payment method for a pharmacy whose profile phone is not a real number."
+      ],
+      "evidence": [
+        "2026-12-14 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run under PHP 8.3 with stand-ins: 37 checks of SquareContact, 9 scenarios through SaveCardOnFile::handle, 8 mutations caught."
+      ],
+      "notes": "Status stays failing until the test file has been run and passes. Square's acceptance of the +1 form and its e-mail error code were not verified against Square."
     }
   ]
 }

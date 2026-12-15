@@ -28,9 +28,10 @@ trait FakesSquare
 
     /**
      * Each entry is what that call answers: a string or true for success (a payment status, or
-     * the new id), or a list of errors for a refusal. Calls left out succeed.
+     * the new id), or a list of errors for a refusal; or a function that is given what was asked
+     * and returns one of these, for a call that answers by what it was sent. Calls left out succeed.
      *
-     * @param  array<string, string|true|list<array<string, string>>>  $script
+     * @param  array<string, string|true|list<array<string, string>>|\Closure>  $script
      */
     protected function fakeSquare(array $script = []): void
     {
@@ -39,7 +40,7 @@ trait FakesSquare
 
         $answer = function (string $call, mixed $asked) use ($script) {
             $this->square[$call][] = $asked;
-            $scripted = $script[$call];
+            $scripted = $script[$call] instanceof \Closure ? $script[$call]($asked) : $script[$call];
             $response = Mockery::mock(ApiResponse::class);
             $response->shouldReceive('isSuccess')->andReturn(! is_array($scripted));
             $response->shouldReceive('getErrors')->andReturn(is_array($scripted) ? $scripted : []);
