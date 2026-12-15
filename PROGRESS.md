@@ -1314,3 +1314,26 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Open questions for the owner, to settle before step 2: an attempt of an order that has not finished is billed in its own week under the new rule, while the old weekly job bills the whole order when it finishes — the old job must be switched off the same day the new invoices start; the existing 4% on staff-charged co-pays; old rows that may hold whole card numbers.
 - Commit status: commit on `feature/billing-preview`. Not pushed by the session.
 - Next action: owner to run the tests, merge, deploy, run `php artisan quikmedix:billing-preview --details` on the server for last week and compare it with the invoices the billing pages show. Step 2 then: invoice lines as fixed records (new tables), made from this same draft, with the old invoices reconciled.
+
+## Session log — 2026-12-15: billing automation, step 2 — weekly invoices as fixed records, behind a switch
+
+- Step 1 (`quikmedix:billing-preview`, PR #79) was run by the owner on the live server: the week of December 14 showed 88 attempts ($894.00) of QA Test Pharmacy 2 left out as already on older invoice #6, the week of November 30 showed 19 orders ($636.00) left out as paid, and the week of December 7 had nothing. Nothing already billed would be billed again.
+- Built (branch `feature/billing-invoices`):
+  - Migration `2026_12_17_000000_create_billing_invoices`: `billing_invoices` (one for a pharmacy and a week: unique on pharmacy and week start; charges, co-pay credit, total, status, who made it) and `billing_invoice_lines` (an attempt, an order billed whole, or a co-pay credit; `billed_key` such as "attempt:12" is unique, so nothing can be on two invoices).
+  - `App\Billing\IssueWeekInvoices`: writes what the preview shows for a week as an invoice with its lines, in one transaction. An invoice that is there is not made again; a refusal by the database keeps nothing (outcomes made, exists, nothing, conflict). An attempt without a price is not billed and is reported. A week that has not ended is refused. Making an invoice charges nothing, sends nothing and touches no balance.
+  - `BillingPreview` leaves out what a weekly invoice already holds ("on weekly invoice #N").
+  - `php artisan quikmedix:billing-issue [--week=] [--pharmacy=] [--confirm]`: by hand; without `--confirm` it only says what it would make.
+  - `App\Console\Tasks\IssueWeeklyBillingInvoices`, scheduled hourly: makes the invoices of the week that just ended once its invoice time has come (Monday 8:00 AM New York, the next business day after a bank holiday); a missed hour is made up by the next.
+  - The switch: `config/billing.php` `weekly_invoices` (`BILLING_WEEKLY_INVOICES`, off unless set). Off, nothing above makes anything and everything works as before. On, the older `CreateWeeklyInvoices` job makes no invoices, so nothing is billed by both.
+- Contract: with the switch off nothing existing changes; two new tables are added by the migration. With it on, the older Monday job stops and pharmacies get their invoices as `billing_invoices`, which the portal does not show yet and which cannot be paid yet. THE SWITCH MUST STAY OFF ON THE LIVE SERVER until the payment and portal steps are in.
+- Decisions taken, for the owner to confirm:
+  - The new invoices live in their own tables beside the older `invoices`, so the billing pages and payments in use today are not touched while the rest is built.
+  - The prepaid balance is not used when an invoice is made; it will be used when the invoice is paid (step 3), which is where "balance first, card for the rest" belongs.
+  - A made invoice is never changed. A line priced late, or missed, is reported by the command and the preview and will need a correction recorded apart (not built yet).
+- Known gaps: the older page's "add invoice" by hand is still there and knows nothing of the weekly invoices (to close with the screens); nothing e-mails or alerts yet; whether the server runs the scheduler at all is still not known.
+- NOT run in the session: PHPUnit (PHP 8.3 and no `vendor/` there). To run before merging: `php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing`.
+- Run instead, under PHP 8.3 with stand-ins for Laravel's console, query builder and transactions over a real SQLite database, using the tests' own rows and expected lines: the unit tests (12 tests, 84 assertions), the preview command, and the issue command, action and scheduled task (switched off, dry run, refusals, the invoices and lines written, a second run, a late price, a stale draft, a line offered to a second invoice rolled back, nothing priced, the schedule before and at 8:00 and across a holiday, the older job standing down). 20 rules broken one at a time, all caught.
+- Not verified: Laravel itself against this code (the Mac run does that; step 1 did run on the server); MySQL's handling of the two unique indexes (standard, but only SQLite was used).
+- Commit status: commit on `feature/billing-invoices`. Not pushed by the session.
+- Next action: owner to run the tests, merge and deploy with the switch left off. Step 3: paying a weekly invoice (balance first, Square for the rest, AutoPay on Tuesday), then restrictions, then the screens.
+

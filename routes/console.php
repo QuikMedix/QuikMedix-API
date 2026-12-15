@@ -8,6 +8,7 @@ use App\Console\Tasks\RecalculateDriverEtas;
 use App\Console\Tasks\CountDownEtas;
 use App\Console\Tasks\FlagPharmaciesWithNegativeBalance;
 use App\Console\Tasks\CreateWeeklyInvoices;
+use App\Console\Tasks\IssueWeeklyBillingInvoices;
 use App\Console\Tasks\EndExpiredTrials;
 use App\Console\Tasks\CancelStalePickupOrders;
 use Illuminate\Support\Facades\Schedule;
@@ -123,6 +124,8 @@ Schedule::call(RecalculateDriverEtas::class)->everyFifteenMinutes();
 Schedule::call(CountDownEtas::class)->everyMinute();
 Schedule::call(FlagPharmaciesWithNegativeBalance::class)->weeklyOn(4, '15:00');
 Schedule::call(CreateWeeklyInvoices::class)->weeklyOn(1, '0:00');
+// Does nothing unless BILLING_WEEKLY_INVOICES is on; then it takes the place of the job above.
+Schedule::call(IssueWeeklyBillingInvoices::class)->hourly();
 Schedule::call(EndExpiredTrials::class)->dailyAt('0:00');
 Schedule::call(CancelStalePickupOrders::class)->dailyAt('12:00');
 // Does nothing unless AUTO_PICKUPS is on.
