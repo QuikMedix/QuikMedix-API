@@ -34,7 +34,7 @@ class FacilityOrderController extends Controller
      * @param int|string $pharmacy_id
      */
     public function create($pharmacy_id) {
-        if(Auth::user()->pharmacy_balance_ban()) {
+        if(Auth::user()->orders_blocked()) {
             return redirect("billing/".Auth::user()->pharmacy_id, 302);
         }
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);
@@ -56,7 +56,7 @@ class FacilityOrderController extends Controller
      * @param int|string $pharmacy_id
      */
     public function store(Request $request,$pharmacy_id) {
-        if(Auth::user()->pharmacy_balance_ban()) {
+        if(Auth::user()->orders_blocked()) {
             return redirect("billing/".Auth::user()->pharmacy_id, 302);
         }
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);

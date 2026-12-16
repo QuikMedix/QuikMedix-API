@@ -66,7 +66,8 @@ class BestRxController extends Controller
     }
 
     public function orderAdd(Request $request) {
-        if($pharmacy_auth = $this->checkAuth($request)){
+        // A pharmacy restricted for an unpaid invoice gets the answer of a blocked one: no new order is taken from it.
+        if(($pharmacy_auth = $this->checkAuth($request)) && !\App\Billing\Restrictions::active((int) $pharmacy_auth->id)){
             $response = json_decode($request->getContent());
             if(isset($response->bestrx_order_id) && isset($response->amount_to_collect) && isset($response->refrigeration_needed) && isset($response->signature_required) && isset($response->store) && isset($response->recipient) && isset($response->prescriptions)) {
                 if(isset($response->requested_delivery_date)) {

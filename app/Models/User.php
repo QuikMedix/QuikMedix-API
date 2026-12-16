@@ -258,6 +258,15 @@ class User extends Authenticatable implements OAuthenticatable
         return $res;
     }
 
+    /**
+     * Whether this account's pharmacy may not make new orders now: the balance block above, or an
+     * unpaid weekly invoice whose last day to pay has passed (App\Billing\Restrictions).
+     */
+    public function orders_blocked(): bool
+    {
+        return (bool) $this->pharmacy_balance_ban() || ($this->pharmacy_id > 0 && \App\Billing\Restrictions::active((int) $this->pharmacy_id));
+    }
+
     public function income_today() {
         $res=Redis::get(request()->getHttpHost().':income_today');
         if($res!=NULL) {

@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Billing\AutoPay;
+use App\Billing\BillingCalendar;
 use App\Billing\PayInvoice;
+use App\Billing\Restrictions;
 use App\Billing\WeeklyBilling;
 use App\Http\Controllers\Concerns\RendersPages;
 use App\Support\AccessMessages;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -68,6 +71,35 @@ class WeeklyBillingController extends Controller
         $refused = empty($request->input('authorize')) ? self::AUTHORIZE_FIRST : AutoPay::turnOn((int) $pharmacy->id, (int) Auth::id());
 
         return redirect('/billing/'.$pharmacy->id)->with($refused === null ? ['billing_notice' => 'AutoPay is on. Each weekly invoice is paid by itself: prepaid balance first, the saved card for the rest.'] : ['error' => $refused]);
+    }
+
+    /**
+     * A Super Admin lifts the pharmacy's restriction for unpaid invoices until a day and time, for a reason.
+     *
+     * @param  int|string  $pharmacy_id
+     */
+    public function override(Request $request, $pharmacy_id)
+    {
+        $pharmacy = $this->pharmacy($pharmacy_id);
+        try {
+            $until = Carbon::createFromFormat('!Y-m-d\TH:i', (string) $request->input('until'), BillingCalendar::TIMEZONE);
+        } catch (\Throwable) {
+            $until = null;
+        }
+        $refused = $until ? Restrictions::override((int) $pharmacy->id, (string) $request->input('reason'), $until, (int) Auth::id()) : 'Choose the day and time the override ends.';
+
+        return redirect('/billing/'.$pharmacy->id)->with($refused === null ? ['billing_notice' => 'The restriction is lifted until '.$until->format('l, F j, g:i A').' New York time.'] : ['error' => $refused]);
+    }
+
+    /**
+     * @param  int|string  $pharmacy_id
+     */
+    public function endOverride($pharmacy_id)
+    {
+        $pharmacy = $this->pharmacy($pharmacy_id);
+        $ended = Restrictions::endOverride((int) $pharmacy->id, (int) Auth::id());
+
+        return redirect('/billing/'.$pharmacy->id)->with(['billing_notice' => $ended ? 'The override is ended: unpaid invoices restrict this pharmacy again.' : 'There was no override to end.']);
     }
 
     /** The pharmacy of the page, for someone who may open its billing page. */

@@ -9,6 +9,7 @@ use App\Console\Tasks\CountDownEtas;
 use App\Console\Tasks\FlagPharmaciesWithNegativeBalance;
 use App\Console\Tasks\ChargeWeeklyInvoices;
 use App\Console\Tasks\IssueWeeklyBillingInvoices;
+use App\Console\Tasks\WatchUnpaidInvoices;
 use App\Console\Tasks\EndExpiredTrials;
 use App\Console\Tasks\CancelStalePickupOrders;
 use Illuminate\Support\Facades\Schedule;
@@ -127,6 +128,8 @@ Schedule::call(FlagPharmaciesWithNegativeBalance::class)->weeklyOn(4, '15:00');
 Schedule::call(IssueWeeklyBillingInvoices::class)->hourly();
 // Finishes payments whose answer is not known yet and, with BILLING_AUTOPAY on, pays the week's invoices of pharmacies on AutoPay.
 Schedule::call(ChargeWeeklyInvoices::class)->hourlyAt(5);
+// With BILLING_RESTRICTIONS on, tells pharmacies about unpaid invoices: unpaid, reminder, restricted, restored.
+Schedule::call(WatchUnpaidInvoices::class)->hourlyAt(20);
 Schedule::call(EndExpiredTrials::class)->dailyAt('0:00');
 Schedule::call(CancelStalePickupOrders::class)->dailyAt('12:00');
 // Does nothing unless AUTO_PICKUPS is on.

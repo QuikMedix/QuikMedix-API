@@ -124,6 +124,10 @@ class OrderController extends Controller
             Rx::query()->where('order_id',$request->input('order_id'))->delete();
         }
         if($request->input('repeat')>0) {
+            // Repeating an order makes a new one: not while the pharmacy is blocked from making orders.
+            if(Auth::user()->orders_blocked()) {
+                return redirect("billing/".Auth::user()->pharmacy_id, 302);
+            }
             [$pharmacy_id, $order_id] = app(RepeatOrder::class)->handle($request->input('order_id'));
             return redirect("orders/$pharmacy_id/edit/$order_id");
         }
@@ -134,7 +138,7 @@ class OrderController extends Controller
      * @param int|string $pharmacy_id
      */
     public function create($pharmacy_id) {
-        if(Auth::user()->pharmacy_balance_ban()) {
+        if(Auth::user()->orders_blocked()) {
             return redirect("billing/".Auth::user()->pharmacy_id, 302);
         }
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);
@@ -159,7 +163,7 @@ class OrderController extends Controller
      * @param int|string $pharmacy_id
      */
     public function store(Request $request,$pharmacy_id) {
-        if(Auth::user()->pharmacy_balance_ban()) {
+        if(Auth::user()->orders_blocked()) {
             return redirect("billing/".Auth::user()->pharmacy_id, 302);
         }
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);

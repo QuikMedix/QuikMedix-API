@@ -18,14 +18,16 @@ final class WeeklyBilling
      * @return array{
      *     invoices: list<object>, outstanding: float, unbilled: float, next_invoice_at: DateTimeImmutable,
      *     due_at: ?DateTimeImmutable, restrict_at: ?DateTimeImmutable, autopay: bool, autopay_since: ?string,
-     *     card: ?string, payments: list<object>, automatic: bool, autopay_running: bool
+     *     card: ?string, payments: list<object>, automatic: bool, autopay_running: bool,
+     *     restriction: array<string, mixed>, now: DateTimeImmutable
      * }
      *     invoices: the last year's, newest first, each with due_at (when it is to be paid by);
      *     outstanding: what is not paid yet; unbilled: what was delivered and is not on an invoice yet;
      *     due_at and restrict_at: of the oldest unpaid invoice, null when nothing is owed;
      *     card: the last four digits of the saved card, null without one; payments: the last twenty attempts;
      *     automatic: whether invoices are made by the schedule on this server (next_invoice_at holds only then);
-     *     autopay_running: whether the schedule pays the invoices of pharmacies on AutoPay on this server
+     *     autopay_running: whether the schedule pays the invoices of pharmacies on AutoPay on this server;
+     *     restriction: Restrictions::state() for the pharmacy; now: the moment the page was worked out for
      */
     public static function page(int $pharmacyId): array
     {
@@ -62,6 +64,8 @@ final class WeeklyBilling
             'card' => $card === null ? null : substr((string) $card->card, -4),
             'payments' => DB::table('billing_payments')->where('pharmacy_id', $pharmacyId)->orderByDesc('id')->limit(20)->get()->all(),
             'automatic' => IssueWeekInvoices::automatic(),
+            'restriction' => Restrictions::state($pharmacyId, $now),
+            'now' => $now,
             'autopay_running' => (bool) config('billing.autopay'),
         ];
     }

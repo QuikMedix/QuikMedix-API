@@ -106,6 +106,9 @@ class AllOrdersController extends Controller
             Rx::query()->where('order_id',$request->input('order_id'))->delete();
         }
         if($request->input('repeat')>0) {
+            if(Auth::user()->orders_blocked()) {
+                return redirect("billing/".Auth::user()->pharmacy_id, 302);
+            }
             [$pharmacy_id, $order_id] = app(RepeatOrder::class)->handle($request->input('order_id'));
             return redirect("orders/$pharmacy_id/edit/$order_id");
         }

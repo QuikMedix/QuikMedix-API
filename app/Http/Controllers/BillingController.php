@@ -45,7 +45,7 @@ class BillingController extends Controller
             $payment_account = DB::table('payment_pharmacy_accounts')->where('pharmacy_id',$pharmacy_id)->first();
             $error = session()->get('error');
             $pharmacy_plan = DB::table('plans')->where('id', $pharmacy->plan_id)->first();
-            $res_view = view('billing.list',['pharmacy'=>$pharmacy,'pharmacy_plan'=>$pharmacy_plan,'payment_account'=>$payment_account,'error'=>$error,'weekly'=>WeeklyBilling::page((int) $pharmacy_id),'notice'=>session()->get('billing_notice'),'pharmacy_id'=>$pharmacy_id,'title'=>'Billing','br1'=>'Billings','br2'=>'List']);
+            $res_view = view('billing.list',['pharmacy'=>$pharmacy,'pharmacy_plan'=>$pharmacy_plan,'payment_account'=>$payment_account,'error'=>$error,'weekly'=>WeeklyBilling::page((int) $pharmacy_id),'can_override'=>Auth::user()->hasRole('superadmin'),'notice'=>session()->get('billing_notice'),'pharmacy_id'=>$pharmacy_id,'title'=>'Billing','br1'=>'Billings','br2'=>'List']);
             return $this->page(request(), $res_view);
         } else {
             return abort(404, "Not found pharmacy");

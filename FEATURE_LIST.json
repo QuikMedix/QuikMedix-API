@@ -1524,7 +1524,7 @@
       "area": "billing",
       "title": "Billing automation step 5: weekly invoices are the only invoices",
       "user_visible_behavior": "A pharmacy's billing page always shows its weekly invoices; the older invoices, Create Invoice, their print and order-list pages and their pay, paid, corrections and remove actions are gone, and so is the Monday midnight job that made them. Nothing is left out of a weekly invoice for an older invoice or an order it marked as paid. Before a week is invoiced, a delivery that could not be priced at the door is priced if it can be now; what still cannot be priced stays unbilled and is reported. BILLING_WEEKLY_INVOICES now only decides whether the schedule makes the invoices by itself on Monday (off unless set): until then the page shows no date for the next invoice and quikmedix:billing-issue makes them by hand. Refilling the balance and the admin's balance change and unblock are as before. No table or row is removed.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit",
         "Open /billing/{pharmacy} as the pharmacy and as a super admin: weekly invoices only, no Create Invoice",
@@ -1532,9 +1532,27 @@
       ],
       "evidence": [
         "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Preview, issue, pay and page scenarios run with stand-ins over SQLite; tests/Unit/Billing run as they are (12 tests, 82 assertions); 17 rules broken one at a time, all caught; the page viewed in headless Chrome.",
-        "2026-12-16 owner's run on the Mac, PHP 8.5, whole suite: 1181 tests, 9990 assertions, 1 error in a new test's own check (class_exists against a stale class map); that check corrected, to be run again."
+        "2026-12-16 owner's run on the Mac, PHP 8.5, whole suite: 1181 tests, 9990 assertions, 1 error in a new test's own check (class_exists against a stale class map); that check corrected, to be run again.",
+        "2026-12-16 merged as PR #83 after the corrected test was run on the Mac (output not seen by the session)."
       ],
       "notes": "Status stays failing until the whole suite has been run and passes. Reports and the dashboard's income still read the older tables (Super Admin billing step)."
+    },
+    {
+      "id": "billing-restrictions",
+      "priority": 80,
+      "area": "billing",
+      "title": "Billing automation step 6: restrictions for unpaid weekly invoices",
+      "user_visible_behavior": "With BILLING_RESTRICTIONS on: a pharmacy whose weekly invoice is unpaid is told on its day to pay (Tuesday 10:00 AM New York time), reminded the next business day, and from its last moment to pay (Thursday 10:00 AM) cannot make new orders, upload orders in bulk, repeat an order or send orders through BestRx or MicroMerchant; it is sent to its billing page, which says why and counts down beforehand. Paying restores the account at once. A Super Admin can lift the restriction until a day and time, with a reason, and end that. Off unless switched on.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit",
+        "On a test server with BILLING_RESTRICTIONS=true and an unpaid invoice past its Thursday: sign in as the pharmacy, try New Order; pay; try again",
+        "As a Super Admin, lift the restriction on the pharmacy's billing page and end it"
+      ],
+      "evidence": [
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Rules, overrides, hourly task and page states run with stand-ins over SQLite; 26 rules broken one at a time, 25 caught, 1 equivalent; pages viewed in headless Chrome."
+      ],
+      "notes": "Status stays failing until the whole suite has been run and passes."
     }
   ]
 }

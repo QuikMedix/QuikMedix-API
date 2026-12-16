@@ -729,6 +729,16 @@
         "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "POST /billing/1/override": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /billing/1/override/end": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /billing/1/weekly/1/pay": {
         "login": "guest",
         "no permission": "logist sale driver user facility hub",
