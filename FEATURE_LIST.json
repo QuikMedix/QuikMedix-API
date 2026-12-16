@@ -1531,7 +1531,8 @@
         "php artisan quikmedix:billing-issue (dry run), then with --confirm on a test server"
       ],
       "evidence": [
-        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Preview, issue, pay and page scenarios run with stand-ins over SQLite; tests/Unit/Billing run as they are (12 tests, 82 assertions); 17 rules broken one at a time, all caught; the page viewed in headless Chrome."
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Preview, issue, pay and page scenarios run with stand-ins over SQLite; tests/Unit/Billing run as they are (12 tests, 82 assertions); 17 rules broken one at a time, all caught; the page viewed in headless Chrome.",
+        "2026-12-16 owner's run on the Mac, PHP 8.5, whole suite: 1181 tests, 9990 assertions, 1 error in a new test's own check (class_exists against a stale class map); that check corrected, to be run again."
       ],
       "notes": "Status stays failing until the whole suite has been run and passes. Reports and the dashboard's income still read the older tables (Super Admin billing step)."
     }

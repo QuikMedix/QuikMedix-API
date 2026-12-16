@@ -246,6 +246,7 @@ class WeeklyBillingPageTest extends TestCase
         $this->assertStringNotContainsString('CreateWeeklyInvoices', $scheduled);
         $this->assertStringContainsString('IssueWeeklyBillingInvoices', $scheduled);
         $this->assertStringContainsString('ChargeWeeklyInvoices', $scheduled);
-        $this->assertFalse(class_exists(\App\Console\Tasks\CreateWeeklyInvoices::class));
+        // (Asked of the folder, not of the autoloader: a class map written before the file was removed still names it.)
+        $this->assertFileDoesNotExist(app_path('Console/Tasks/CreateWeeklyInvoices.php'));
     }
 }
