@@ -50,6 +50,11 @@
         "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "GET /billing/1/weekly/1": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "GET /cards": {
         "login": "guest",
         "no permission": "medic sale driver user facility hub",
@@ -744,6 +749,11 @@
         "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "POST /billing/1/autopay": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /billing/1/invoice/1/edit": {
         "login": "guest",
         "no permission": "logist medic sale driver user facility hub",
@@ -752,6 +762,11 @@
     "POST /billing/1/invoice/add": {
         "login": "guest",
         "no permission": "logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /billing/1/weekly/1/pay": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /cards": {

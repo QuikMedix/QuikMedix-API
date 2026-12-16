@@ -133,6 +133,10 @@
                         @if(!empty($error))
                             <div class="alert alert-danger" role="alert">{{ $error }}</div>
                         @endif
+                        {{-- Weekly invoices take the place of the older ones while they are in use. --}}
+                        @if(!empty($weekly))
+                        @include('billing.weekly')
+                        @endif
                         @foreach($invoices as $invoice)
                         <div class="col-12">
                             <div class="card border-billing">
@@ -235,7 +239,7 @@
                         </div>
                         @endforeach
                        
-                        @if(Auth::user()->hasAnyRole('admin', 'superadmin'))
+                        @if(empty($weekly) && Auth::user()->hasAnyRole('admin', 'superadmin'))
                         <div class="col-12" style="text-align: right;margin-top: 10px;">
                                 <a href="/billing/{{$pharmacy_id}}/invoice/add" class="addorder"><button class="btn btn-primary">Create Invoice</button></a>   
                         </div>                                                    

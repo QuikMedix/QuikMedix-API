@@ -1473,15 +1473,32 @@
       "area": "billing",
       "title": "Billing automation step 3: paying a weekly invoice (balance first, card for the rest) and AutoPay",
       "user_visible_behavior": "A weekly invoice is paid from the pharmacy's prepaid balance first and its saved card at Square for the rest; when the balance covers it, no card is charged. It cannot be charged twice: one payment at a time, a paid invoice is not paid again, a lost answer from Square is asked again with the same key, and a payment Square has not finished blocks any other charge. A refused charge gives the balance back and every attempt is kept. A pharmacy can be put on AutoPay (needs a saved card): with BILLING_AUTOPAY on, the invoice of the week that just ended is paid by itself on Tuesday 10:00 AM New York time, a business day later after a bank holiday, once, and older invoices are never charged by themselves. Until the page exists: php artisan quikmedix:billing-pay and quikmedix:billing-autopay.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing",
         "In Square's sandbox: quikmedix:billing-issue --confirm, quikmedix:billing-pay N, then with --confirm; a declined test card; AutoPay on a Tuesday."
       ],
       "evidence": [
-        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite for every scenario of PayInvoiceTest; 35 mutations, 34 caught, 1 equivalent."
+        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite for every scenario of PayInvoiceTest; 35 mutations, 34 caught, 1 equivalent.",
+        "2026-12-16 merged as PR #81 after the owner's run."
       ],
       "notes": "Status stays failing until the test files have been run and pass. No real or sandbox charge was made by the session."
+    },
+    {
+      "id": "billing-weekly-page",
+      "priority": 77,
+      "area": "billing",
+      "title": "Billing automation step 4: the pharmacy's billing page shows and pays the weekly invoices",
+      "user_visible_behavior": "With BILLING_WEEKLY_INVOICES on, a pharmacy's billing page shows what is outstanding and by when, what is delivered and not invoiced yet, the next invoice date, AutoPay with its on/off switch (on needs the ticked authorization and a saved card), each weekly invoice with its status and a Pay Now button, and the payment history; an invoice opens with every line (date, order linked to its page, service, attempt and outcome, charge), co-pay credits, how it was paid, Download / Print and Report an Issue. The older invoices are not listed or payable there. For the pharmacy's own staff and the managers only. With the switch off the billing page is as before.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing tests/Feature/Auth/WebAccessMatrixTest.php tests/Feature/Http/Controllers/SquareBillingTest.php tests/Feature/Http/Controllers/BillingPaymentTest.php tests/Feature/Http/NoServerErrorsTest.php",
+        "On a test server with the switch on: open /billing/{pharmacy} as the pharmacy and as a manager; Pay Now; AutoPay on and off; open an invoice."
+      ],
+      "evidence": [
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). WeeklyBilling and both views run with stand-ins over SQLite and viewed in headless Chrome with the application's stylesheets; 12 mutations, 11 caught, 1 led to a fix."
+      ],
+      "notes": "Status stays failing until the tests have been run and pass. Laravel's own Blade compiler, router and session have not run this code yet."
     }
   ]
 }
