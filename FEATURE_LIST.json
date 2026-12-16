@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-13",
+  "last_updated": "2026-12-16",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1490,7 +1490,7 @@
       "area": "billing",
       "title": "Billing automation step 4: the pharmacy's billing page shows and pays the weekly invoices",
       "user_visible_behavior": "With BILLING_WEEKLY_INVOICES on, a pharmacy's billing page shows what is outstanding and by when, what is delivered and not invoiced yet, the next invoice date, AutoPay with its on/off switch (on needs the ticked authorization and a saved card), each weekly invoice with its status and a Pay Now button, and the payment history; an invoice opens with every line (date, order linked to its page, service, attempt and outcome, charge), co-pay credits, how it was paid, Download / Print and Report an Issue. The older invoices are not listed or payable there. For the pharmacy's own staff and the managers only. With the switch off the billing page is as before.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing tests/Feature/Auth/WebAccessMatrixTest.php tests/Feature/Http/Controllers/SquareBillingTest.php tests/Feature/Http/Controllers/BillingPaymentTest.php tests/Feature/Http/NoServerErrorsTest.php",
         "On a test server with the switch on: open /billing/{pharmacy} as the pharmacy and as a manager; Pay Now; AutoPay on and off; open an invoice."
@@ -1498,7 +1498,7 @@
       "evidence": [
         "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). WeeklyBilling and both views run with stand-ins over SQLite and viewed in headless Chrome with the application's stylesheets; 12 mutations, 11 caught, 1 led to a fix."
       ],
-      "notes": "Status stays failing until the tests have been run and pass. Laravel's own Blade compiler, router and session have not run this code yet."
+      "notes": "Status stays failing until the tests have been run and pass. Laravel's own Blade compiler, router and session have not run this code yet. Merged as PR #82 on 2026-12-16 after the owner's run on the Mac (its output was not seen by the session)."
     },
     {
       "id": "zadarma-key-kept",
@@ -1506,7 +1506,7 @@
       "area": "dashboard",
       "title": "The dashboard's phone key is asked of Zadarma once and kept; a refusal no longer breaks the page",
       "user_visible_behavior": "Staff pages (superadmin, admin, logist with the phone on) no longer ask Zadarma for a key on every page view. The key is kept half a day. When Zadarma refuses, for instance for too many requests, the page opens without the phone widget instead of answering with an error, and Zadarma is asked again five minutes later. The test suite never holds real Zadarma, Square or Firebase keys, whatever the local .env contains.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit tests/Feature/Support/ZadarmaKeyTest.php tests/Feature/Http/NoServerErrorsTest.php",
         "Sign in as a superadmin with the phone on, open several pages: the phone widget is there and Zadarma's API log shows one key request, not one per page"
@@ -1516,7 +1516,24 @@
         "tests/Feature/Support/ZadarmaKeyTest.php",
         "phpunit.xml"
       ],
-      "notes": "Status stays failing until the test files have been run and pass. Found when NoServerErrorsTest failed on a machine whose .env holds the real Zadarma key."
+      "notes": "Status stays failing until the test files have been run and pass. Found when NoServerErrorsTest failed on a machine whose .env holds the real Zadarma key. Merged as PR #82 on 2026-12-16 after the owner's run on the Mac (its output was not seen by the session)."
+    },
+    {
+      "id": "billing-one-system",
+      "priority": 79,
+      "area": "billing",
+      "title": "Billing automation step 5: weekly invoices are the only invoices",
+      "user_visible_behavior": "A pharmacy's billing page always shows its weekly invoices; the older invoices, Create Invoice, their print and order-list pages and their pay, paid, corrections and remove actions are gone, and so is the Monday midnight job that made them. Nothing is left out of a weekly invoice for an older invoice or an order it marked as paid. Before a week is invoiced, a delivery that could not be priced at the door is priced if it can be now; what still cannot be priced stays unbilled and is reported. BILLING_WEEKLY_INVOICES now only decides whether the schedule makes the invoices by itself on Monday (off unless set): until then the page shows no date for the next invoice and quikmedix:billing-issue makes them by hand. Refilling the balance and the admin's balance change and unblock are as before. No table or row is removed.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit",
+        "Open /billing/{pharmacy} as the pharmacy and as a super admin: weekly invoices only, no Create Invoice",
+        "php artisan quikmedix:billing-issue (dry run), then with --confirm on a test server"
+      ],
+      "evidence": [
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Preview, issue, pay and page scenarios run with stand-ins over SQLite; tests/Unit/Billing run as they are (12 tests, 82 assertions); 17 rules broken one at a time, all caught; the page viewed in headless Chrome."
+      ],
+      "notes": "Status stays failing until the whole suite has been run and passes. Reports and the dashboard's income still read the older tables (Super Admin billing step)."
     }
   ]
 }

@@ -278,13 +278,12 @@ class PayInvoiceTest extends TestCase
         $this->assertSame(1, Artisan::call('quikmedix:billing-pay', ['invoice' => '999', '--confirm' => true]));
         $this->assertSame(1, Artisan::call('quikmedix:billing-pay', ['invoice' => 'x', '--confirm' => true]));
 
-        // Switched off, nothing is paid.
+        // The switch for making invoices by the schedule has nothing to do with paying one: with a card it is paid.
         config(['billing.weekly_invoices' => false]);
         $this->card(2);
-        $this->assertSame(1, Artisan::call('quikmedix:billing-pay', ['invoice' => (string) $this->zeta, '--confirm' => true]));
-        $this->assertStringContainsString('Weekly invoices are switched off on this server (BILLING_WEEKLY_INVOICES). Nothing was charged.', Artisan::output());
-        $this->assertSame(['open', 0.0, 0.0], $this->invoice($this->zeta));
-        $this->assertCount(1, $this->square['createPayment']);
+        $this->assertSame(0, Artisan::call('quikmedix:billing-pay', ['invoice' => (string) $this->zeta, '--confirm' => true]));
+        $this->assertSame(['paid', 0.0, 9.0], $this->invoice($this->zeta));
+        $this->assertCount(2, $this->square['createPayment']);
     }
 
     public function test_autopay_is_the_pharmacys_choice_needs_a_card_and_says_who_turned_it_on(): void
@@ -383,14 +382,15 @@ class PayInvoiceTest extends TestCase
         $this->assertSame(['paid', 0.0, 9.0], $this->invoice($this->zeta));
         $this->assertCount(0, $this->square['createPayment']);
 
-        // With weekly invoices switched off the schedule does nothing at all.
+        // The same with the making of invoices by the schedule switched off: a payment that was started is always finished.
         $other = $this->invoiceOf(2, '2026-11-30', 30);
         $this->fakeSquare(['createPayment' => 'PENDING']);
         $this->pay($other);
         config(['billing.weekly_invoices' => false]);
         $this->fakeSquare(['getPayment' => 'COMPLETED']);
         $task();
-        $this->assertSame([[], 'processing'], [$this->square['getPayment'], $this->invoice($other)[0]]);
+        $this->assertSame('paid', $this->invoice($other)[0]);
+        $this->assertCount(0, $this->square['createPayment']);
     }
 
     public function test_after_a_bank_holiday_autopay_charges_a_business_day_later(): void

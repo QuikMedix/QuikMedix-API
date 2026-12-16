@@ -133,128 +133,9 @@
                         @if(!empty($error))
                             <div class="alert alert-danger" role="alert">{{ $error }}</div>
                         @endif
-                        {{-- Weekly invoices take the place of the older ones while they are in use. --}}
-                        @if(!empty($weekly))
                         @include('billing.weekly')
-                        @endif
-                        @foreach($invoices as $invoice)
-                        <div class="col-12">
-                            <div class="card border-billing">
-                                <div class="card-body">
-                                    <div class="row">  
-                                        <div class="col-md-1 billing-stat text-center">
-                                            <i class="fas fa-file-invoice-dollar"></i>                                        
-                                        </div>                                      
-                                        <div class="col-md-2 billing-stat text-center text-black border-right">                                        
-                                            #{{$invoice->id}} </br>
-                                            {{date('m.d.Y', strtotime($invoice->date_from ?? ''))}} - {{date('m.d.Y', strtotime($invoice->date_to ?? ''))}}
-                                        </div>                                        
-                                        <div class="col-md-1 billing-stat text-center text-black border-right mt-2" >
-                                            @if($invoice->payed=='1')
-                                            <i class="mdi mdi-checkbox-blank-circle text-success"></i> Paid
-                                            @else
-                                            <i class="mdi mdi-checkbox-blank-circle text-warning"></i> Waiting payment
-                                            @endif
-                                        </div>
-                                        <div class="col-md-1 billing-stat text-center text-black border-right">
-                                        Amount</br>
-                                        ${{number_format($invoice->amount ?? 0,2)}}
-                                        </div>
-                                        <div class="col-md-1 billing-stat text-center text-black border-right">
-                                        Orders</br>
-                                        {{$invoice->count}}
-                                        </div>
-                                        <div class="col-md-1 billing-stat text-center text-black border-right">
-                                        Co-pay </br>
-                                        ${{number_format($invoice->copay ?? 0,2)}}
-                                        </div>
-                                        <div class="col-md-1 billing-stat text-center text-black border-right">
-                                        Correction</br>
-                                        <p class="corrections mb-0">
-                                            {{($invoice->corrections<0)?'-$'.number_format(abs($invoice->corrections),2):'+$'.number_format($invoice->corrections ?? 0,2)}}
-                                            @if((Auth::user()->hasAnyRole('admin', 'superadmin')) && $invoice->payed=='0')
-                                            <a style="cursor:pointer;" onclick="$(this).parent('.corrections').hide();$(this).parent('.corrections').next('.corrections-inp').show();" class="text-light"><i style="color:#000;" class="mdi mdi-circle-edit-outline"></i></a>
-                                            @endif
-                                        </p>
-                                        @if($invoice->payed=='0')
-                                            <form class="corrections-inp" method="POST" style="display: none;">
-                                                @csrf 
-                                                <input type="hidden" name="invoice_id" value="{{$invoice->id}}">
-                                                <input type="number" step="0.01" class="form-control" value="{{round($invoice->corrections,2)}}" style="width:70px;" name="corrections-change">
-                                                <button type="submit" class="btn btn-primary"><i class="mdi mdi-content-save-edit"></i></button>
-                                            </form>
-                                        @endif
-                                        </div>
-                                        <div class="col-md-1 billing-stat text-center text-black border-right">
-                                        Total</br>
-                                        @if($invoice->payed=='1')
-                                        ${{number_format($invoice->payed_amount ?? 0,2)}}
-                                        @else
-                                        @if($pharmacy->copay_bill=='1')
-                                        @if((($invoice->amount+$invoice->corrections)-$invoice->copay)<0)
-                                        $0
-                                        @else
-                                        ${{number_format((($invoice->amount+$invoice->corrections)-$invoice->copay),2)}}
-                                        @endif
-                                        @else
-                                        ${{number_format(($invoice->amount+$invoice->corrections),2)}}
-                                        @endif
-                                        @endif
-                                        </div>
-                                        <div class="col-md-3 billing-stat text-center mt-2">                                        
-                                            <button type="button" class="btn btn-secondary btn-sm waves-effect load_orders" data-id="{{$invoice->id}}" data-bs-toggle="offcanvas" data-bs-target="#offcanvasWithBothOptions" aria-controls="offcanvasWithBothOptions">Orders <i class="mdi mdi-history"></i></button>                                                            
-                                            <a href="/billing/{{$pharmacy_id}}/print/{{$invoice->id}}" target="_blank" rel="noopener noreferrer"><button class="btn btn-primary btn-sm waves-effect">Invoice <i class="mdi mdi-file-pdf"></i></button></a>
-                                            <a href="/billing/{{$pharmacy_id}}/print_report/{{$invoice->id}}" target="_blank" rel="noopener noreferrer"><button class="btn btn-primary btn-sm waves-effect">Report <i class="mdi mdi-file-pdf"></i></button></a>
-                                            @if($invoice->payed=='0')
-                                            <form method="post" style="display: inline-block;">
-                                                @csrf
-                                                <input type="hidden" name="invoice_id" value="{{$invoice->id}}">
-                                                <input type="hidden" name="pay" value="1">
-                                                <a class="btn btn-success btn-sm waves-effect" type="button" onclick="if(confirm('Are you sure?')){$(this).parent('form').submit();}" style="color: #fff;">Pay</a>
-                                            </form>
-                                            <div class="btn-group">
-                                                <button class="btn btn-warning btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" style="color: #fff;">Paid</button>
-                                                <div class="dropdown-menu">
-                                                    <form method="post">
-                                                        @csrf
-                                                        <input type="hidden" name="invoice_id" value="{{$invoice->id}}">
-                                                        <input type="hidden" name="paid" value="1">
-                                                        <input type="hidden" name="type" value="check">
-                                                        <button class="dropdown-item" type="button" onclick="if(confirm('Are you sure?')){$(this).parent('form').submit();}"><i class="mdi mdi-cash-register"></i> Check</button>
-                                                    </form>
-                                                    <form method="post">
-                                                        @csrf
-                                                        <input type="hidden" name="invoice_id" value="{{$invoice->id}}">
-                                                        <input type="hidden" name="paid" value="1">
-                                                        <input type="hidden" name="type" value="cash">
-                                                        <button class="dropdown-item" type="button" onclick="if(confirm('Are you sure?')){$(this).parent('form').submit();}"><i class="mdi mdi-cash-multiple"></i> Cash</button>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                            @endif                                            
-                                        </div> 
-                                    </div>
-                                </div>
-                            </div>                            
-                        </div>
-                        @endforeach
-                       
-                        @if(empty($weekly) && Auth::user()->hasAnyRole('admin', 'superadmin'))
-                        <div class="col-12" style="text-align: right;margin-top: 10px;">
-                                <a href="/billing/{{$pharmacy_id}}/invoice/add" class="addorder"><button class="btn btn-primary">Create Invoice</button></a>   
-                        </div>                                                    
-                        @endif
                     </div>
                     <!-- end row -->  
-                    <div class="offcanvas offcanvas-start" data-bs-scroll="true" tabindex="-1" id="offcanvasWithBothOptions" aria-labelledby="offcanvasWithBothOptionsLabel">
-                        <div class="offcanvas-header">
-                            <h5 class="offcanvas-title" id="offcanvasWithBothOptionsLabel">Invoice #</h5>
-                            <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
-                        </div>
-                        <div class="offcanvas-body">
-                            
-                        </div>
-                    </div>
 @endsection
 
 @section('footerScript')
@@ -295,15 +176,6 @@
                     });
                     @endif
                     @endif
-                    $('.load_orders').on('click',function(){
-                        $("#offcanvasWithBothOptionsLabel").text("Invoice #"+$(this).data('id'));
-                        $.get(location.href+'/orders/'+$(this).data('id')).done(function( data ) {
-                            $("#offcanvasWithBothOptions .offcanvas-body").html(data);
-                        });
-                    });
-                    $('.text-reset').on('click',function(){
-                        $("#offcanvasWithBothOptions .offcanvas-body").html("");
-                    });
                     $("#search").keyup(function(){
                     _this = this;
                         $.each($("#mytable tbody tr"), function() {

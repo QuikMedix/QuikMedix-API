@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * The rows of one billing week, Monday, December 7 to Sunday, December 13, 2026, seen from the
  * Tuesday after it: two pharmacies with attempts, an order from before attempts were written
- * down, co-pays, and what older invoices already hold. Needs InsertsRows.
+ * down, co-pays, and leftovers of the invoices there used to be. Needs InsertsRows.
  */
 trait BillingWeekRows
 {
@@ -43,18 +43,14 @@ trait BillingWeekRows
         $this->attemptAt(8, 1, 'unavailable', '2026-12-05 16:00:00', 8);
         $this->attemptAt(8, 2, 'delivered', '2026-12-08 16:00:00', null);
         // From before attempts were written down: billed whole, on the day it finished.
-        $this->billedOrder(9, 1, '2026-12-10 09:00:00', ['tariff' => 9.5]);
+        $this->billedOrder(9, 1, '2026-12-10 09:00:00', ['tariff' => 9.5, 'invoice_payed' => '1']);
         // The same without a price: pointed out, and its collected co-pay is not credited.
         $this->billedOrder(13, 1, '2026-12-10 09:30:00', ['copay' => 2, 'statuse_copay' => 4]);
         // Cancelled: never billed.
         $this->billedOrder(14, 1, '2026-12-10 10:00:00', ['statuse_id' => 5, 'tariff' => 7]);
-        // Marked as paid.
-        $this->billedOrder(10, 1, '2026-12-11 09:00:00', ['tariff' => 8, 'invoice_payed' => '1']);
-        $this->attemptAt(10, 1, 'delivered', '2026-12-11 09:00:00', 8);
-        // On an invoice made the old way, with its co-pay.
-        $this->billedOrder(11, 1, '2026-12-12 09:00:00', ['tariff' => 8, 'copay' => 4, 'statuse_copay' => 4]);
-        $this->attemptAt(11, 1, 'delivered', '2026-12-12 09:00:00', 8);
-        $this->row('invoices', ['id' => 3, 'pharmacy_id' => 1, 'amount' => 8, 'corrections' => 0, 'copay' => 4, 'payed' => '0', 'date_from' => '2026-12-12', 'date_to' => '2026-12-12']);
+        // What is left of the invoices there used to be changes nothing: one of them over the whole week, and
+        // an order it marked as paid (order 9). Weekly invoices are the only ones, so both are billed like the rest.
+        $this->row('invoices', ['id' => 3, 'pharmacy_id' => 1, 'amount' => 99, 'corrections' => 0, 'copay' => 4, 'payed' => '0', 'date_from' => '2026-12-07', 'date_to' => '2026-12-13']);
         // Still at the hub after a first try: nothing finished, and it is billed for the try.
         $this->billedOrder(12, 1, null, ['statuse_id' => 7]);
         $this->attemptAt(12, 1, 'unavailable', '2026-12-10 18:00:00', 8);

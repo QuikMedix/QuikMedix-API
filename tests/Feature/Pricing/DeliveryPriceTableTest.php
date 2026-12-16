@@ -4,10 +4,13 @@ namespace Tests\Feature\Pricing;
 
 use App\Actions\CalculateOrderTariff;
 use App\Actions\QuoteDelivery;
+use App\Billing\BillingCalendar;
+use App\Billing\IssueWeekInvoices;
 use App\Exceptions\PriceUnavailable;
 use App\Models\User;
 use App\Support\NycBoroughs;
 use App\Support\PriceTable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
@@ -363,12 +366,16 @@ class DeliveryPriceTableTest extends TestCase
         // A new order of the same kind is priced by the new table: only the quoted one was held.
         $this->assertSame(200.0 + 9, $this->fee(21, 2, ['fridge' => 1]));
 
-        // The invoice bills the saved price, with the co-pay kept apart from it.
-        $this->as(1)->post('/billing/2/invoice/add', ['save' => 1, 'date_from' => '2026-12-01', 'date_to' => '2026-12-31'])->assertRedirect('billing/2');
-        $invoice = DB::table('invoices')->where('pharmacy_id', 2)->first();
-        $this->assertSame([1, 17.5, 20.0], [(int) $invoice->count, (float) $invoice->amount, (float) $invoice->copay]);
-        $this->assertSame(17.5, (float) DB::table('orders')->where('id', $order->id)->value('tariff'));
+        // The weekly invoice (made the Tuesday after) bills the saved price, with the co-pay kept apart from it.
+        $this->travelTo('2026-12-15 12:00:00');
+        $week = BillingCalendar::lastClosedWeek(now());
+        $made = IssueWeekInvoices::handle($week['from'], $week['to'], 2);
+        $this->assertSame([[IssueWeekInvoices::MADE, 1, 0]], array_map(fn (array $result): array => [$result['outcome'], $result['lines'], $result['unpriced']], $made));
+        $invoice = DB::table('billing_invoices')->where('pharmacy_id', 2)->first();
         // The pharmacy is charged the fee less the co-pay the driver took for it, never less than nothing: $17.50 - $20.00.
+        $this->assertSame([1, 17.5, 20.0, 0.0], [(int) $invoice->line_count, (float) $invoice->charges, (float) $invoice->copay_credit, (float) $invoice->total]);
+        $this->assertSame(17.5, (float) DB::table('orders')->where('id', $order->id)->value('tariff'));
+        // Making the invoice does not touch the balance.
         $this->assertSame(0.0, (float) DB::table('pharmacys')->where('id', 2)->value('balance'));
     }
 
@@ -386,28 +393,41 @@ class DeliveryPriceTableTest extends TestCase
 
         // History: an order delivered and priced before the table was switched on is billed at the price saved on it.
         $old = $this->saved(['user_id' => 11, 'delivery_time_id' => 2, 'statuse_id' => 4, 'finish' => '2026-11-20 12:00:00', 'tariff' => 6.75]);
-        $this->row('invoices', ['id' => 50, 'pharmacy_id' => 2, 'date_from' => '2026-10-01', 'date_to' => '2026-10-31', 'count' => 3, 'amount' => 41.25, 'copay' => 0]);
-        $this->as(1)->post('/billing/2/invoice/add', ['save' => 1, 'date_from' => '2026-11-01', 'date_to' => '2026-11-30'])->assertRedirect('billing/2');
-        $this->assertSame(6.75, (float) DB::table('invoices')->where('pharmacy_id', 2)->orderByDesc('id')->value('amount'));
+        $this->travelTo('2026-12-15 12:00:00');
+        $week = BillingCalendar::weekOf(Carbon::parse('2026-11-20', BillingCalendar::TIMEZONE));
+        IssueWeekInvoices::handle($week['from'], $week['to'], 2);
+        $this->assertSame([['2026-11-16', 6.75]], DB::table('billing_invoices')->where('pharmacy_id', 2)->get()->map(fn (object $invoice): array => [substr((string) $invoice->week_from, 0, 10), (float) $invoice->charges])->all());
         $this->assertSame([6.75, null], [(float) DB::table('orders')->where('id', $old->id)->value('tariff'), DB::table('orders')->where('id', $old->id)->value('quote_fee')]);
-        $this->assertSame(41.25, (float) DB::table('invoices')->where('id', 50)->value('amount'));
     }
 
-    public function test_an_invoice_waits_for_an_order_that_cannot_be_priced(): void
+    public function test_the_weekly_invoice_prices_what_had_no_price_at_the_door_and_waits_for_what_still_cannot_be_priced(): void
     {
+        // Delivered while the map service did not answer: the order outside the city could not be priced, and was left without a price.
         self::$meters['40.9312,-73.8988'] = null;
-        $this->saved(['user_id' => 21, 'delivery_time_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-05 12:00:00', 'tariff' => null]);
-        $fine = $this->saved(['user_id' => 11, 'delivery_time_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-05 13:00:00', 'tariff' => null]);
+        $far = $this->saved(['user_id' => 21, 'delivery_time_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-05 12:00:00', 'tariff' => null]);
+        $tariff = fn (object $order): ?float => ($saved = DB::table('orders')->where('id', $order->id)->value('tariff')) === null ? null : (float) $saved;
+        $this->travelTo('2026-12-08 12:00:00');
+        $week = BillingCalendar::lastClosedWeek(now());
+        $run = fn (array $week): array => array_map(fn (array $result): array => [$result['outcome'], $result['lines'], $result['total'], $result['unpriced']], IssueWeekInvoices::handle($week['from'], $week['to'], 2));
 
-        $page = $this->as(1)->post('/billing/2/invoice/add', ['save' => 1, 'date_from' => '2026-12-01', 'date_to' => '2026-12-31'])->assertOk();
+        // It is not billed at $0 or at a guess: no invoice is made for it, and nothing is changed.
+        $this->assertSame([[IssueWeekInvoices::NOTHING, 0, 0.0, 1]], $run($week));
+        $this->assertSame([0, null, 0.0], [DB::table('billing_invoices')->count(), $tariff($far), (float) DB::table('pharmacys')->where('id', 2)->value('balance')]);
 
-        $page->assertSee('The invoice was not made: 1 delivered order has no delivery price yet')->assertSee('the driving distance from QA Test Pharmacy 2 to the delivery address');
-        $this->assertSame([0, 0.0], [DB::table('invoices')->count(), (float) DB::table('pharmacys')->where('id', 2)->value('balance')]);
-        // Made again once the map service answers.
+        // Once the map service answers, the next run prices it and makes the invoice.
         self::$meters['40.9312,-73.8988'] = 12.4 * self::MILE;
-        $this->as(1)->post('/billing/2/invoice/add', ['save' => 1, 'date_from' => '2026-12-01', 'date_to' => '2026-12-31'])->assertRedirect('billing/2');
-        $this->assertSame([2, 17.0], [(int) DB::table('invoices')->value('count'), (float) DB::table('invoices')->value('amount')]);
-        $this->assertSame(8.0, (float) DB::table('orders')->where('id', $fine->id)->value('tariff'));
+        $this->assertSame([[IssueWeekInvoices::MADE, 1, 9.0, 0]], $run($week));
+        $this->assertSame([9.0, 0.0], [$tariff($far), (float) DB::table('pharmacys')->where('id', 2)->value('balance')]);
+
+        // The week after: one order that can be priced where it is and one that cannot. The first is priced and invoiced;
+        // the other is left out of that invoice, without a price.
+        \Illuminate\Support\Facades\Cache::flush();
+        self::$meters['40.9312,-73.8988'] = null;
+        $fine = $this->saved(['user_id' => 11, 'delivery_time_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-09 13:00:00', 'tariff' => null]);
+        $stuck = $this->saved(['user_id' => 21, 'delivery_time_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-09 14:00:00', 'tariff' => null]);
+        $this->travelTo('2026-12-15 12:00:00');
+        $this->assertSame([[IssueWeekInvoices::MADE, 1, 8.0, 1]], $run(BillingCalendar::lastClosedWeek(now())));
+        $this->assertSame([8.0, null], [$tariff($fine), $tariff($stuck)]);
     }
 
     public function test_a_super_admin_edits_the_table_on_the_tariff_plan_and_sees_who_keeps_their_own_prices_before_switching_it_on(): void

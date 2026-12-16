@@ -92,54 +92,51 @@ class InvoiceDraftTest extends TestCase
         $this->assertSame([[5, 2]], array_map(fn (array $line): array => [$line['order_id'], $line['number']], $draft['unpriced']));
     }
 
-    public function test_rows_of_a_week_become_one_draft_for_each_pharmacy_and_old_invoices_are_respected(): void
+    public function test_rows_of_a_week_become_one_draft_for_each_pharmacy_and_only_a_weekly_invoice_leaves_something_out(): void
     {
         $pharmacies = [['id' => 2, 'name' => 'Zeta Drugs', 'copay_bill' => '0', 'balance' => 0], ['id' => 1, 'name' => 'corner Pharmacy', 'copay_bill' => '1', 'balance' => '5.5']];
-        $attempt = fn (int $order, int $number, string $at, ?string $finish, ?float $charge = 8.0, int $pharmacy = 1, int $status = 4, string $paid = '0'): array => ['order_id' => $order, 'number' => $number, 'outcome' => 'delivered',
-            'attempted_at' => $at, 'charge' => $charge, 'pharmacy_id' => $pharmacy, 'statuse_id' => $status, 'finish' => $finish, 'invoice_payed' => $paid, 'service' => 'Next day'];
+        $attempt = fn (int $order, int $number, string $at, ?string $finish, ?float $charge = 8.0, int $pharmacy = 1, int $status = 4): array => ['order_id' => $order, 'number' => $number, 'outcome' => 'delivered',
+            'attempted_at' => $at, 'charge' => $charge, 'pharmacy_id' => $pharmacy, 'statuse_id' => $status, 'finish' => $finish, 'service' => 'Next day'];
         $attempts = [
             $attempt(12, 1, '2026-12-09 10:00:00', '2026-12-09 10:00:00'),
             $attempt(11, 2, '2026-12-08 15:00:00', '2026-12-08 15:00:00', 6.0),
-            // Finished on the last day of an old invoice's dates: that invoice has it.
             $attempt(13, 1, '2026-12-07 09:00:00', '2026-12-07 09:00:00'),
-            // Finished inside the old invoice's dates but taken off it.
-            $attempt(14, 1, '2026-12-07 10:00:00', '2026-12-07 10:00:00'),
-            // Marked as paid.
-            $attempt(15, 1, '2026-12-10 10:00:00', '2026-12-10 10:00:00', 8.0, 1, 4, '1'),
-            // Tried and not finished: no old invoice could have it.
+            // A mark from the invoices there used to be (orders.invoice_payed) leaves nothing out: weekly invoices are the only ones.
+            $attempt(15, 1, '2026-12-10 10:00:00', '2026-12-10 10:00:00') + ['invoice_payed' => '1'],
+            // Tried and not finished.
             $attempt(16, 1, '2026-12-07 11:00:00', null, 25.0, 1, 7),
-            // Another pharmacy's order on the same day is not on this pharmacy's old invoice.
+            // Another pharmacy's order on the same day.
             $attempt(21, 1, '2026-12-07 12:00:00', '2026-12-07 12:00:00', 9.0, 2),
-            // Cancelled after an attempt: the old way never billed a cancelled order, so no old invoice has it.
+            // Cancelled after an attempt: the attempt was made, so it is billed.
             $attempt(17, 1, '2026-12-07 13:00:00', '2026-12-07 13:00:00', 8.0, 1, 5),
         ];
         $orders = [
-            ['order_id' => 31, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-11 09:00:00', 'tariff' => 12.0, 'invoice_payed' => '0', 'service' => 'Same day'],
-            ['order_id' => 32, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-11 10:00:00', 'tariff' => null, 'invoice_payed' => '0', 'service' => null],
+            ['order_id' => 31, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-11 09:00:00', 'tariff' => 12.0, 'service' => 'Same day'],
+            ['order_id' => 32, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-11 10:00:00', 'tariff' => null, 'service' => null],
         ];
         $copays = [
-            ['order_id' => 12, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-09 10:00:00', 'copay' => 3.0, 'invoice_payed' => '0'],
-            ['order_id' => 13, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-07 09:00:00', 'copay' => 4.0, 'invoice_payed' => '0'],
-            ['order_id' => 21, 'pharmacy_id' => 2, 'statuse_id' => 4, 'finish' => '2026-12-07 12:00:00', 'copay' => 7.0, 'invoice_payed' => '0'],
+            ['order_id' => 12, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-09 10:00:00', 'copay' => 3.0],
+            ['order_id' => 13, 'pharmacy_id' => 1, 'statuse_id' => 4, 'finish' => '2026-12-07 09:00:00', 'copay' => 4.0],
+            ['order_id' => 21, 'pharmacy_id' => 2, 'statuse_id' => 4, 'finish' => '2026-12-07 12:00:00', 'copay' => 7.0],
         ];
-        $invoices = [['id' => 3, 'pharmacy_id' => 1, 'date_from' => '2026-12-01', 'date_to' => '2026-12-07', 'payed' => '0'], ['id' => 4, 'pharmacy_id' => 1, 'date_from' => '2026-11-01', 'date_to' => '2026-11-30', 'payed' => '1']];
-        $exclusions = [['invoice_id' => 3, 'order_id' => 14], ['invoice_id' => 4, 'order_id' => 13]];
 
-        $drafts = BillingPreview::assemble($pharmacies, $attempts, $orders, $copays, $invoices, $exclusions);
+        $drafts = BillingPreview::assemble($pharmacies, $attempts, $orders, $copays);
 
         // By name, whatever the case.
         $this->assertSame(['corner Pharmacy', 'Zeta Drugs'], array_map(fn (array $draft): string => $draft['pharmacy']['name'], $drafts));
         [$corner, $zeta] = $drafts;
 
-        // In the order things happened.
-        $this->assertSame([[14, 'attempt', 8.0], [16, 'attempt', 25.0], [17, 'attempt', 8.0], [11, 'attempt', 6.0], [12, 'attempt', 8.0], [31, 'order', 12.0], [32, 'order', null]],
+        // In the order things happened, and nothing left out.
+        $this->assertSame([[13, 'attempt', 8.0], [16, 'attempt', 25.0], [17, 'attempt', 8.0], [11, 'attempt', 6.0], [12, 'attempt', 8.0], [15, 'attempt', 8.0], [31, 'order', 12.0], [32, 'order', null]],
             array_map(fn (array $line): array => [$line['order_id'], $line['kind'], $line['charge']], $corner['lines']));
-        $this->assertSame([[13, 'on invoice #3 (not paid yet)'], [15, 'paid on an earlier invoice']], array_map(fn (array $line): array => [$line['order_id'], $line['covered']], $corner['already_billed']));
+        $this->assertSame([], $corner['already_billed']);
         $this->assertSame([32], array_column($corner['unpriced'], 'order_id'));
-        $this->assertSame([12], array_column($corner['credits'], 'order_id'));
-        $this->assertSame([67.0, 3.0, 64.0, 5.5, 58.5], $this->sums($corner));
-        $this->assertSame('Same day', $corner['lines'][5]['service']);
-        $this->assertSame('', $corner['lines'][6]['service']);
+        $credited = array_column($corner['credits'], 'order_id');
+        sort($credited);
+        $this->assertSame([12, 13], $credited);
+        $this->assertSame([75.0, 7.0, 68.0, 5.5, 62.5], $this->sums($corner));
+        $this->assertSame('Same day', $corner['lines'][6]['service']);
+        $this->assertSame('', $corner['lines'][7]['service']);
 
         $this->assertSame([[21, 9.0]], array_map(fn (array $line): array => [$line['order_id'], $line['charge']], $zeta['lines']));
         $this->assertSame([9.0, 0.0, 9.0, 0.0, 9.0], $this->sums($zeta));
@@ -147,16 +144,9 @@ class InvoiceDraftTest extends TestCase
 
         // What a weekly invoice holds already is left out by what the line bills: an attempt, a whole order, a co-pay.
         $issued = BillingPreview::assemble($pharmacies, [['attempt_id' => 77] + $attempt(12, 1, '2026-12-09 10:00:00', '2026-12-09 10:00:00'), ['attempt_id' => 78] + $attempt(11, 2, '2026-12-08 15:00:00', '2026-12-08 15:00:00', 6.0)],
-            $orders, $copays, [], [], ['attempt:77' => 9, 'order:31' => 9, 'copay:12' => 9, 'attempt:11' => 9, 'order:12' => 9]);
+            $orders, $copays, ['attempt:77' => 9, 'order:31' => 9, 'copay:12' => 9, 'attempt:11' => 9, 'order:12' => 9]);
         $this->assertSame([[12, 'on weekly invoice #9'], [31, 'on weekly invoice #9']], array_map(fn (array $line): array => [$line['order_id'], $line['covered']], $issued[0]['already_billed']));
         $this->assertSame([[11, 'attempt:78', 78], [32, 'order:32', null]], array_map(fn (array $line): array => [$line['order_id'], $line['key'], $line['attempt_id']], $issued[0]['lines']));
         $this->assertSame([[13, 'copay:13']], array_map(fn (array $credit): array => [$credit['order_id'], $credit['key']], $issued[0]['credits']));
-
-        // A paid old invoice says so.
-        $paid = BillingPreview::assemble($pharmacies, [$attempt(40, 1, '2026-11-15 10:00:00', '2026-11-15 10:00:00')], [], [], $invoices, $exclusions);
-        $this->assertSame('on invoice #4 (paid)', $paid[0]['already_billed'][0]['covered']);
-        // The first and the last day of its dates are inside it; the day after is not.
-        $edges = BillingPreview::assemble($pharmacies, [$attempt(41, 1, '2026-12-01 00:00:00', '2026-12-01 00:00:00'), $attempt(42, 1, '2026-12-07 23:59:59', '2026-12-07 23:59:59'), $attempt(43, 1, '2026-12-08 00:00:00', '2026-12-08 00:00:00')], [], [], $invoices, []);
-        $this->assertSame([[41, 42], [43]], [array_column($edges[0]['already_billed'], 'order_id'), array_column($edges[0]['lines'], 'order_id')]);
     }
 }

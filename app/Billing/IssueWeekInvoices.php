@@ -2,6 +2,7 @@
 
 namespace App\Billing;
 
+use App\Actions\CalculateOrderTariff;
 use DateTimeInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -14,11 +15,13 @@ use Illuminate\Support\Facades\Schema;
  * - An invoice is made once for a pharmacy and a week, and a line can be on one invoice only.
  *   Both are held by the database, so running this twice, or twice at once, bills nothing twice.
  * - Once made, an invoice's amounts are not worked out again.
- * - An attempt that has no price written on it yet is not put on the invoice: it stays unbilled
- *   and is reported, rather than being billed at nothing for good.
- * - What an older invoice already holds is left out, as in the preview.
+ * - What has no price yet is priced first, when it can be now (see priceWhatHasNoPrice). An
+ *   attempt that still has none is not put on the invoice: it stays unbilled and is reported,
+ *   rather than being billed at nothing for good.
+ * - What an earlier weekly invoice already holds is left out, as in the preview.
  *
  * Making an invoice charges nothing, sends nothing and does not touch the pharmacy's balance.
+ * Apart from the prices filled in as above, it changes no order.
  */
 final class IssueWeekInvoices
 {
@@ -32,10 +35,11 @@ final class IssueWeekInvoices
     public const string CONFLICT = 'conflict';
 
     /**
-     * Whether weekly invoices are made this way on this server. While they are, the older weekly
-     * job makes none, so that nothing is billed by both.
+     * Whether the schedule makes the weekly invoices by itself on this server (Monday 8:00 AM New
+     * York time). Off unless switched on; "php artisan quikmedix:billing-issue" makes them by hand
+     * either way.
      */
-    public static function enabled(): bool
+    public static function automatic(): bool
     {
         return (bool) config('billing.weekly_invoices') && Schema::hasTable('billing_invoices');
     }
@@ -55,7 +59,52 @@ final class IssueWeekInvoices
             throw new \LogicException('A billing week is invoiced after it has ended.');
         }
 
+        self::priceWhatHasNoPrice($from, $to, $pharmacyId);
+
         return array_map(fn (array $draft): array => self::write($draft, $from, $to, $by), BillingPreview::forWeek($from, $to, $pharmacyId));
+    }
+
+    /**
+     * Before a week is invoiced, what happened in it without a price is priced, when it can be now.
+     * An order whose address or driving distance could not be verified at the door is left without
+     * a price then, to be priced at the latest with its invoice: this is that moment. What still
+     * cannot be priced stays as it is, unbilled and reported, never billed at a guess.
+     *
+     * Only for pharmacies that have no invoice for the week yet: once made, an invoice is fixed.
+     */
+    private static function priceWhatHasNoPrice(DateTimeInterface $from, DateTimeInterface $to, ?int $pharmacyId): void
+    {
+        $between = [$from->format('Y-m-d H:i:s'), $to->format('Y-m-d H:i:s')];
+        $invoiced = DB::table('billing_invoices')->where('week_from', $from->format('Y-m-d'))->pluck('pharmacy_id')->all();
+        $waiting = fn ($query) => $query
+            ->when($pharmacyId !== null, fn ($query) => $query->where('orders.pharmacy_id', $pharmacyId))
+            ->when($invoiced !== [], fn ($query) => $query->whereNotIn('orders.pharmacy_id', $invoiced));
+
+        $ids = $waiting(DB::table('orders')->whereIn('orders.statuse_id', BillingPreview::BILLED_STATUSES)->whereBetween('orders.finish', $between)
+            ->where(fn ($query) => $query->whereNull('orders.tariff')->orWhere('orders.tariff', 0)))->pluck('orders.id')->all();
+        if (Schema::hasTable('order_attempts')) {
+            $ids = array_merge($ids, $waiting(DB::table('order_attempts')->join('orders', 'orders.id', '=', 'order_attempts.order_id')
+                ->whereBetween('order_attempts.created_at', $between)->whereNull('order_attempts.charge'))->pluck('orders.id')->all());
+        }
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if ($ids === []) {
+            return;
+        }
+
+        $pricing = app(CalculateOrderTariff::class);
+        foreach (array_chunk($ids, 200) as $chunk) {
+            foreach (DB::table('orders')->whereIn('id', $chunk)->orderBy('id')->get() as $order) {
+                try {
+                    // Writes the charge of each attempt that has none; null when the order cannot be priced yet.
+                    $price = $pricing->orNull($order);
+                    if ($price !== null && empty($order->tariff) && in_array((int) $order->statuse_id, BillingPreview::BILLED_STATUSES, true)) {
+                        DB::table('orders')->where('id', $order->id)->update(['tariff' => $price]);
+                    }
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
+        }
     }
 
     /**

@@ -4,18 +4,18 @@ namespace App\Console\Tasks;
 
 use App\Billing\AutoPay;
 use App\Billing\BillingCalendar;
-use App\Billing\IssueWeekInvoices;
 use App\Billing\PayInvoice;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
- * Every hour, for weekly invoices (nothing unless they are switched on):
+ * Every hour, for weekly invoices:
  *
  * 1. A payment whose answer from Square is not known yet, or that Square has not finished, is
  *    asked about again, so that it ends as paid or as failed. No new charge is made for it.
- * 2. AutoPay (config billing.autopay): once the charge time of the week that just ended has come
+ * 2. AutoPay (nothing unless config billing.autopay is switched on): once the charge time of the week that just ended has come
  *    (Tuesday 10:00 AM New York time, a business day later after a bank holiday), the week's
  *    unpaid invoice of each pharmacy that turned AutoPay on is paid, balance first and the card
  *    for the rest. Each invoice is tried once by itself: a failed charge is not repeated.
@@ -25,10 +25,10 @@ class ChargeWeeklyInvoices
 {
     public function __invoke(): void
     {
-        if (! IssueWeekInvoices::enabled()) {
-            return;
-        }
         try {
+            if (! Schema::hasTable('billing_payments')) {
+                return;
+            }
             foreach (DB::table('billing_payments')->whereIn('status', ['started', 'pending'])->orderBy('id')->pluck('billing_invoice_id')->unique() as $invoiceId) {
                 PayInvoice::handle((int) $invoiceId);
             }

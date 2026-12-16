@@ -7,7 +7,6 @@ use App\Console\Tasks\NotifyStaffOfWaitingOrders;
 use App\Console\Tasks\RecalculateDriverEtas;
 use App\Console\Tasks\CountDownEtas;
 use App\Console\Tasks\FlagPharmaciesWithNegativeBalance;
-use App\Console\Tasks\CreateWeeklyInvoices;
 use App\Console\Tasks\ChargeWeeklyInvoices;
 use App\Console\Tasks\IssueWeeklyBillingInvoices;
 use App\Console\Tasks\EndExpiredTrials;
@@ -124,8 +123,7 @@ Schedule::call(NotifyStaffOfWaitingOrders::class)->everyThreeMinutes();
 Schedule::call(RecalculateDriverEtas::class)->everyFifteenMinutes();
 Schedule::call(CountDownEtas::class)->everyMinute();
 Schedule::call(FlagPharmaciesWithNegativeBalance::class)->weeklyOn(4, '15:00');
-Schedule::call(CreateWeeklyInvoices::class)->weeklyOn(1, '0:00');
-// Does nothing unless BILLING_WEEKLY_INVOICES is on; then it takes the place of the job above.
+// Makes the week's invoices on Monday 8:00 AM New York time; does nothing unless BILLING_WEEKLY_INVOICES is on.
 Schedule::call(IssueWeeklyBillingInvoices::class)->hourly();
 // Finishes payments whose answer is not known yet and, with BILLING_AUTOPAY on, pays the week's invoices of pharmacies on AutoPay.
 Schedule::call(ChargeWeeklyInvoices::class)->hourlyAt(5);

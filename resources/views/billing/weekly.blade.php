@@ -31,8 +31,13 @@
                 </div>
                 <div class="col-md-3 col-6 mb-2">
                     <div class="text-muted small text-uppercase">Next invoice</div>
+                    @if($weekly['automatic'])
                     <h4 class="mb-0" id="weekly-next-invoice">{{ $weekly['next_invoice_at']->format('D, M j') }}</h4>
                     <div class="small text-muted">{{ $weekly['next_invoice_at']->format('g:i A') }} New York time</div>
+                    @else
+                    <h4 class="mb-0" id="weekly-next-invoice">Not scheduled</h4>
+                    <div class="small text-muted">invoices are not made automatically yet</div>
+                    @endif
                 </div>
                 <div class="col-md-3 col-6 mb-2">
                     <div class="text-muted small text-uppercase">AutoPay</div>
@@ -48,6 +53,9 @@
     <div class="card">
         <div class="card-body text-black">
             <h5 class="card-title mb-2">AutoPay</h5>
+            @if(! $weekly['autopay_running'])
+            <p class="mb-2 text-muted" id="autopay-not-running">Automatic payments have not started yet. Until they do, every invoice is paid with Pay Now.</p>
+            @endif
             @if($weekly['autopay'])
             <p class="mb-2">AutoPay is <strong>on</strong>@if($weekly['autopay_since']) since {{ date('M j, Y', strtotime($weekly['autopay_since'])) }}@endif. Each weekly invoice is paid by itself on its due date: the prepaid balance first, then the card ending {{ $weekly['card'] ?? '—' }} for the rest.</p>
             <form method="POST" action="/billing/{{ $pharmacy_id }}/autopay" id="autopay-off">
@@ -78,7 +86,7 @@
         <div class="card-body text-black">
             <h5 class="card-title mb-3">Weekly invoices</h5>
             @if(count($weekly['invoices']) === 0)
-            <p class="mb-0 text-muted" id="weekly-none">No invoices yet. The first one is made on {{ $weekly['next_invoice_at']->format('l, F j') }}.</p>
+            <p class="mb-0 text-muted" id="weekly-none">No invoices yet.@if($weekly['automatic']) The first one is made on {{ $weekly['next_invoice_at']->format('l, F j') }}.@endif</p>
             @else
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" id="weekly-invoices">

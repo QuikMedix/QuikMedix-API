@@ -2,10 +2,10 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Actions\CalculateOrderTariff;
 use App\Billing\BillingCalendar;
 use App\Billing\BillingPreview;
 use App\Billing\IssueWeekInvoices;
-use App\Console\Tasks\CreateWeeklyInvoices;
 use App\Console\Tasks\IssueWeeklyBillingInvoices;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -17,8 +17,8 @@ use Tests\TestCase;
 
 /**
  * Weekly invoices as fixed records: made once for a pharmacy and a week from what the preview
- * shows, with their lines; nothing billed twice whatever runs twice; off unless switched on,
- * and then in the place of the older weekly job. Making one charges nothing and changes no balance.
+ * shows, with their lines; nothing billed twice whatever runs twice. The schedule makes them
+ * only when switched on; by hand they can always be made. Making one charges nothing and changes no balance.
  */
 class IssueWeekInvoicesTest extends TestCase
 {
@@ -54,17 +54,19 @@ class IssueWeekInvoicesTest extends TestCase
         return (int) DB::table('order_attempts')->where('order_id', $order)->where('number', $number)->value('id');
     }
 
-    public function test_nothing_is_made_while_weekly_invoices_are_switched_off(): void
+    public function test_the_schedule_makes_nothing_until_it_is_switched_on_and_by_hand_they_are_made_either_way(): void
     {
-        $this->assertFalse(IssueWeekInvoices::enabled());
+        $this->assertFalse(IssueWeekInvoices::automatic());
+
+        // Tuesday noon, a day after the invoice time: the schedule still makes nothing.
+        (new IssueWeeklyBillingInvoices)();
+        $this->assertSame([0, 0], $this->made());
 
         [$code, $printed] = $this->issue(['--confirm' => true]);
 
-        $this->assertSame(1, $code);
-        $this->assertStringContainsString('Weekly invoices are switched off on this server (BILLING_WEEKLY_INVOICES)', $printed);
-        $this->assertStringContainsString('Nothing was made.', $printed);
-        (new IssueWeeklyBillingInvoices)();
-        $this->assertSame([0, 0], $this->made());
+        $this->assertSame(0, $code, $printed);
+        $this->assertStringContainsString("2 invoices made. Nothing was charged or sent, and no balance was changed.\n", $printed);
+        $this->assertSame([2, 7], $this->made());
     }
 
     public function test_without_confirm_it_says_what_it_would_make_and_writes_nothing(): void
@@ -144,7 +146,7 @@ class IssueWeekInvoicesTest extends TestCase
             [2, 'attempt', 20, 1, 'delivered', 'Next day', '2026-12-08', 9.0, 2, 'attempt:'.$this->attemptId(20, 1), $this->attemptId(20, 1)],
         ], $lines);
 
-        // No balance, order, older invoice or payment was touched.
+        // No balance, order or payment was touched.
         $this->assertSame($before, $this->billingRowsAsTheyAre());
 
         // Asked by a member of staff, the invoice says who.
@@ -211,10 +213,9 @@ class IssueWeekInvoicesTest extends TestCase
         $printed = Artisan::output();
         foreach ([
             '  2 lines on 2 orders: $0.00',
-            '  Left out, already billed: 7 lines, $72.50.',
+            '  Left out, already billed: 5 lines, $56.50.',
             '    left out: 2026-12-07  order #5 1st attempt (customer unavailable)  ASAP  $25.00  on weekly invoice #1',
             '    left out: 2026-12-10  order #9  Next day  $9.50  on weekly invoice #1',
-            '    left out: 2026-12-12  order #11 1st attempt (delivered)  Next day  $8.00  on invoice #3 (not paid yet)',
         ] as $line) {
             $this->assertStringContainsString($line."\n", $printed);
         }
@@ -275,19 +276,66 @@ class IssueWeekInvoicesTest extends TestCase
         $this->assertSame([[2, 9.0]], DB::table('billing_invoices')->where('week_from', '2027-01-11')->get()->map(fn (object $invoice): array => [(int) $invoice->pharmacy_id, (float) $invoice->total])->all());
     }
 
-    public function test_the_older_weekly_job_makes_no_invoices_while_this_is_switched_on_and_does_as_before_when_it_is_off(): void
+    public function test_what_has_no_price_is_priced_before_the_invoice_is_made_when_it_can_be_and_not_once_it_is_made(): void
     {
-        // The older job reads the server's own clock: an order that finished yesterday by that clock.
-        $this->billedOrder(60, 3, date('Y-m-d 10:00:00', strtotime('-1 day')), ['tariff' => 8]);
-        $older = fn (): int => DB::table('invoices')->where('pharmacy_id', 3)->count();
+        // Two more deliveries without a price, of a pharmacy with nothing else in the week.
+        $this->billedOrder(69, 3, '2026-12-09 11:00:00');
+        $this->billedOrder(70, 3, '2026-12-09 12:00:00', ['tariff' => 0]);
+        // In the place of the pricing: order 13 can be priced now, the map service fails for order 69, order 70 cannot be priced yet.
+        // Order 8 is asked about for its second attempt and has a fee saved already: that fee is kept. (The pricing itself
+        // writes the charge on the attempt; this stand-in does not, so the attempt stays without one.)
+        $pricing = new class extends CalculateOrderTariff
+        {
+            /** @var list<int> */
+            public array $asked = [];
 
-        config(['billing.weekly_invoices' => true]);
-        (new CreateWeeklyInvoices)();
-        $this->assertSame(0, $older());
+            /** @var array<int, float> */
+            public array $prices = [13 => 7.5, 8 => 14.0];
 
-        config(['billing.weekly_invoices' => false]);
-        (new CreateWeeklyInvoices)();
-        $this->assertSame(1, $older());
-        $this->assertSame([0, 0], $this->made());
+            public function orNull(object $order): ?float
+            {
+                $this->asked[] = (int) $order->id;
+                if ((int) $order->id === 69) {
+                    throw new \RuntimeException('map service down');
+                }
+
+                return $this->prices[(int) $order->id] ?? null;
+            }
+        };
+        $this->app->instance(CalculateOrderTariff::class, $pricing);
+        $tariff = fn (int $order): ?float => ($saved = DB::table('orders')->where('id', $order)->value('tariff')) === null ? null : (float) $saved;
+
+        // Neither a dry run nor the preview prices anything.
+        $this->assertStringContainsString("With --confirm, what has no price is priced first when it can be now, so an invoice may then hold more than is shown here.\n", $this->issue()[1]);
+        Artisan::call('quikmedix:billing-preview', ['--details' => true]);
+        $this->assertSame([[], null], [$pricing->asked, $tariff(13)]);
+
+        [$code, $printed] = $this->issue(['--confirm' => true]);
+
+        $this->assertSame(0, $code, $printed);
+        // Every order of the week without a price was asked about once: order 8 for its second attempt, the others for themselves.
+        $this->assertSame([8, 13, 69, 70], $pricing->asked);
+        foreach ([
+            // Order 13 is on the invoice at its price, and its collected co-pay is credited with it: $56.50 + $7.50 - $12.29 - $2.00.
+            '  Corner Pharmacy (#1): invoice #1 made, 6 lines, $49.71; 1 line without a price is left unbilled.',
+            // The failure for order 69 stopped nothing.
+            '  Quiet Pharmacy (#3): nothing to bill; 2 lines without a price are left unbilled.',
+            '  Zeta Drugs (#2): invoice #2 made, 1 line, $9.00.',
+        ] as $line) {
+            $this->assertStringContainsString($line."\n", $printed);
+        }
+        $this->assertSame([7.5, 8.0, null, null], [$tariff(13), $tariff(8), $tariff(69), DB::table('order_attempts')->where('id', $this->attemptId(8, 2))->value('charge')]);
+        $invoice = DB::table('billing_invoices')->where('id', 1)->first();
+        $this->assertSame([6, 64.0, 14.29, 49.71], [(int) $invoice->line_count, (float) $invoice->charges, (float) $invoice->copay_credit, (float) $invoice->total]);
+
+        // Corner Pharmacy's invoice is made and fixed: order 8 is not asked about again.
+        // The pharmacy without an invoice is, and gets its invoice once something of it has a price.
+        $pricing->prices += [70 => 9.0];
+        $pricing->asked = [];
+        $printed = $this->issue(['--confirm' => true])[1];
+        $this->assertSame([69, 70], $pricing->asked);
+        $this->assertStringContainsString("  Corner Pharmacy (#1): already invoiced for this week (invoice #1); 1 line without a price is left unbilled.\n", $printed);
+        $this->assertStringContainsString("  Quiet Pharmacy (#3): invoice #3 made, 1 line, $9.00; 1 line without a price is left unbilled.\n", $printed);
+        $this->assertSame([9.0, 8.0], [$tariff(70), $tariff(8)]);
     }
 }

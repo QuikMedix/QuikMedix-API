@@ -79,12 +79,14 @@ class ApplicationWiringTest extends TestCase
         $this->actingAs((new User)->forceFill(['id' => 1]))->get('/login')->assertRedirect('/');
     }
 
-    public function test_the_seven_scheduled_tasks_keep_their_times(): void
+    public function test_the_scheduled_tasks_keep_their_times(): void
     {
         $events = $this->app->make(Schedule::class)->events();
 
+        // Weekly invoices are looked at every hour (they are made on Monday 8:00 AM New York time) and their
+        // payments five minutes past; the Monday midnight job of the invoices there used to be is gone.
         $this->assertSame(
-            ['*/3 * * * *', '*/15 * * * *', '* * * * *', '0 15 * * 4', '0 0 * * 1', '0 0 * * *', '0 12 * * *', '*/10 * * * *'],
+            ['*/3 * * * *', '*/15 * * * *', '* * * * *', '0 15 * * 4', '0 * * * *', '5 * * * *', '0 0 * * *', '0 12 * * *', '*/10 * * * *'],
             array_map(fn ($event): string => $event->expression, $events),
         );
         $this->assertSame([config('app.timezone')], array_values(array_unique(array_map(fn ($event) => (string) $event->timezone, $events))));

@@ -3,6 +3,8 @@
 namespace Tests\Feature\Pricing;
 
 use App\Actions\CalculateOrderTariff;
+use App\Billing\BillingCalendar;
+use App\Billing\IssueWeekInvoices;
 use App\Models\User;
 use App\Support\OrderAttempts;
 use App\Support\PriceTable;
@@ -284,7 +286,7 @@ class DeliveryAttemptsTest extends DeliveryPriceTableTest
         $this->assertSame([[1, 'unavailable', null], [2, 'delivered', null]], $this->attempts($order));
         $this->as(7)->get("/orders/2/show/$order")->assertOk()->assertSeeInOrder(['id="order-attempts"', 'not priced yet', 'not priced yet', 'Total for 2 attempts', 'not priced yet', 'An attempt is priced as soon as'], false);
 
-        // The distance can be had again: the invoice prices the order with both attempts.
+        // The distance can be had again: the order is priced with both attempts (the weekly invoice does this before it is made).
         self::$meters['40.9312,-73.8988'] = 12.4 * self::MILE;
         $this->assertSame(16.0, app(CalculateOrderTariff::class)->handle(DB::table('orders')->where('id', $order)->first()));
         $this->assertSame([[1, 'unavailable', 9.0], [2, 'delivered', 7.0]], $this->attempts($order));
@@ -318,7 +320,7 @@ class DeliveryAttemptsTest extends DeliveryPriceTableTest
         $this->assertSame(8.0, $this->tariff($returned));
     }
 
-    public function test_the_order_page_shows_each_attempt_and_its_charge_to_the_pharmacy_and_to_quikmedix_and_the_invoice_takes_the_total(): void
+    public function test_the_order_page_shows_each_attempt_and_its_charge_to_the_pharmacy_and_to_quikmedix_and_the_weekly_invoice_bills_each_attempt(): void
     {
         $this->crew();
         $this->travelTo('2026-12-11 09:00:00');
@@ -356,13 +358,16 @@ class DeliveryAttemptsTest extends DeliveryPriceTableTest
         $once = $this->onTheWay(11, 1);
         $this->delivered($once);
 
-        // The invoice takes each order's total, and its list of orders says which were gone back for.
-        $this->as(1)->post('/billing/2/invoice/add', ['save' => 1, 'date_from' => '2026-12-01', 'date_to' => '2026-12-31'])->assertRedirect('billing/2');
-        $invoice = DB::table('invoices')->where('pharmacy_id', 2)->first();
-        $this->assertSame([2, 45.0], [(int) $invoice->count, (float) $invoice->amount]);
-        $list = $this->as(7)->get("/billing/2/orders/{$invoice->id}")->assertOk();
-        $list->assertSeeInOrder(["Order #$order", 'Cost: $37.00', '3 attempts'], false);
-        $this->assertSame(1, substr_count((string) $list->getContent(), 'order-attempts-note'));
+        // The weekly invoice bills each attempt by itself, on the day it was made: together, each order's total.
+        $this->travelTo('2026-12-15 12:00:00');
+        $week = BillingCalendar::lastClosedWeek(now());
+        IssueWeekInvoices::handle($week['from'], $week['to'], 2);
+        $billed = fn (int $id): array => DB::table('billing_invoice_lines')->where('order_id', $id)->where('kind', 'attempt')->orderBy('number')->get()
+            ->map(fn (object $line): array => [(int) $line->number, $line->outcome, substr((string) $line->happened_at, 0, 10), (float) $line->amount])->all();
+        $this->assertSame([[1, 'unavailable', '2026-12-11', 25.0], [2, 'refused', '2026-12-12', 6.0], [3, 'delivered', '2026-12-13', 6.0]], $billed($order));
+        $this->assertSame([[1, 'delivered', '2026-12-13', 8.0]], $billed($once));
+        $invoice = DB::table('billing_invoices')->where('pharmacy_id', 2)->first();
+        $this->assertSame([4, 45.0], [(int) $invoice->line_count, (float) $invoice->charges]);
 
         // A fee changed by hand since is said beside the attempts: the invoice takes the saved one.
         DB::table('orders')->where('id', $once)->update(['tariff' => 5]);
