@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\CalculateOrderTariff;
 use App\Actions\RefillPharmacyBalance;
+use App\Billing\IssueWeekInvoices;
+use App\Billing\WeeklyBilling;
 use App\Models\Invoice;
 use App\Models\Pharmacy;
 use App\Models\PharmacyPayment;
@@ -46,7 +48,9 @@ class BillingController extends Controller
         $pharmacy = DB::table('pharmacys')->where("id",$pharmacy_id)->first();
         if(!empty($pharmacy)) {
             abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);
-            $invoices = DB::table('invoices')->where('pharmacy_id',$pharmacy_id)->where("payed","0")->get();
+            // While weekly invoices are in use the page shows those, and the older invoices are neither worked out again nor shown.
+            $weekly = IssueWeekInvoices::enabled() ? WeeklyBilling::page((int) $pharmacy_id) : null;
+            $invoices = $weekly !== null ? collect() : DB::table('invoices')->where('pharmacy_id',$pharmacy_id)->where("payed","0")->get();
             foreach($invoices as $invoice) {
                 $invoice_exclusions = DB::table('invoice_exclusion')->where('invoice_id',$invoice->id)->pluck('order_id')->toArray();
                 $orders = DB::table('orders')->where('pharmacy_id', $pharmacy_id)->where('invoice_payed','0')->whereIn('statuse_id',[4,8,9,10])->whereDate('finish', '>=', $invoice->date_from)->whereDate('finish', '<=', $invoice->date_to)->whereNotIn('id',$invoice_exclusions);
@@ -64,34 +68,36 @@ class BillingController extends Controller
                 }
                 Invoice::query()->where('pharmacy_id',$pharmacy_id)->where('id',$invoice->id)->update(['count'=>$count_orders, 'amount'=>$sum_amount, 'copay'=>$sum_copay]);
             }
-            $invoices = DB::table('invoices')->where('pharmacy_id',$pharmacy_id)->where("payed","0")->get();
-            $sum_amount = 0;
-            foreach($invoices as $invoice) {
-                if($pharmacy->copay_bill=='1') {
-                    if((($invoice->amount+$invoice->corrections)-$invoice->copay)<0){
-                        $sum_amount = $sum_amount+0;
+            if ($weekly === null) {
+                $invoices = DB::table('invoices')->where('pharmacy_id',$pharmacy_id)->where("payed","0")->get();
+                $sum_amount = 0;
+                foreach($invoices as $invoice) {
+                    if($pharmacy->copay_bill=='1') {
+                        if((($invoice->amount+$invoice->corrections)-$invoice->copay)<0){
+                            $sum_amount = $sum_amount+0;
+                        } else {
+                            $sum_amount = $sum_amount+(($invoice->amount+$invoice->corrections)-$invoice->copay);
+                        }
                     } else {
-                        $sum_amount = $sum_amount+(($invoice->amount+$invoice->corrections)-$invoice->copay);
+                        $sum_amount = $sum_amount+($invoice->amount+$invoice->corrections);
                     }
+                }
+                if(floatval($sum_amount)>0) {
+                    $balance = floatval($sum_amount)*-1;
                 } else {
-                    $sum_amount = $sum_amount+($invoice->amount+$invoice->corrections);
+                    $balance = floatval($sum_amount);
+                }
+                $pharmacy = DB::table('pharmacys')->where("id",$pharmacy_id)->first();
+                if($pharmacy->balance<=0){
+                    Pharmacy::query()->where("id",$pharmacy_id)->update(['balance'=>$balance]);
                 }
             }
-            if(floatval($sum_amount)>0) {
-                $balance = floatval($sum_amount)*-1;
-            } else {
-                $balance = floatval($sum_amount);
-            }
             $pharmacy = DB::table('pharmacys')->where("id",$pharmacy_id)->first();
-            if($pharmacy->balance<=0){
-                Pharmacy::query()->where("id",$pharmacy_id)->update(['balance'=>$balance]);
-            }
-            $pharmacy = DB::table('pharmacys')->where("id",$pharmacy_id)->first();
-            $invoices = DB::table('invoices')->where('invoices.pharmacy_id',$pharmacy_id)->leftJoin("pharmacy_payments","pharmacy_payments.invoice_id","=","invoices.id")->select("invoices.id","invoices.created","invoices.pharmacy_id","invoices.date_from","invoices.date_to","invoices.count","invoices.amount","invoices.copay","invoices.corrections","invoices.payed","pharmacy_payments.amount as payed_amount")->groupBy("invoices.id","invoices.created","invoices.pharmacy_id","invoices.date_from","invoices.date_to","invoices.count","invoices.amount","invoices.copay","invoices.corrections","invoices.payed","pharmacy_payments.amount")->orderBy('invoices.id','desc')->get();
+            $invoices = $weekly !== null ? collect() : DB::table('invoices')->where('invoices.pharmacy_id',$pharmacy_id)->leftJoin("pharmacy_payments","pharmacy_payments.invoice_id","=","invoices.id")->select("invoices.id","invoices.created","invoices.pharmacy_id","invoices.date_from","invoices.date_to","invoices.count","invoices.amount","invoices.copay","invoices.corrections","invoices.payed","pharmacy_payments.amount as payed_amount")->groupBy("invoices.id","invoices.created","invoices.pharmacy_id","invoices.date_from","invoices.date_to","invoices.count","invoices.amount","invoices.copay","invoices.corrections","invoices.payed","pharmacy_payments.amount")->orderBy('invoices.id','desc')->get();
             $payment_account = DB::table('payment_pharmacy_accounts')->where('pharmacy_id',$pharmacy_id)->first();
             $error = session()->get('error');
             $pharmacy_plan = DB::table('plans')->where('id', $pharmacy->plan_id)->first();
-            $res_view = view('billing.list',['invoices'=>$invoices,'pharmacy'=>$pharmacy,'pharmacy_plan'=>$pharmacy_plan,'payment_account'=>$payment_account,'error'=>$error,'pharmacy_id'=>$pharmacy_id,'title'=>'Billing','br1'=>'Billings','br2'=>'List']);
+            $res_view = view('billing.list',['invoices'=>$invoices,'pharmacy'=>$pharmacy,'pharmacy_plan'=>$pharmacy_plan,'payment_account'=>$payment_account,'error'=>$error,'weekly'=>$weekly,'notice'=>session()->get('billing_notice'),'pharmacy_id'=>$pharmacy_id,'title'=>'Billing','br1'=>'Billings','br2'=>'List']);
             return $this->page(request(), $res_view);
         } else {
             return abort(404, "Not found pharmacy");
@@ -197,6 +203,10 @@ class BillingController extends Controller
         if(!empty($pharmacy)) {
             abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);
             $error='';
+            // While weekly invoices are in use the older invoices are not paid, marked, corrected or removed from here.
+            if (IssueWeekInvoices::enabled() && $request->hasAny(['pay', 'paid', 'corrections-change', 'remove'])) {
+                return redirect("/billing/$pharmacy_id")->with([ 'error' => 'Invoices are now paid from the weekly invoices on this page.' ]);
+            }
             // One payment attempt per invoice at a time, so a double click cannot charge twice.
             $payment_lock = !empty($request->input('pay')) && !empty($request->input('invoice_id')) ? Cache::lock('pay-invoice:'.$pharmacy_id.':'.$request->input('invoice_id'), 120) : null;
             if($payment_lock && !$payment_lock->get()) {

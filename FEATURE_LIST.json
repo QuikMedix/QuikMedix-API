@@ -1423,7 +1423,7 @@
       "area": "payments",
       "title": "A profile phone or e-mail Square refuses does not stop a card from being saved",
       "user_visible_behavior": "Saving a payment method for a pharmacy, or a card for a patient or staff member, no longer fails with INVALID_PHONE_NUMBER when the profile's phone is a placeholder or mistyped: the phone is sent to Square as +1 and ten digits, an impossible number or address is not sent, and when Square still refuses the phone or e-mail alone the customer is made without it.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit tests/Feature/Http/Controllers/SquareCardsTest.php (two new tests: refused phone and e-mail for a pharmacy and a patient, placeholder not sent, other refusals told and not retried, at most two requests; the table of phone and e-mail forms).",
         "On the live site: add a payment method for a pharmacy whose profile phone is not a real number."
@@ -1431,7 +1431,7 @@
       "evidence": [
         "2026-12-14 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run under PHP 8.3 with stand-ins: 37 checks of SquareContact, 9 scenarios through SaveCardOnFile::handle, 8 mutations caught."
       ],
-      "notes": "Status stays failing until the test file has been run and passes. Square's acceptance of the +1 form and its e-mail error code were not verified against Square."
+      "notes": "Status stays failing until the test file has been run and passes. Square's acceptance of the +1 form and its e-mail error code were not verified against Square. Run by the owner on the Mac and merged as PR #78."
     },
     {
       "id": "billing-preview",
@@ -1473,15 +1473,50 @@
       "area": "billing",
       "title": "Billing automation step 3: paying a weekly invoice (balance first, card for the rest) and AutoPay",
       "user_visible_behavior": "A weekly invoice is paid from the pharmacy's prepaid balance first and its saved card at Square for the rest; when the balance covers it, no card is charged. It cannot be charged twice: one payment at a time, a paid invoice is not paid again, a lost answer from Square is asked again with the same key, and a payment Square has not finished blocks any other charge. A refused charge gives the balance back and every attempt is kept. A pharmacy can be put on AutoPay (needs a saved card): with BILLING_AUTOPAY on, the invoice of the week that just ended is paid by itself on Tuesday 10:00 AM New York time, a business day later after a bank holiday, once, and older invoices are never charged by themselves. Until the page exists: php artisan quikmedix:billing-pay and quikmedix:billing-autopay.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing",
         "In Square's sandbox: quikmedix:billing-issue --confirm, quikmedix:billing-pay N, then with --confirm; a declined test card; AutoPay on a Tuesday."
       ],
       "evidence": [
-        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite for every scenario of PayInvoiceTest; 35 mutations, 34 caught, 1 equivalent."
+        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite for every scenario of PayInvoiceTest; 35 mutations, 34 caught, 1 equivalent.",
+        "2026-12-16 merged as PR #81 after the owner's run."
       ],
       "notes": "Status stays failing until the test files have been run and pass. No real or sandbox charge was made by the session."
+    },
+    {
+      "id": "billing-weekly-page",
+      "priority": 77,
+      "area": "billing",
+      "title": "Billing automation step 4: the pharmacy's billing page shows and pays the weekly invoices",
+      "user_visible_behavior": "With BILLING_WEEKLY_INVOICES on, a pharmacy's billing page shows what is outstanding and by when, what is delivered and not invoiced yet, the next invoice date, AutoPay with its on/off switch (on needs the ticked authorization and a saved card), each weekly invoice with its status and a Pay Now button, and the payment history; an invoice opens with every line (date, order linked to its page, service, attempt and outcome, charge), co-pay credits, how it was paid, Download / Print and Report an Issue. The older invoices are not listed or payable there. For the pharmacy's own staff and the managers only. With the switch off the billing page is as before.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing tests/Feature/Auth/WebAccessMatrixTest.php tests/Feature/Http/Controllers/SquareBillingTest.php tests/Feature/Http/Controllers/BillingPaymentTest.php tests/Feature/Http/NoServerErrorsTest.php",
+        "On a test server with the switch on: open /billing/{pharmacy} as the pharmacy and as a manager; Pay Now; AutoPay on and off; open an invoice."
+      ],
+      "evidence": [
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). WeeklyBilling and both views run with stand-ins over SQLite and viewed in headless Chrome with the application's stylesheets; 12 mutations, 11 caught, 1 led to a fix."
+      ],
+      "notes": "Status stays failing until the tests have been run and pass. Laravel's own Blade compiler, router and session have not run this code yet."
+    },
+    {
+      "id": "zadarma-key-kept",
+      "priority": 78,
+      "area": "dashboard",
+      "title": "The dashboard's phone key is asked of Zadarma once and kept; a refusal no longer breaks the page",
+      "user_visible_behavior": "Staff pages (superadmin, admin, logist with the phone on) no longer ask Zadarma for a key on every page view. The key is kept half a day. When Zadarma refuses, for instance for too many requests, the page opens without the phone widget instead of answering with an error, and Zadarma is asked again five minutes later. The test suite never holds real Zadarma, Square or Firebase keys, whatever the local .env contains.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/Support/ZadarmaKeyTest.php tests/Feature/Http/NoServerErrorsTest.php",
+        "Sign in as a superadmin with the phone on, open several pages: the phone widget is there and Zadarma's API log shows one key request, not one per page"
+      ],
+      "evidence": [
+        "app/Support/ZadarmaKey.php",
+        "tests/Feature/Support/ZadarmaKeyTest.php",
+        "phpunit.xml"
+      ],
+      "notes": "Status stays failing until the test files have been run and pass. Found when NoServerErrorsTest failed on a machine whose .env holds the real Zadarma key."
     }
   ]
 }

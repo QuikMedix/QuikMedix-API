@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
-use Zadarma_API\Api as Zadarma_API;
 use Illuminate\Support\Facades\Redis;
 use Exception;
 
@@ -365,9 +364,9 @@ class User extends Authenticatable implements OAuthenticatable
         $zadarma_key = '';
         $zadarma_sip = '';
         if(($this->role == 'superadmin' || $this->role == 'admin' || $this->role == 'logist') && config('services.zadarma.key')) {
-            $api = new Zadarma_API(config('services.zadarma.key'), config('services.zadarma.secret'));
             $zadarma_sip = config('services.zadarma.sip');
-            $zadarma_key = $api->getWebrtcKey($zadarma_sip);
+            // Asked of Zadarma once and kept: asking on every page ran into its rate limit, and its refusal broke the page.
+            $zadarma_key = \App\Support\ZadarmaKey::for($zadarma_sip);
         }
         return json_encode(["zadarma_sip"=>$zadarma_sip,"zadarma_key"=>$zadarma_key]);
     }

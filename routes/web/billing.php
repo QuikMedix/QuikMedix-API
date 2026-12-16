@@ -3,6 +3,7 @@
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\QuickbookController;
+use App\Http\Controllers\WeeklyBillingController;
 use Illuminate\Support\Facades\Route;
 
 // Invoices, payment methods and QuickBooks. Loaded by routes/web.php for signed-in, active accounts.
@@ -14,6 +15,10 @@ Route::get('/billing/{pharmacy_id}/orders/{invoice_id}', [BillingController::cla
 Route::get('/billing/{pharmacy_id}/print/{invoice_id}', [BillingController::class, 'billingPrint']);
 Route::get('/billing/{pharmacy_id}/print_report/{invoice_id}', [BillingController::class, 'billingPrintReport']);
 Route::post('/billing/{pharmacy_id}', [BillingController::class, 'billingHandler']);
+// Weekly invoices (billing by delivery attempt): one invoice with its lines, Pay Now, and the pharmacy's AutoPay switch.
+Route::get('/billing/{pharmacy_id}/weekly/{invoice_id}', [WeeklyBillingController::class, 'show']);
+Route::post('/billing/{pharmacy_id}/weekly/{invoice_id}/pay', [WeeklyBillingController::class, 'pay']);
+Route::post('/billing/{pharmacy_id}/autopay', [WeeklyBillingController::class, 'autopay']);
 Route::get('/billing/{pharmacy_id}/invoice/add', [BillingController::class, 'billingInvoiceAdd']);
 Route::post('/billing/{pharmacy_id}/invoice/add', [BillingController::class, 'billingInvoiceAddHandler']);
 Route::get('/billing/{pharmacy_id}/invoice/{invoice_id}/edit', [BillingController::class, 'billingInvoiceEdit']);
