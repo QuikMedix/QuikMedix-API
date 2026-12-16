@@ -16,10 +16,14 @@ final class SquarePayments
 
     /**
      * Charges a card (a saved card's id or a one-time token) in US dollars.
+     *
+     * @param  string|null  $key  the key Square knows this charge by. Asked again with the same key, Square
+     *                            answers with the payment it already made and charges nothing more; left out,
+     *                            every call is a charge of its own.
      */
-    public function charge(string $source, ?string $customerId, float|int|string $dollars, string $note): SquareCharge
+    public function charge(string $source, ?string $customerId, float|int|string $dollars, string $note, ?string $key = null): SquareCharge
     {
-        $body = new CreatePaymentRequest($source, self::idempotencyKey());
+        $body = new CreatePaymentRequest($source, $key ?? self::idempotencyKey());
         $body->setAmountMoney(self::usd($dollars));
         $body->setAutocomplete(true);
         $body->setCustomerId($customerId);

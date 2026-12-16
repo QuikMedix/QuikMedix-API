@@ -1456,15 +1456,32 @@
       "area": "billing",
       "title": "Billing automation step 2: weekly invoices as fixed records, behind a switch",
       "user_visible_behavior": "With BILLING_WEEKLY_INVOICES on, the invoices of the week that just ended are made on Monday 8:00 AM New York time (the next business day after a bank holiday) as fixed records with a line for each attempt, order billed whole and co-pay credit, once for a pharmacy and a week, and the older Monday job makes none. php artisan quikmedix:billing-issue makes them by hand (--confirm; without it, it only says what it would make). An invoice is never changed after it is made and nothing can be on two invoices. With the switch off, which is the default, nothing changes. Making an invoice charges nothing, sends nothing and changes no balance; the portal does not show these invoices yet.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing",
         "On a test server with the switch on: php artisan quikmedix:billing-issue, then with --confirm, then again."
       ],
       "evidence": [
-        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite using the tests' rows and expected lines; 20 mutations caught."
+        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite using the tests' rows and expected lines; 20 mutations caught.",
+        "2026-12-15 merged as PR #80 after the owner's run."
       ],
       "notes": "Status stays failing until the test files have been run and pass. The switch must stay off on the live server until paying and the portal are built."
+    },
+    {
+      "id": "billing-pay-invoice",
+      "priority": 76,
+      "area": "billing",
+      "title": "Billing automation step 3: paying a weekly invoice (balance first, card for the rest) and AutoPay",
+      "user_visible_behavior": "A weekly invoice is paid from the pharmacy's prepaid balance first and its saved card at Square for the rest; when the balance covers it, no card is charged. It cannot be charged twice: one payment at a time, a paid invoice is not paid again, a lost answer from Square is asked again with the same key, and a payment Square has not finished blocks any other charge. A refused charge gives the balance back and every attempt is kept. A pharmacy can be put on AutoPay (needs a saved card): with BILLING_AUTOPAY on, the invoice of the week that just ended is paid by itself on Tuesday 10:00 AM New York time, a business day later after a bank holiday, once, and older invoices are never charged by themselves. Until the page exists: php artisan quikmedix:billing-pay and quikmedix:billing-autopay.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Unit/Billing tests/Feature/Billing",
+        "In Square's sandbox: quikmedix:billing-issue --confirm, quikmedix:billing-pay N, then with --confirm; a declined test card; AutoPay on a Tuesday."
+      ],
+      "evidence": [
+        "2026-12-15 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Run with stand-ins over SQLite for every scenario of PayInvoiceTest; 35 mutations, 34 caught, 1 equivalent."
+      ],
+      "notes": "Status stays failing until the test files have been run and pass. No real or sandbox charge was made by the session."
     }
   ]
 }
