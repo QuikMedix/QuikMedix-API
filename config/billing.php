@@ -27,4 +27,16 @@ return [
     */
     'restrictions' => (bool) env('BILLING_RESTRICTIONS', false),
 
+    /*
+    | E-mails: the invoice when it is made, the notices about an unpaid one, the receipt, a failed
+    | AutoPay charge, and alerts to the Super Admins when something that runs by itself fails. Off
+    | unless switched on: until then nothing is sent to anyone. They are sent from the billing
+    | address through the server's mail settings (MAIL_*). Alerts go to BILLING_ALERT_EMAIL (several
+    | addresses separated by commas), or without it to the active Super Admin accounts.
+    */
+    'emails' => (bool) env('BILLING_EMAILS', false),
+    'from_address' => env('BILLING_FROM_ADDRESS', 'billing@quikmedix.com'),
+    'from_name' => env('BILLING_FROM_NAME', 'QuikMedix Billing'),
+    'alert_address' => env('BILLING_ALERT_EMAIL'),
+
 ];

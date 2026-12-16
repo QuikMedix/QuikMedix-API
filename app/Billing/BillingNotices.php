@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  * (billing_events holds what was said and when): that it is unpaid, the reminder, that the
  * account is restricted, and that it is restored.
  *
- * Told as a notification in the portal to the pharmacy's own active accounts.
+ * Told as a notification in the portal to the pharmacy's own active accounts, and by e-mail
+ * when the billing e-mails are switched on (BillingMailer).
  */
 final class BillingNotices
 {
@@ -47,6 +48,8 @@ final class BillingNotices
             // It is written down and shown on the billing page either way.
             report($exception);
         }
+        // And by e-mail, when the billing e-mails are switched on.
+        BillingMailer::notice($kind, $invoice, $about);
 
         return true;
     }

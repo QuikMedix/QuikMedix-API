@@ -19,12 +19,13 @@ final class Settings
         'weekly_invoices' => 'Make the weekly invoices by themselves',
         'autopay' => 'Charge the pharmacies on AutoPay by themselves',
         'restrictions' => 'Restrict pharmacies with unpaid invoices, and tell them beforehand',
+        'emails' => 'Send the billing e-mails: invoices, notices, receipts, and alerts to the Super Admins',
     ];
 
     /**
      * Every setting as it is in force.
      *
-     * @return array{weekly_invoices: bool, autopay: bool, restrictions: bool, invoice_time: string, charge_time: string, grace_days: int, holidays: bool}
+     * @return array{weekly_invoices: bool, autopay: bool, restrictions: bool, emails: bool, invoice_time: string, charge_time: string, grace_days: int, holidays: bool}
      */
     public static function all(): array
     {

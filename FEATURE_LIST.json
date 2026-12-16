@@ -1570,6 +1570,22 @@
         "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Settings, written-down payments, overview and pages run with stand-ins over SQLite; 25 rules broken one at a time, 24 caught, 1 led to another check; pages viewed in headless Chrome."
       ],
       "notes": "Status stays failing until the whole suite has been run and passes. Built on billing-restrictions."
+    },
+    {
+      "id": "billing-emails",
+      "priority": 82,
+      "area": "billing",
+      "title": "Billing automation step 8: the billing e-mails",
+      "user_visible_behavior": "With the billing e-mails switched on (BILLING_EMAILS or the Super Admin's Billing page; off until then): a pharmacy gets its weekly invoice by e-mail from billing@quikmedix.com when it is made, the notices about an unpaid invoice (unpaid, reminder, restricted, restored), a receipt when it is paid, and an e-mail when an AutoPay charge fails; the Super Admins get an alert when a scheduled part of billing fails or AutoPay cannot pay an invoice. Each is sent once, and a mail server that is down does not stop billing.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit",
+        "On a test server with mail configured and the e-mails switched on: php artisan quikmedix:billing-issue --confirm, pay one invoice, and read the e-mails that arrive"
+      ],
+      "evidence": [
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Every e-mail's recipients, subject and lines and the once-only rules run with stand-ins over SQLite; 21 rules broken one at a time, 20 caught, 1 led to another check; the e-mail viewed in headless Chrome."
+      ],
+      "notes": "Status stays failing until the whole suite has been run and passes. Built on billing-admin-page. Sending through a real mail server is not verified."
     }
   ]
 }

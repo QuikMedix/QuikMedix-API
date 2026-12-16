@@ -71,7 +71,7 @@ class BillingAdminTest extends TestCase
 
     public function test_nothing_runs_by_itself_until_a_super_admin_switches_it_on_and_only_a_super_admin_can(): void
     {
-        $this->assertSame(['weekly_invoices' => false, 'autopay' => false, 'restrictions' => false, 'invoice_time' => '08:00', 'charge_time' => '10:00', 'grace_days' => 1, 'holidays' => true], Settings::all());
+        $this->assertSame(['weekly_invoices' => false, 'autopay' => false, 'restrictions' => false, 'emails' => false, 'invoice_time' => '08:00', 'charge_time' => '10:00', 'grace_days' => 1, 'holidays' => true], Settings::all());
         $this->assertSame(['Mon 12-14 08:00', 'Tue 12-15 10:00', 'Thu 12-17 10:00'], $this->schedule());
 
         $good = ['weekly_invoices' => '1', 'restrictions' => '1', 'invoice_time' => '07:30', 'charge_time' => '09:00', 'grace_days' => '2', 'holidays' => '1'];
@@ -88,7 +88,7 @@ class BillingAdminTest extends TestCase
 
         $this->as(10)->post('/billing-admin/settings', $good)->assertRedirect('/billing-admin')->assertSessionHas('billing_notice', 'The billing settings are saved.');
 
-        $this->assertSame(['weekly_invoices' => true, 'autopay' => false, 'restrictions' => true, 'invoice_time' => '07:30', 'charge_time' => '09:00', 'grace_days' => 2, 'holidays' => true], Settings::all());
+        $this->assertSame(['weekly_invoices' => true, 'autopay' => false, 'restrictions' => true, 'emails' => false, 'invoice_time' => '07:30', 'charge_time' => '09:00', 'grace_days' => 2, 'holidays' => true], Settings::all());
         $this->assertSame([true, true, 10], [IssueWeekInvoices::automatic(), Restrictions::running(), (int) DB::table('billing_settings')->where('key', 'grace_days')->value('updated_by')]);
         // Two days of grace: due Tuesday nine, restricted from Friday nine.
         $this->assertSame(['Mon 12-14 07:30', 'Tue 12-15 09:00', 'Fri 12-18 09:00'], $this->schedule());
@@ -102,8 +102,8 @@ class BillingAdminTest extends TestCase
         config(['billing.autopay' => true, 'billing.weekly_invoices' => false]);
         $this->assertSame([false, true], [Settings::on('autopay'), Settings::on('weekly_invoices')]);
         $this->as(10)->post('/billing-admin/settings', ['autopay' => '1', 'invoice_time' => '08:00', 'charge_time' => '10:00', 'grace_days' => '0'])->assertSessionHas('billing_notice');
-        $this->assertSame(['weekly_invoices' => false, 'autopay' => true, 'restrictions' => false, 'invoice_time' => '08:00', 'charge_time' => '10:00', 'grace_days' => 0, 'holidays' => false], Settings::all());
-        $this->assertSame(7, DB::table('billing_settings')->count());
+        $this->assertSame(['weekly_invoices' => false, 'autopay' => true, 'restrictions' => false, 'emails' => false, 'invoice_time' => '08:00', 'charge_time' => '10:00', 'grace_days' => 0, 'holidays' => false], Settings::all());
+        $this->assertSame(8, DB::table('billing_settings')->count());
         // No grace: restricted the day after it is due.
         $this->assertSame(['Mon 12-14 08:00', 'Tue 12-15 10:00', 'Wed 12-16 10:00'], $this->schedule());
     }

@@ -3,6 +3,7 @@
 namespace App\Console\Tasks;
 
 use App\Billing\BillingCalendar;
+use App\Billing\BillingMailer;
 use App\Billing\BillingNotices;
 use App\Billing\Restrictions;
 use App\Billing\Settings;
@@ -67,6 +68,7 @@ class WatchUnpaidInvoices
             }
         } catch (\Throwable $exception) {
             report($exception);
+            BillingMailer::alert('Telling pharmacies about unpaid invoices failed', $exception->getMessage());
         }
     }
 }

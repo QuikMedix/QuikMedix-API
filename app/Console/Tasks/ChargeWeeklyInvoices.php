@@ -4,6 +4,7 @@ namespace App\Console\Tasks;
 
 use App\Billing\AutoPay;
 use App\Billing\BillingCalendar;
+use App\Billing\BillingMailer;
 use App\Billing\PayInvoice;
 use App\Billing\Settings;
 use DateTimeImmutable;
@@ -44,11 +45,15 @@ class ChargeWeeklyInvoices
             }
             foreach (DB::table('billing_invoices')->where('week_from', $week['from']->format('Y-m-d'))->where('status', 'open')->orderBy('id')->get() as $invoice) {
                 if (AutoPay::isOn((int) $invoice->pharmacy_id) && ! DB::table('billing_payments')->where('billing_invoice_id', $invoice->id)->where('kind', 'autopay')->exists()) {
-                    PayInvoice::handle((int) $invoice->id, 'autopay');
+                    $result = PayInvoice::handle((int) $invoice->id, 'autopay');
+                    if (in_array($result['outcome'], [PayInvoice::FAILED, PayInvoice::NO_CARD, PayInvoice::UNKNOWN], true)) {
+                        BillingMailer::alert('AutoPay could not pay invoice #'.$invoice->id.' of pharmacy #'.$invoice->pharmacy_id, $result['message']);
+                    }
                 }
             }
         } catch (\Throwable $exception) {
             report($exception);
+            BillingMailer::alert('Charging the weekly invoices failed', $exception->getMessage());
         }
     }
 }

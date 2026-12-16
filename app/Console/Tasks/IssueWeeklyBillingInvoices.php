@@ -3,6 +3,7 @@
 namespace App\Console\Tasks;
 
 use App\Billing\BillingCalendar;
+use App\Billing\BillingMailer;
 use App\Billing\IssueWeekInvoices;
 use App\Billing\Settings;
 use DateTimeImmutable;
@@ -32,6 +33,7 @@ class IssueWeeklyBillingInvoices
             }
         } catch (\Throwable $exception) {
             report($exception);
+            BillingMailer::alert('Making the weekly invoices failed', $exception->getMessage());
         }
     }
 }

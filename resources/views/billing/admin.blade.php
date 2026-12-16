@@ -13,7 +13,7 @@
     $schedule = $overview['schedule'];
     $preview = $overview['preview'];
     $said = ['unpaid' => 'Told that it is unpaid', 'reminder' => 'Reminded', 'restricted' => 'Restricted', 'restored' => 'Restored', 'override' => 'Restriction lifted', 'override_ended' => 'Override ended',
-        'recorded_payment' => 'Payment written down'];
+        'recorded_payment' => 'Payment written down', 'email_invoice' => 'Invoice e-mailed', 'email_receipt' => 'Receipt e-mailed'];
 @endphp
 <div class="row mb-3">
     <div class="col-12">

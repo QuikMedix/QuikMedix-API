@@ -38,7 +38,7 @@ final class RecordPayment
             return 'This invoice is being paid at this moment. Look again in a minute.';
         }
         try {
-            return DB::transaction(function () use ($invoiceId, $method, $reference, $by): ?string {
+            $refused = DB::transaction(function () use ($invoiceId, $method, $reference, $by): ?string {
                 $invoice = DB::table('billing_invoices')->where('id', $invoiceId)->first();
                 if ($invoice === null) {
                     return 'There is no such invoice.';
@@ -59,6 +59,11 @@ final class RecordPayment
 
                 return null;
             });
+            if ($refused === null) {
+                BillingMailer::receipt($invoiceId);
+            }
+
+            return $refused;
         } finally {
             $lock->release();
         }

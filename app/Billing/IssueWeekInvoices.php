@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Schema;
  *   rather than being billed at nothing for good.
  * - What an earlier weekly invoice already holds is left out, as in the preview.
  *
- * Making an invoice charges nothing, sends nothing and does not touch the pharmacy's balance.
+ * Making an invoice charges nothing and does not touch the pharmacy's balance. The invoice is
+ * e-mailed to the pharmacy when the billing e-mails are switched on, and not otherwise.
  * Apart from the prices filled in as above, it changes no order.
  */
 final class IssueWeekInvoices
@@ -61,7 +62,15 @@ final class IssueWeekInvoices
 
         self::priceWhatHasNoPrice($from, $to, $pharmacyId);
 
-        return array_map(fn (array $draft): array => self::write($draft, $from, $to, $by), BillingPreview::forWeek($from, $to, $pharmacyId));
+        $results = array_map(fn (array $draft): array => self::write($draft, $from, $to, $by), BillingPreview::forWeek($from, $to, $pharmacyId));
+        // Each invoice made now is e-mailed to its pharmacy, when the billing e-mails are switched on.
+        foreach ($results as $result) {
+            if ($result['outcome'] === self::MADE) {
+                BillingMailer::invoice((int) $result['invoice_id']);
+            }
+        }
+
+        return $results;
     }
 
     /**

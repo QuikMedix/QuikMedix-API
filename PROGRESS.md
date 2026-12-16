@@ -1439,3 +1439,17 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - To know: changing the times or the days of grace moves the due dates of invoices that are still unpaid.
 - Commit status: commit on `feature/billing-admin`. Not pushed by the session.
 - Next action: owner to run the suite. Then e-mails.
+
+## Session log — 2026-12-16: billing automation, step 8 — the billing e-mails
+
+- Built on top of step 7 (branch `feature/billing-emails`, from `feature/billing-admin`), all of it off unless the "emails" switch is on (`BILLING_EMAILS`, or the Super Admin's Billing page):
+  - `App\Billing\BillingMailer` and `App\Mail\BillingMail` (view `emails/billing`), from `billing@quikmedix.com` (`BILLING_FROM_ADDRESS`, `BILLING_FROM_NAME`): the invoice when it is made (charges, co-pay credit, total, the day to pay, AutoPay and the restriction date when those run); the notices about an unpaid invoice in the portal's words (unpaid, reminder, restricted, restored); the receipt when an invoice is paid (by card and balance, or written down by a Super Admin), also when the hourly task finds a pending payment finished; a failed AutoPay charge; and an alert to the Super Admins when a scheduled part fails or AutoPay cannot pay an invoice.
+  - Where they go: the pharmacy's own address, or without a usable one its active staff accounts; alerts to `BILLING_ALERT_EMAIL` (several, separated by commas), or without it the active Super Admin accounts.
+  - The invoice and the receipt are sent once for an invoice (`billing_events`: `email_invoice`, `email_receipt`); the notices once through `BillingNotices::say()`. A mail server that is down stops nothing: the failure is reported and billing goes on.
+  - A charge by hand that fails is said on the screen and not e-mailed.
+- NOT run in the session: PHPUnit, Pint, Larastan. To run before merging: `php vendor/bin/phpunit` (everything).
+- Run instead, with stand-ins for Laravel and for the mailer over SQLite: every e-mail's recipients, subject and lines, the once-only rules, a pending payment finished later, a pharmacy nobody can be written to, the mail server down, the alert when a task fails; the e-mail's page looked at in headless Chrome at 700 and 390 wide. 21 rules broken one at a time: 20 caught, and the one that got through led to one more check.
+- Not verified: sending through a real mail server (the VPS's `MAIL_*` settings are not known to the session, and `billing@quikmedix.com` has to be an address that server may send from); the Mailable under Laravel (the new test renders it); how the e-mail looks in mail programs.
+- Not built, by the owner's decision: corrections for a delivery priced after its week's invoice was made.
+- Commit status: commit on `feature/billing-emails`. Not pushed by the session.
+- Next action: owner to run the suite for each of the three branches in order, merge, deploy, `php artisan migrate --force`; then a week in Square's sandbox with the switches on.
