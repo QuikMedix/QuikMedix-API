@@ -1453,3 +1453,4 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Not built, by the owner's decision: corrections for a delivery priced after its week's invoice was made.
 - Commit status: commit on `feature/billing-emails`. Not pushed by the session.
 - Next action: owner to run the suite for each of the three branches in order, merge, deploy, `php artisan migrate --force`; then a week in Square's sandbox with the switches on.
+- Owner's run on the Mac, 2026-12-16 (PHP 8.5, the whole suite on `feature/billing-emails`, steps 6 to 8 together): 1197 tests, 10209 assertions, 3 failures, all three the same mistake in the new tests: an admin account was expected to be refused (403) on the Super Admin's routes, and was sent to the second sign-in step first (302), as admin accounts are without it in the session. The tests' sign-in helper now carries that step. Nothing else failed.

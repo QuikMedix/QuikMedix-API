@@ -44,7 +44,8 @@ class BillingAdminTest extends TestCase
 
     private function as(int $user): static
     {
-        return $this->actingAs(User::findOrFail($user));
+        // Past the second sign-in step, which admin accounts are otherwise sent to first.
+        return $this->actingAs(User::findOrFail($user))->withSession(['user_2fa' => $user]);
     }
 
     private function page(string $path = '/billing-admin'): string
