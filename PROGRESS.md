@@ -1372,3 +1372,17 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Commit status: commit on `feature/billing-page`. Not pushed by the session.
 - Next action: owner to run the tests, merge, deploy; on a test server with `BILLING_WEEKLY_INVOICES=true` open a pharmacy's billing page. Then: the older invoice system removed and the switch gone; restrictions with the countdown; the Super Admin billing page and settings; e-mails.
 
+## Session log — 2026-12-16: the dashboard asked Zadarma for the phone key on every page
+
+- Goal: the owner's test run of step 4 on the Mac failed three times in `NoServerErrorsTest`, on many pages that have nothing to do with billing, each with "You exceeded the rate limit by User Limits" raised inside `layouts/master.blade.php`. Find the cause and fix it.
+- Cause: the layout calls `User::zadarma_key()` for superadmin, admin and logist with `call_ready`, and that asked Zadarma's API for a WebRTC key on every page view. Zadarma limits how often it may be asked and its refusal was not caught, so the page answered 500. On the Mac the tests read the real `ZADARMA_KEY` from `.env` and opened a few hundred pages. The same can happen to staff on the live dashboard on a busy day.
+- Done:
+  - `app/Support/ZadarmaKey.php`: the key is asked for once and kept half a day (Zadarma's keys last three days), per account and line. When Zadarma refuses or gives none, the page opens without the phone, the error is reported, and Zadarma is not asked again for five minutes.
+  - `app/Models/User.php`: `zadarma_key()` uses it; the JSON the layout prints keeps its shape (`zadarma_key.key`, `zadarma_sip`).
+  - `phpunit.xml`: `ZADARMA_KEY`, `ZADARMA_SECRET`, `ZADARMA_SIP`, `SQUARE_ACCESS_TOKEN` and `FCM_CREDENTIALS` are emptied for the suite, as the Twilio settings already were, so a test can never reach those services whatever the local `.env` holds.
+  - `tests/Feature/Support/ZadarmaKeyTest.php`: 4 tests.
+- NOT run in the session: PHPUnit (PHP 8.3 and no `vendor/` there). To run before merging: `php vendor/bin/phpunit tests/Feature/Support/ZadarmaKeyTest.php tests/Feature/Http/NoServerErrorsTest.php` and the step 4 list.
+- Run instead: `ZadarmaKey` itself against a stand-in cache and clock (kept, per line, renewed after half a day, refused once then left alone five minutes, asked again after). 6 rules broken one at a time, 6 caught.
+- Not verified: that the message in the failed run came from Zadarma (it is the only outside call the layout makes on the server, and the text is not in this repository); the phone widget in a browser with a kept key; `OrderController::callRecordings`, which still asks Zadarma per call but already catches its errors.
+- Commit status: second commit on `feature/billing-page`. Not pushed by the session.
+- Next action: owner to run the tests again; they should pass on the Mac without touching `.env`.

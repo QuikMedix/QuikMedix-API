@@ -33,5 +33,11 @@
         <env name="TWILIO_AUTH_TOKEN" value="" force="true"/>
         <env name="TWILIO_FROM_PHONE" value="" force="true"/>
         <env name="TWILIO_ACCOUNT_SID" value="" force="true"/>
+        <!-- Nor real keys of the other outside services: a page or a payment in a test must never reach Zadarma, Square or Firebase. -->
+        <env name="ZADARMA_KEY" value="" force="true"/>
+        <env name="ZADARMA_SECRET" value="" force="true"/>
+        <env name="ZADARMA_SIP" value="" force="true"/>
+        <env name="SQUARE_ACCESS_TOKEN" value="" force="true"/>
+        <env name="FCM_CREDENTIALS" value="" force="true"/>
     </php>
 </phpunit>
