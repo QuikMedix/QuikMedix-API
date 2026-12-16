@@ -12,9 +12,8 @@ use Illuminate\Support\Facades\Schema;
  * anything is turned on. It only reads: no invoice is made, no balance is touched, nothing is charged.
  *
  * What is billed is what happened inside the week: each attempt at the door on the day it ended,
- * whenever its order was created. What an invoice made the old way already holds (an order that
- * finished inside that invoice's dates and was not taken off it, or an order marked as paid) is
- * shown apart as already billed.
+ * whenever its order was created. What a weekly invoice already holds is shown apart as already
+ * billed. Weekly invoices are the only invoices: nothing else is read to decide what was billed.
  */
 final class BillingPreview
 {
@@ -37,7 +36,7 @@ final class BillingPreview
             ->when($pharmacyId !== null, fn ($query) => $query->where('orders.pharmacy_id', $pharmacyId))
             ->orderBy('order_attempts.created_at')->orderBy('order_attempts.id')
             ->select(['order_attempts.id as attempt_id', 'order_attempts.order_id', 'order_attempts.number', 'order_attempts.outcome', 'order_attempts.created_at as attempted_at', 'order_attempts.charge',
-                'orders.pharmacy_id', 'orders.statuse_id', 'orders.finish', 'orders.invoice_payed', 'delivery_times.name as service'])) : [];
+                'orders.pharmacy_id', 'orders.statuse_id', 'orders.finish', 'delivery_times.name as service'])) : [];
 
         // Orders from before attempts were written down have none: they are billed whole, on the day they finished.
         $orders = $rows(DB::table('orders')
@@ -47,7 +46,7 @@ final class BillingPreview
             ->when(Schema::hasTable('order_attempts'), fn ($query) => $query->whereNotExists(fn ($none) => $none->select(DB::raw(1))->from('order_attempts')->whereColumn('order_attempts.order_id', 'orders.id')))
             ->when($pharmacyId !== null, fn ($query) => $query->where('orders.pharmacy_id', $pharmacyId))
             ->orderBy('orders.finish')->orderBy('orders.id')
-            ->select(['orders.id as order_id', 'orders.pharmacy_id', 'orders.statuse_id', 'orders.finish', 'orders.tariff', 'orders.invoice_payed', 'delivery_times.name as service']));
+            ->select(['orders.id as order_id', 'orders.pharmacy_id', 'orders.statuse_id', 'orders.finish', 'orders.tariff', 'delivery_times.name as service']));
 
         $copays = $rows(DB::table('orders')
             ->whereIn('statuse_id', self::BILLED_STATUSES)
@@ -57,17 +56,15 @@ final class BillingPreview
             ->where('tariff', '>', 0)
             ->when($pharmacyId !== null, fn ($query) => $query->where('pharmacy_id', $pharmacyId))
             ->orderBy('finish')->orderBy('id')
-            ->select(['id as order_id', 'pharmacy_id', 'statuse_id', 'finish', 'copay', 'invoice_payed']));
+            ->select(['id as order_id', 'pharmacy_id', 'statuse_id', 'finish', 'copay']));
 
         $pharmacyIds = array_values(array_unique(array_map('intval', array_merge(array_column($attempts, 'pharmacy_id'), array_column($orders, 'pharmacy_id'), array_column($copays, 'pharmacy_id')))));
         if ($pharmacyIds === []) {
             return [];
         }
-        $invoices = $rows(DB::table('invoices')->whereIn('pharmacy_id', $pharmacyIds)->orderBy('id')->select(['id', 'pharmacy_id', 'date_from', 'date_to', 'payed']));
-        $exclusions = $invoices === [] ? [] : $rows(DB::table('invoice_exclusion')->whereIn('invoice_id', array_column($invoices, 'id'))->select(['invoice_id', 'order_id']));
         $pharmacies = $rows(DB::table('pharmacys')->whereIn('id', $pharmacyIds)->select(['id', 'name', 'copay_bill', 'balance']));
 
-        return self::assemble($pharmacies, $attempts, $orders, $copays, $invoices, $exclusions, self::issued($attempts, $orders, $copays));
+        return self::assemble($pharmacies, $attempts, $orders, $copays, self::issued($attempts, $orders, $copays));
     }
 
     /**
@@ -102,55 +99,30 @@ final class BillingPreview
      * Puts the rows read for a week together into one draft for each pharmacy.
      *
      * @param  list<array<string, mixed>>  $pharmacies  id, name, copay_bill, balance
-     * @param  list<array<string, mixed>>  $attempts  attempt_id, order_id, number, outcome, attempted_at, charge, pharmacy_id, statuse_id, finish, invoice_payed, service
-     * @param  list<array<string, mixed>>  $orders  order_id, pharmacy_id, statuse_id, finish, tariff, invoice_payed, service: orders that have no attempts
-     * @param  list<array<string, mixed>>  $copays  order_id, pharmacy_id, statuse_id, finish, copay, invoice_payed
-     * @param  list<array<string, mixed>>  $invoices  id, pharmacy_id, date_from, date_to, payed: the invoices made the old way
-     * @param  list<array<string, mixed>>  $exclusions  invoice_id, order_id: orders taken off an invoice
+     * @param  list<array<string, mixed>>  $attempts  attempt_id, order_id, number, outcome, attempted_at, charge, pharmacy_id, statuse_id, finish, service
+     * @param  list<array<string, mixed>>  $orders  order_id, pharmacy_id, statuse_id, finish, tariff, service: orders that have no attempts
+     * @param  list<array<string, mixed>>  $copays  order_id, pharmacy_id, statuse_id, finish, copay
      * @param  array<string, int>  $issued  what is on a weekly invoice already: billed key ("attempt:12", "order:7", "copay:7") => its invoice
      * @return list<array<string, mixed>>
      */
-    public static function assemble(array $pharmacies, array $attempts, array $orders, array $copays, array $invoices, array $exclusions, array $issued = []): array
+    public static function assemble(array $pharmacies, array $attempts, array $orders, array $copays, array $issued = []): array
     {
-        $excluded = [];
-        foreach ($exclusions as $exclusion) {
-            $excluded[(int) $exclusion['invoice_id']][(int) $exclusion['order_id']] = true;
-        }
-        $covered = function (array $order, string $key) use ($invoices, $excluded, $issued): ?string {
-            if (isset($issued[$key])) {
-                return 'on weekly invoice #'.$issued[$key];
-            }
-            if ((string) ($order['invoice_payed'] ?? '0') === '1') {
-                return 'paid on an earlier invoice';
-            }
-            $day = substr((string) ($order['finish'] ?? ''), 0, 10);
-            if ($day === '' || ! in_array((int) $order['statuse_id'], self::BILLED_STATUSES, true)) {
-                return null;
-            }
-            foreach ($invoices as $invoice) {
-                if ((int) $invoice['pharmacy_id'] === (int) $order['pharmacy_id'] && substr((string) $invoice['date_from'], 0, 10) <= $day && $day <= substr((string) $invoice['date_to'], 0, 10)
-                    && ! isset($excluded[(int) $invoice['id']][(int) $order['order_id']])) {
-                    return 'on invoice #'.$invoice['id'].((string) $invoice['payed'] === '1' ? ' (paid)' : ' (not paid yet)');
-                }
-            }
-
-            return null;
-        };
+        $covered = fn (string $key): ?string => isset($issued[$key]) ? 'on weekly invoice #'.$issued[$key] : null;
 
         $charges = $credits = [];
         foreach ($attempts as $attempt) {
             $key = 'attempt:'.($attempt['attempt_id'] ?? '');
             $charges[(int) $attempt['pharmacy_id']][] = ['order_id' => (int) $attempt['order_id'], 'kind' => 'attempt', 'number' => (int) $attempt['number'], 'outcome' => (string) $attempt['outcome'],
-                'at' => (string) $attempt['attempted_at'], 'service' => (string) ($attempt['service'] ?? ''), 'charge' => $attempt['charge'] === null ? null : (float) $attempt['charge'], 'covered' => $covered($attempt, $key),
+                'at' => (string) $attempt['attempted_at'], 'service' => (string) ($attempt['service'] ?? ''), 'charge' => $attempt['charge'] === null ? null : (float) $attempt['charge'], 'covered' => $covered($key),
                 'attempt_id' => isset($attempt['attempt_id']) ? (int) $attempt['attempt_id'] : null, 'key' => $key];
         }
         foreach ($orders as $order) {
             $charges[(int) $order['pharmacy_id']][] = ['order_id' => (int) $order['order_id'], 'kind' => 'order', 'number' => null, 'outcome' => null,
-                'at' => (string) $order['finish'], 'service' => (string) ($order['service'] ?? ''), 'charge' => empty($order['tariff']) ? null : (float) $order['tariff'], 'covered' => $covered($order, 'order:'.$order['order_id']),
+                'at' => (string) $order['finish'], 'service' => (string) ($order['service'] ?? ''), 'charge' => empty($order['tariff']) ? null : (float) $order['tariff'], 'covered' => $covered('order:'.$order['order_id']),
                 'attempt_id' => null, 'key' => 'order:'.$order['order_id']];
         }
         foreach ($copays as $copay) {
-            $credits[(int) $copay['pharmacy_id']][] = ['order_id' => (int) $copay['order_id'], 'amount' => (float) $copay['copay'], 'at' => (string) $copay['finish'], 'covered' => $covered($copay, 'copay:'.$copay['order_id']),
+            $credits[(int) $copay['pharmacy_id']][] = ['order_id' => (int) $copay['order_id'], 'amount' => (float) $copay['copay'], 'at' => (string) $copay['finish'], 'covered' => $covered('copay:'.$copay['order_id']),
                 'key' => 'copay:'.$copay['order_id']];
         }
 

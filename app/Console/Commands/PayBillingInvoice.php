@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Billing\AutoPay;
-use App\Billing\IssueWeekInvoices;
 use App\Billing\PayInvoice;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -24,11 +23,6 @@ class PayBillingInvoice extends Command
     public function handle(): int
     {
         $id = (string) $this->argument('invoice');
-        if (! IssueWeekInvoices::enabled()) {
-            $this->error('Weekly invoices are switched off on this server (BILLING_WEEKLY_INVOICES). Nothing was charged.');
-
-            return self::FAILURE;
-        }
         $invoice = ctype_digit($id) ? DB::table('billing_invoices')->where('id', (int) $id)->first() : null;
         if ($invoice === null) {
             $this->error('There is no weekly invoice #'.$id.'.');

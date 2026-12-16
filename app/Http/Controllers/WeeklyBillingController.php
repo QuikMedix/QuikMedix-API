@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Billing\AutoPay;
-use App\Billing\IssueWeekInvoices;
 use App\Billing\PayInvoice;
 use App\Billing\WeeklyBilling;
 use App\Http\Controllers\Concerns\RendersPages;
@@ -71,13 +70,12 @@ class WeeklyBillingController extends Controller
         return redirect('/billing/'.$pharmacy->id)->with($refused === null ? ['billing_notice' => 'AutoPay is on. Each weekly invoice is paid by itself: prepaid balance first, the saved card for the rest.'] : ['error' => $refused]);
     }
 
-    /** The pharmacy of the page, for someone who may open its billing page, while weekly invoices are in use. */
+    /** The pharmacy of the page, for someone who may open its billing page. */
     private function pharmacy(int|string $pharmacyId): object
     {
         $pharmacy = DB::table('pharmacys')->where('id', $pharmacyId)->first();
         abort_if(empty($pharmacy), 404, 'Not found pharmacy');
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacyId), 403, AccessMessages::NO_PERMISSION);
-        abort_unless(IssueWeekInvoices::enabled(), 404, 'Weekly invoices are not in use.');
 
         return $pharmacy;
     }

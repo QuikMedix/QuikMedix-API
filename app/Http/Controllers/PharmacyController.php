@@ -197,23 +197,6 @@ class PharmacyController extends Controller
                     }
                 }
             }
-            if($pharmacy->copay_bill!=$copay_bill) {
-                $invoices = DB::table('invoices')->where('pharmacy_id',$pharmacy_id)->where("payed","0")->get();
-                $sum_amount = 0;
-                foreach($invoices as $invoice) {
-                    if($copay_bill=="1"){
-                        if((($invoice->amount+$invoice->corrections)-$invoice->copay)<0){
-                            $sum_amount = $sum_amount+0;
-                        } else {
-                            $sum_amount = $sum_amount+(($invoice->amount+$invoice->corrections)-$invoice->copay);
-                        }
-                    } else {
-                        $sum_amount = $sum_amount+($invoice->amount+$invoice->corrections);
-                    }
-                }
-                $balance = floatval($sum_amount)*-1;
-                Pharmacy::query()->where("id",$pharmacy_id)->update(['balance'=>$balance]);
-            }
             if(!empty($request->input('npi'))){
                 $npi = $request->input('npi');
             } else {

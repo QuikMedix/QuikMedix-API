@@ -43,11 +43,6 @@ class IssueBilling extends Command
             return self::FAILURE;
         }
         $pharmacy = $pharmacy === null ? null : (int) $pharmacy;
-        if (! IssueWeekInvoices::enabled()) {
-            $this->error('Weekly invoices are switched off on this server (BILLING_WEEKLY_INVOICES), so the older weekly job is the one that bills. Nothing was made. "php artisan quikmedix:billing-preview" shows what they would be.');
-
-            return self::FAILURE;
-        }
         $week = $day === null ? BillingCalendar::lastClosedWeek($now) : BillingCalendar::weekOf($day);
         $this->line('Weekly invoices for '.$week['from']->format('l, F j').' to '.$week['to']->format('l, F j, Y').' (New York time).');
         if ($week['to'] >= $now) {
@@ -57,14 +52,18 @@ class IssueBilling extends Command
         }
 
         if (! $this->option('confirm')) {
-            $would = 0;
+            $would = $waiting = 0;
             foreach (BillingPreview::forWeek($week['from'], $week['to'], $pharmacy) as $draft) {
+                $waiting += count($draft['unpriced']);
                 $priced = count($draft['lines']) - count($draft['unpriced']);
                 $would += $priced > 0 ? 1 : 0;
                 $this->line('  '.self::named($draft['pharmacy']).': '.($priced > 0 ? 'would be invoiced '.self::counted($priced, 'line').', '.self::money($draft['total']) : 'nothing to bill').self::unbilled(count($draft['unpriced'])).'.');
             }
             $this->newLine();
             $this->line($would === 0 ? 'Nothing to invoice.' : 'Nothing was written. Run it again with --confirm to make '.($would === 1 ? 'this invoice' : 'these invoices').'; one that is there already is not made again.');
+            if ($waiting > 0) {
+                $this->line('With --confirm, what has no price is priced first when it can be now, so an invoice may then hold more than is shown here.');
+            }
 
             return self::SUCCESS;
         }

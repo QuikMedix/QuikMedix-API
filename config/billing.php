@@ -3,10 +3,10 @@
 return [
 
     /*
-    | Weekly invoices made the new way: by the date of each delivery attempt, as fixed records with
-    | their own lines (billing_invoices). Off unless switched on. While it is on, the older weekly
-    | job that bills whole orders by their finish date makes no invoices, so that nothing is billed
-    | by both.
+    | Whether the schedule makes the weekly invoices by itself: on Monday 8:00 AM New York time (the
+    | next business day after a bank holiday), for the week that just ended, by the date of each
+    | delivery attempt. Off unless switched on. Until then nothing is invoiced by itself, and
+    | "php artisan quikmedix:billing-issue" makes a week's invoices by hand.
     */
     'weekly_invoices' => (bool) env('BILLING_WEEKLY_INVOICES', false),
 

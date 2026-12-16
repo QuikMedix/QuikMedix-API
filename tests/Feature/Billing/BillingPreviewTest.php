@@ -52,7 +52,6 @@ class BillingPreviewTest extends TestCase
             '  Invoice total: $44.21',
             '  Prepaid balance used first: -$10.00',
             '  To pay: $34.21',
-            '  Left out, already billed: 2 lines, $16.00.',
             '  Not priced yet (counted as $0.00): order #8 2nd attempt (delivered), order #13.',
             'Zeta Drugs (#2)',
             '  1 line on 1 order: $9.00',
@@ -74,7 +73,7 @@ class BillingPreviewTest extends TestCase
         $this->assertSame($before, $this->billingRowsAsTheyAre());
     }
 
-    public function test_details_list_every_line_with_its_date_and_what_was_left_out_and_why(): void
+    public function test_details_list_every_line_with_its_date_and_nothing_is_left_out_for_the_invoices_there_used_to_be(): void
     {
         [$code, $printed] = $this->preview(['--details' => true, '--pharmacy' => '1']);
 
@@ -88,19 +87,18 @@ class BillingPreviewTest extends TestCase
             '    2026-12-10  order #12 1st attempt (customer unavailable)  Next day  $8.00',
             '    2026-12-13  order #6 1st attempt (delivered)  Next day  $8.00',
             '    2026-12-09  order #5  co-pay collected  -$12.29',
-            '    left out: 2026-12-11  order #10 1st attempt (delivered)  Next day  $8.00  paid on an earlier invoice',
-            '    left out: 2026-12-12  order #11 1st attempt (delivered)  Next day  $8.00  on invoice #3 (not paid yet)',
         ];
         $at = -1;
         foreach ($lines as $line) {
             $found = strpos($printed, $line."\n");
             $this->assertNotFalse($found, $line."\n\n".$printed);
-            // In the order things happened, then the co-pays, then what was left out.
+            // In the order things happened, then the co-pays.
             $this->assertGreaterThan($at, $found, $line);
             $at = $found;
         }
         $this->assertStringNotContainsString('Zeta Drugs', $printed);
-        foreach (['order #11  co-pay', 'order #13  co-pay', 'order #6  co-pay', 'order #14'] as $absent) {
+        // Nothing is left out for the invoices there used to be (invoice #3 over the week, order #9 marked as paid).
+        foreach (['order #13  co-pay', 'order #6  co-pay', 'order #14', 'left out', 'Left out', 'invoice #3', 'earlier invoice'] as $absent) {
             $this->assertStringNotContainsString($absent, $printed);
         }
         $this->assertStringContainsString("1 pharmacy: invoices $44.21, to pay after prepaid balances $34.21.\n", $printed);

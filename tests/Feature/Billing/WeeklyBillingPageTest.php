@@ -17,7 +17,7 @@ use Tests\TestCase;
 /**
  * The weekly invoices on a pharmacy's billing page: what is owed and when, each invoice with its
  * lines, Pay Now, and the AutoPay switch; for the pharmacy's own staff and the managers only.
- * While they are in use the older invoices are neither shown nor paid from the page.
+ * They are the only invoices: the pages and actions of the invoices there used to be are gone.
  */
 class WeeklyBillingPageTest extends TestCase
 {
@@ -35,7 +35,6 @@ class WeeklyBillingPageTest extends TestCase
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
         Redis::spy();
         $this->billingWeekRows();
-        $this->row('plans', ['id' => 1, 'name' => 'Standard']);
         $this->row('offices', ['id' => 1]);
         foreach ([10 => ['superadmin', 0], 11 => ['medic', 1], 12 => ['medic', 2]] as $id => [$role, $pharmacy]) {
             $this->row('users', ['id' => $id, 'name' => ucfirst($role), 'email' => "$role$id@example.test", 'role' => $role, 'pharmacy_id' => $pharmacy, 'isactive' => 1, 'isblocked' => 0, 'location' => '40.7,-74.0']);
@@ -45,6 +44,8 @@ class WeeklyBillingPageTest extends TestCase
         $week = BillingCalendar::lastClosedWeek(now());
         // Corner Pharmacy: $44.21, with $10.00 of prepaid balance and a card. Zeta Drugs: $9.00, no balance, no card.
         IssueWeekInvoices::handle($week['from'], $week['to']);
+        // The plan the page names. It is added after the invoices are made, so that what has no price in the week stays without one.
+        $this->row('plans', ['id' => 1, 'name' => 'Standard']);
         $this->corner = (int) DB::table('billing_invoices')->where('pharmacy_id', 1)->value('id');
         $this->zeta = (int) DB::table('billing_invoices')->where('pharmacy_id', 2)->value('id');
         $this->fakeSquare();
@@ -61,7 +62,7 @@ class WeeklyBillingPageTest extends TestCase
         return (string) $this->as($user)->get($path.'?ajax=1')->assertOk()->json('content');
     }
 
-    public function test_the_billing_page_shows_the_weekly_invoices_and_not_the_older_ones(): void
+    public function test_the_billing_page_shows_the_weekly_invoices_and_nothing_of_the_invoices_there_used_to_be(): void
     {
         DB::table('pharmacys')->where('id', 1)->update(['balance' => 0]);
 
@@ -71,11 +72,13 @@ class WeeklyBillingPageTest extends TestCase
             'Weekly invoices', 'id="weekly-outstanding">$44.21<', 'to pay by Tue, Dec 15, 10:00 AM', 'id="weekly-unbilled">$8.00<', 'id="weekly-next-invoice">Mon, Dec 21<',
             'Dec 7 – Dec 13, 2026', 'Waiting for payment', 'due Tue, Dec 15, 10:00 AM', 'action="/billing/1/weekly/'.$this->corner.'/pay"', 'href="/billing/1/weekly/'.$this->corner.'"',
             'AutoPay is <strong>off</strong>. Weekly invoices are paid with Pay Now', 'I authorize QuikMedix to charge the card ending 4242', 'action="/billing/1/autopay"',
+            // Paying by itself is not switched on for this server yet, and the page says so.
+            'id="autopay-not-running">Automatic payments have not started yet.',
         ] as $shown) {
             $this->assertStringContainsString($shown, $page);
         }
-        // The older invoice of the pharmacy (#3, unpaid) is not listed, cannot be paid here, and the balance is not rewritten from it.
-        foreach (['Waiting payment', 'name="paid"', 'corrections-change', 'Payment history', 'weekly/'.$this->zeta] as $absent) {
+        // The invoice of the pharmacy from before (#3, unpaid) is not listed, cannot be paid here, and the balance is not rewritten from it.
+        foreach (['Waiting payment', 'name="paid"', 'corrections-change', 'Create Invoice', 'load_orders', 'Payment history', 'weekly/'.$this->zeta] as $absent) {
             $this->assertStringNotContainsString($absent, $page);
         }
         $this->assertSame(0.0, (float) DB::table('pharmacys')->where('id', 1)->value('balance'));
@@ -89,12 +92,19 @@ class WeeklyBillingPageTest extends TestCase
         // A pharmacy with nothing at all.
         $this->assertStringContainsString('No invoices yet. The first one is made on Monday, December 21.', $this->content(10, '/billing/3'));
 
-        // With weekly invoices switched off, the page is as it was.
-        config(['billing.weekly_invoices' => false]);
+        // While the schedule does not make the invoices yet, the page is the same and promises no date; once
+        // paying by itself is switched on too, the note about it goes.
+        config(['billing.weekly_invoices' => false, 'billing.autopay' => true]);
         $page = $this->content(10, '/billing/1');
-        $this->assertStringContainsString('Create Invoice', $page);
-        $this->assertStringContainsString('Waiting payment', $page);
-        $this->assertStringNotContainsString('Weekly invoices', $page);
+        foreach (['Weekly invoices', 'id="weekly-outstanding">$44.21<', 'id="weekly-next-invoice">Not scheduled<', 'invoices are not made automatically yet', 'action="/billing/1/weekly/'.$this->corner.'/pay"'] as $shown) {
+            $this->assertStringContainsString($shown, $page);
+        }
+        foreach (['Mon, Dec 21', 'Create Invoice', 'Waiting payment', 'autopay-not-running'] as $absent) {
+            $this->assertStringNotContainsString($absent, $page);
+        }
+        $none = $this->content(10, '/billing/3');
+        $this->assertStringContainsString('id="weekly-none">No invoices yet.</p>', $none);
+        $this->assertStringNotContainsString('The first one is made on', $none);
     }
 
     public function test_pay_now_pays_the_invoice_and_the_page_says_how_it_went(): void
@@ -143,14 +153,6 @@ class WeeklyBillingPageTest extends TestCase
         $this->as(10)->get('/billing/1/weekly/abc')->assertNotFound();
         $this->as(10)->get('/billing/1/weekly/999999')->assertNotFound();
         $this->as(10)->post('/billing/999/autopay', ['autopay' => 'off'])->assertNotFound();
-
-        // With weekly invoices switched off there is nothing behind these addresses.
-        config(['billing.weekly_invoices' => false]);
-        foreach ($paths as $method => $list) {
-            foreach ($list as $path) {
-                $this->as(10)->{$method}($path, ['autopay' => 'on', 'authorize' => '1'])->assertNotFound();
-            }
-        }
 
         $this->assertCount(0, $this->square['createPayment']);
         $this->assertSame(['open', false, 0], [DB::table('billing_invoices')->where('id', $this->corner)->value('status'), AutoPay::isOn(1), DB::table('billing_payments')->count()]);
@@ -209,18 +211,42 @@ class WeeklyBillingPageTest extends TestCase
         $this->assertStringNotContainsString('/pay"', $page);
     }
 
-    public function test_the_older_invoices_cannot_be_paid_marked_or_corrected_from_the_page_while_weekly_invoices_are_in_use(): void
+    public function test_the_pages_and_actions_of_the_invoices_there_used_to_be_are_gone(): void
     {
-        $older = fn (): array => array_values((array) DB::table('invoices')->where('id', 3)->first(['payed', 'corrections']));
+        $older = fn (): array => array_values((array) DB::table('invoices')->where('id', 3)->first(['payed', 'corrections', 'amount']));
         $before = $older();
 
+        // What the old page posted does nothing now: nothing is paid, marked, corrected or removed.
         foreach ([['pay' => 1, 'invoice_id' => 3], ['paid' => 1, 'type' => 'cash', 'invoice_id' => 3], ['corrections-change' => 5, 'invoice_id' => 3], ['remove' => 1, 'invoice_id' => 3]] as $action) {
-            $this->as(10)->post('/billing/1', $action)->assertRedirect('/billing/1')->assertSessionHas('error', 'Invoices are now paid from the weekly invoices on this page.');
+            $this->as(10)->post('/billing/1', $action)->assertRedirect('/billing/1');
         }
-
         $this->assertSame($before, $older());
         $this->assertCount(0, $this->square['createPayment']);
         $this->assertSame(0, DB::table('pharmacy_payments')->count());
         $this->assertSame(10.0, (float) DB::table('pharmacys')->where('id', 1)->value('balance'));
+
+        // Its pages are not there.
+        foreach (['/billing/1/invoice/add', '/billing/1/invoice/3/edit', '/billing/1/orders/3', '/billing/1/print/3', '/billing/1/print_report/3'] as $gone) {
+            $this->as(10)->get($gone)->assertNotFound();
+        }
+        $this->as(10)->post('/billing/1/invoice/add', ['save' => 1, 'date_from' => '2026-12-07', 'date_to' => '2026-12-13'])->assertNotFound();
+        $this->assertSame(1, DB::table('invoices')->count());
+
+        // What the page still posts apart from its weekly invoices: the admin sets the balance; the pharmacy cannot.
+        $this->as(11)->post('/billing/1', ['balance-change' => '250'])->assertRedirect('/billing/1');
+        $this->assertSame(10.0, (float) DB::table('pharmacys')->where('id', 1)->value('balance'));
+        $this->as(10)->post('/billing/1', ['balance-change' => '25.5'])->assertRedirect('/billing/1');
+        $this->assertSame(25.5, (float) DB::table('pharmacys')->where('id', 1)->value('balance'));
+    }
+
+    public function test_the_monday_job_that_made_the_older_invoices_is_gone_from_the_schedule(): void
+    {
+        $scheduled = implode("\n", array_map(fn ($event): string => (string) $event->getSummaryForDisplay(), app(\Illuminate\Console\Scheduling\Schedule::class)->events()));
+
+        $this->assertStringNotContainsString('CreateWeeklyInvoices', $scheduled);
+        $this->assertStringContainsString('IssueWeeklyBillingInvoices', $scheduled);
+        $this->assertStringContainsString('ChargeWeeklyInvoices', $scheduled);
+        // (Asked of the folder, not of the autoloader: a class map written before the file was removed still names it.)
+        $this->assertFileDoesNotExist(app_path('Console/Tasks/CreateWeeklyInvoices.php'));
     }
 }
