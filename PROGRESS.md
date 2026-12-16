@@ -1408,3 +1408,49 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Commit status: commit on `feature/billing-one-system`. Not pushed by the session.
 - Next action: owner to run the whole suite and send what fails. Then: restrictions (Tuesday notice, Wednesday grace, Thursday 10:00 AM), the Super Admin billing page and settings, e-mails.
 - Owner's run on the Mac, 2026-12-16 (PHP 8.5, the whole suite): 1181 tests, 9990 assertions, 1 error, in the new test of the schedule: it asked `class_exists()` for the removed `CreateWeeklyInvoices`, and the Mac's optimized class map (written before the file was removed) still named the file. The test now looks for the file itself. Nothing else failed.
+
+## Session log — 2026-12-16: billing automation, step 6 — restrictions for unpaid invoices
+
+- Step 5 is merged (PR #83; the owner's run of the whole suite on the Mac: 1181 tests, one error in a new test's own check, corrected). Asked: build restrictions, the Super Admin billing page and the e-mails; corrections for late-priced deliveries are not wanted.
+- Built (branch `feature/billing-restrictions`), all of it off unless `BILLING_RESTRICTIONS` is on:
+  - `App\Billing\Restrictions`: a pharmacy is restricted while it has an unpaid weekly invoice (open, more than $0) whose last moment to pay has passed (`BillingCalendar::schedule()['restrict_at']`: Thursday 10:00 AM New York time for a week invoiced on Monday). Worked out from the invoices each time, so paying restores the account in that moment. An invoice whose payment Square has not finished does not restrict.
+  - Overrides (`billing_overrides`): a Super Admin lifts a pharmacy's restriction until a day and time, with a reason; one at a time, it ends by itself or by hand. `POST /billing/{pharmacy}/override` and `.../override/end`, Super Admin only.
+  - What is blocked (`User::orders_blocked()`, the older balance block or this): the order form and saving an order, facility orders, the bulk upload of orders, the older import, repeating an order, and new orders from BestRx and MicroMerchant (the answer a blocked pharmacy gets). Adding patients and facilities, every other page and paying stay open. The managers are not blocked.
+  - `App\Console\Tasks\WatchUnpaidInvoices`, hourly at :20: tells the pharmacy's active staff accounts in the portal, once for an invoice, that it is unpaid (from its day to pay, Tuesday 10:00 AM), reminds (Wednesday 10:00 AM), that the account is restricted (Thursday 10:00 AM, not while an override is in force) and that it is restored. An invoice found late is told only what fits the hour. Kept in `billing_events`, with the overrides.
+  - The billing page: a countdown to the last moment to pay, the restriction when it is in force, the override when one is; for a Super Admin the override form.
+- NOT run in the session: PHPUnit, Pint, Larastan (PHP 8.3 and no `vendor/` there). To run before merging: `php vendor/bin/phpunit` (everything).
+- Run instead, with stand-ins for Laravel over SQLite: the rules, the overrides and the hourly task hour by hour; the page in each state, looked at in headless Chrome. 26 rules broken one at a time: 25 caught, 1 the same in effect.
+- Not verified: the controllers and routes under Laravel; the redirects from the order pages (the new test asks each one); the BestRx and MicroMerchant change (no test reaches those endpoints).
+- To know before switching it on: an invoice that is already past its last day restricts its pharmacy at once.
+- Commit status: commit on `feature/billing-restrictions`. Not pushed by the session.
+- Next action: owner to run the suite. Then the Super Admin billing page and settings, then e-mails.
+
+## Session log — 2026-12-16: billing automation, step 7 — the Super Admin's billing page and settings
+
+- Built on top of step 6 (branch `feature/billing-admin`, from `feature/billing-restrictions`):
+  - `App\Billing\Settings` and `billing_settings`: a Super Admin switches the three parts that run by themselves (making the weekly invoices, charging AutoPay, restrictions with their notices) and sets the time invoices are made, the time they are due, the days of grace and whether bank holidays move the steps. A switch nobody has saved is as the server's `BILLING_*` setting has it (off unless set); a saved one stands whatever the server says. Every reader of the switches and of the schedule goes through it (`IssueWeekInvoices::automatic()`, the hourly tasks, `Restrictions`, the billing page, the preview).
+  - `/billing-admin` (Super Admin only, in the menu as Billing): outstanding, restricted and AutoPay counts, this week's schedule, the settings form, Run Billing Preview for any week (on the page, writing nothing), Generate the invoices for a week that has ended (a box to tick; a pharmacy that has one gets no second; nothing is charged), the pharmacies that owe with their last moment to pay and where they stand, the latest invoices, payments and what billing did.
+  - `App\Billing\RecordPayment` and `POST /billing/{pharmacy}/weekly/{invoice}/record-payment`: a Super Admin writes down that an invoice was paid by check, bank transfer or cash, with what identifies it (`billing_payments.method`, `.reference`, kind `offline`). Nothing is charged, the prepaid balance is not touched, the invoice is paid from that moment; not beside a card payment that has not finished. The invoice and the lists say how it was paid.
+  - The dashboard's income figures and the menu's Income Today add what came in for weekly invoices (`App\Billing\Income`: completed card charges and payments written down; not the part the prepaid balance covered, which came in with the refill). Reports, Invoices charts the weekly invoices.
+- Not changed: Reports, Billing still lists `pharmacy_payments` (refills, and what is left of the older invoices); the weekly invoices' payments are on `/billing-admin`.
+- NOT run in the session: PHPUnit, Pint, Larastan. To run before merging: `php vendor/bin/phpunit` (everything).
+- Run instead, with stand-ins for Laravel over SQLite: the settings (defaults, refusals, saved, their effect on the schedule and on the parts), writing down a payment in every case, the overview's figures, and the pages in each state, looked at in headless Chrome. 25 rules broken one at a time: 24 caught, and the one that got through led to one more check.
+- Not verified: the controller, routes and menu under Laravel; the dashboard's sums (the new test asks `Income` itself); the chart query on MySQL.
+- To know: changing the times or the days of grace moves the due dates of invoices that are still unpaid.
+- Commit status: commit on `feature/billing-admin`. Not pushed by the session.
+- Next action: owner to run the suite. Then e-mails.
+
+## Session log — 2026-12-16: billing automation, step 8 — the billing e-mails
+
+- Built on top of step 7 (branch `feature/billing-emails`, from `feature/billing-admin`), all of it off unless the "emails" switch is on (`BILLING_EMAILS`, or the Super Admin's Billing page):
+  - `App\Billing\BillingMailer` and `App\Mail\BillingMail` (view `emails/billing`), from `billing@quikmedix.com` (`BILLING_FROM_ADDRESS`, `BILLING_FROM_NAME`): the invoice when it is made (charges, co-pay credit, total, the day to pay, AutoPay and the restriction date when those run); the notices about an unpaid invoice in the portal's words (unpaid, reminder, restricted, restored); the receipt when an invoice is paid (by card and balance, or written down by a Super Admin), also when the hourly task finds a pending payment finished; a failed AutoPay charge; and an alert to the Super Admins when a scheduled part fails or AutoPay cannot pay an invoice.
+  - Where they go: the pharmacy's own address, or without a usable one its active staff accounts; alerts to `BILLING_ALERT_EMAIL` (several, separated by commas), or without it the active Super Admin accounts.
+  - The invoice and the receipt are sent once for an invoice (`billing_events`: `email_invoice`, `email_receipt`); the notices once through `BillingNotices::say()`. A mail server that is down stops nothing: the failure is reported and billing goes on.
+  - A charge by hand that fails is said on the screen and not e-mailed.
+- NOT run in the session: PHPUnit, Pint, Larastan. To run before merging: `php vendor/bin/phpunit` (everything).
+- Run instead, with stand-ins for Laravel and for the mailer over SQLite: every e-mail's recipients, subject and lines, the once-only rules, a pending payment finished later, a pharmacy nobody can be written to, the mail server down, the alert when a task fails; the e-mail's page looked at in headless Chrome at 700 and 390 wide. 21 rules broken one at a time: 20 caught, and the one that got through led to one more check.
+- Not verified: sending through a real mail server (the VPS's `MAIL_*` settings are not known to the session, and `billing@quikmedix.com` has to be an address that server may send from); the Mailable under Laravel (the new test renders it); how the e-mail looks in mail programs.
+- Not built, by the owner's decision: corrections for a delivery priced after its week's invoice was made.
+- Commit status: commit on `feature/billing-emails`. Not pushed by the session.
+- Next action: owner to run the suite for each of the three branches in order, merge, deploy, `php artisan migrate --force`; then a week in Square's sandbox with the switches on.
+- Owner's run on the Mac, 2026-12-16 (PHP 8.5, the whole suite on `feature/billing-emails`, steps 6 to 8 together): 1197 tests, 10209 assertions, 3 failures, all three the same mistake in the new tests: an admin account was expected to be refused (403) on the Super Admin's routes, and was sent to the second sign-in step first (302), as admin accounts are without it in the session. The tests' sign-in helper now carries that step. Nothing else failed.

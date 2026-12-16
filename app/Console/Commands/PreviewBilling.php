@@ -43,7 +43,7 @@ class PreviewBilling extends Command
         }
 
         $week = $day === null ? BillingCalendar::lastClosedWeek($now) : BillingCalendar::weekOf($day);
-        $schedule = BillingCalendar::schedule($week['from']);
+        $schedule = \App\Billing\Settings::schedule($week['from']);
         $this->line('Billing preview for '.$week['from']->format('l, F j').' to '.$week['to']->format('l, F j, Y').' (New York time). Nothing is written, charged or sent.');
         if ($week['to'] >= $now) {
             $this->warn('  This week is not over yet: more attempts may still be added to it.');

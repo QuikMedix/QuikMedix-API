@@ -11,6 +11,48 @@
     <div class="alert alert-success" role="status" id="billing-notice">{{ $notice }}</div>
 </div>
 @endif
+@php
+    $restriction = $weekly['restriction'];
+    $owed = $restriction['invoice'];
+@endphp
+@if($restriction['running'] && $owed !== null)
+<div class="col-12">
+    @if($restriction['restricted'])
+    <div class="alert alert-danger" role="alert" id="billing-restricted"><strong>Account restricted.</strong> Invoice #{{ $owed->id }} ({{ $money($owed->total) }}) was not paid by {{ $restriction['restrict_at']->format('l, F j, g:i A') }} New York time. New orders, bulk uploads and pickup requests are paused until it is paid. Pay it below and the account is restored at once.</div>
+    @elseif($restriction['overdue'])
+    <div class="alert alert-warning" role="alert" id="billing-override-note">Invoice #{{ $owed->id }} ({{ $money($owed->total) }}) is past its last day to pay. QuikMedix has lifted the restriction until {{ date('l, F j, g:i A', strtotime((string) $restriction['override']->expires_at)) }} New York time: pay it before then to keep placing orders.</div>
+    @else
+    <div class="alert alert-warning" role="alert" id="billing-countdown">Pay invoice #{{ $owed->id }} ({{ $money($owed->total) }}) by {{ $restriction['restrict_at']->format('l, F j, g:i A') }} New York time to keep placing orders: <strong id="billing-countdown-left">{{ \App\Billing\Restrictions::timeLeft($restriction['restrict_at'], $weekly['now']) }}</strong> left. After that, new orders, bulk uploads and pickup requests are paused until it is paid.</div>
+    @endif
+</div>
+@endif
+@if($restriction['running'] && !empty($can_override))
+<div class="col-12">
+    <div class="card">
+        <div class="card-body text-black" id="billing-override-panel">
+            <h5 class="card-title mb-2">Restriction override (Super Admin)</h5>
+            @if($restriction['override'] !== null)
+            <p class="mb-2">The restriction for unpaid invoices is lifted until <strong>{{ date('l, F j, Y, g:i A', strtotime((string) $restriction['override']->expires_at)) }}</strong> New York time. Reason: {{ $restriction['override']->reason }}</p>
+            <form method="POST" action="/billing/{{ $pharmacy_id }}/override/end" id="override-end">
+                @csrf
+                <button type="submit" class="btn btn-outline-dark btn-sm">End the override now</button>
+            </form>
+            @else
+            <p class="mb-2 text-muted">This pharmacy is {{ $restriction['restricted'] ? 'restricted now' : 'not restricted now' }}. An override lets it place orders until the time you choose, whatever is unpaid; it ends by itself then.</p>
+            <form method="POST" action="/billing/{{ $pharmacy_id }}/override" id="override-start">
+                @csrf
+                <div class="row">
+                    <div class="col-md-6 mb-2"><input type="text" name="reason" class="form-control" maxlength="500" placeholder="Reason (kept with the override)" required></div>
+                    <div class="col-md-3 mb-2"><input type="datetime-local" name="until" class="form-control" required></div>
+                    <div class="col-md-3 mb-2"><button type="submit" class="btn btn-primary btn-sm">Lift the restriction until then</button></div>
+                </div>
+                <div class="small text-muted">The end is in New York time.</div>
+            </form>
+            @endif
+        </div>
+    </div>
+</div>
+@endif
 <div class="col-12" id="weekly-billing">
     <div class="card">
         <div class="card-body">
@@ -114,6 +156,7 @@
                                 {{ date('M j, Y', strtotime($invoice->paid_at)) }}:
                                 @if((float) $invoice->charged > 0){{ $money($invoice->charged) }} card @endif
                                 @if((float) $invoice->balance_applied > 0)@if((float) $invoice->charged > 0)+ @endif{{ $money($invoice->balance_applied) }} balance @endif
+                                @if((float) $invoice->charged == 0 && (float) $invoice->balance_applied == 0 && (float) $invoice->total > 0)paid by check, transfer or cash @endif
                                 @elseif($invoice->status === 'processing')
                                 waiting for the payment service
                                 @else
@@ -154,9 +197,9 @@
                         <tr>
                             <td>{{ date('M j, Y g:i A', strtotime($payment->created_at)) }}</td>
                             <td><a href="/billing/{{ $pharmacy_id }}/weekly/{{ $payment->billing_invoice_id }}">#{{ $payment->billing_invoice_id }}</a></td>
-                            <td>{{ $payment->kind === 'autopay' ? 'AutoPay' : 'Pay Now' }}</td>
-                            <td class="text-end text-right">{{ $money($payment->amount) }}</td>
-                            <td class="text-end text-right">{{ $money($payment->balance_applied) }}</td>
+                            <td>{{ \App\Billing\RecordPayment::how($payment) }}@if($payment->kind === 'offline'): {{ $money($payment->amount) }}@endif</td>
+                            <td class="text-end text-right">@if($payment->kind === 'offline')&mdash;@else{{ $money($payment->amount) }}@endif</td>
+                            <td class="text-end text-right">@if($payment->kind === 'offline')&mdash;@else{{ $money($payment->balance_applied) }}@endif</td>
                             <td>
                                 @if($payment->status === 'completed')
                                 <span class="text-success">Paid</span>
@@ -166,7 +209,7 @@
                                 <span class="text-info">Processing</span>
                                 @endif
                             </td>
-                            <td class="small text-muted">{{ $payment->square_payment_id }}</td>
+                            <td class="small text-muted">{{ $payment->kind === 'offline' ? $payment->reference : $payment->square_payment_id }}</td>
                         </tr>
                         @endforeach
                     </tbody>

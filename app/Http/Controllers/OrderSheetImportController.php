@@ -125,7 +125,7 @@ class OrderSheetImportController extends Controller
     /** A pharmacy with an unpaid balance is sent to billing, as on the order form; anyone else's pharmacy is refused. */
     private function blocked(string $pharmacy_id): ?RedirectResponse
     {
-        if (Auth::user()->pharmacy_balance_ban()) {
+        if (Auth::user()->orders_blocked()) {
             return redirect('billing/'.Auth::user()->pharmacy_id);
         }
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);

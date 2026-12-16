@@ -373,31 +373,39 @@ class DashboardController extends Controller
             $income_today=$income_today->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',Auth::user()->zone_id);
         }
         $income_today=$income_today->sum("pharmacy_payments.amount");
+        // With what came in for weekly invoices: card charges that completed and payments written down by hand.
+        $zone = Auth::user()->zone_id;
+        $income_today += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereDate($column, date('Y-m-d')), $zone);
         $income_week = DB::table('pharmacy_payments')->whereBetween('pharmacy_payments.created', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()]);
         if(!empty(Auth::user()->zone_id)){
             $income_week=$income_week->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',Auth::user()->zone_id);
         }
         $income_week=$income_week->sum("pharmacy_payments.amount");
+        $income_week += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereBetween($column, [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()]), $zone);
         $income_month = DB::table('pharmacy_payments')->whereMonth('pharmacy_payments.created', '=', date('m', strtotime('now')));
         if(!empty(Auth::user()->zone_id)){
             $income_month=$income_month->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',Auth::user()->zone_id);
         }
         $income_month=$income_month->sum("pharmacy_payments.amount");
+        $income_month += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereMonth($column, '=', date('m'))->whereYear($column, '=', date('Y')), $zone);
         $income_today_prev = DB::table('pharmacy_payments')->whereDate("pharmacy_payments.created",date("Y-m-d", strtotime('now -1 day')));
         if(!empty(Auth::user()->zone_id)){
             $income_today_prev=$income_today_prev->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',Auth::user()->zone_id);
         }
         $income_today_prev=$income_today_prev->sum("pharmacy_payments.amount");
+        $income_today_prev += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereDate($column, date('Y-m-d', strtotime('now -1 day'))), $zone);
         $income_week_prev = DB::table('pharmacy_payments')->whereBetween('pharmacy_payments.created', [Carbon::now()->subDays(7)->startOfWeek(), Carbon::now()->subDays(7)->endOfWeek()]);
         if(!empty(Auth::user()->zone_id)){
             $income_week_prev=$income_week_prev->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',Auth::user()->zone_id);
         }
         $income_week_prev=$income_week_prev->sum("pharmacy_payments.amount");
+        $income_week_prev += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereBetween($column, [Carbon::now()->subDays(7)->startOfWeek(), Carbon::now()->subDays(7)->endOfWeek()]), $zone);
         $income_month_prev = DB::table('pharmacy_payments')->whereMonth('pharmacy_payments.created', '=', date('m', strtotime('now -1 month')));
         if(!empty(Auth::user()->zone_id)){
             $income_month_prev=$income_month_prev->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',Auth::user()->zone_id);
         }
         $income_month_prev=$income_month_prev->sum("pharmacy_payments.amount");
+        $income_month_prev += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereMonth($column, '=', date('m', strtotime('now -1 month')))->whereYear($column, '=', date('Y', strtotime('now -1 month'))), $zone);
         // What drivers earned in each period and the one before it. Stops still waiting for a rate carry a marker, not money, and are left out.
         $now = Carbon::now();
         $payout_periods = [

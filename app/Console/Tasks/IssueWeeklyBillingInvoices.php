@@ -3,7 +3,9 @@
 namespace App\Console\Tasks;
 
 use App\Billing\BillingCalendar;
+use App\Billing\BillingMailer;
 use App\Billing\IssueWeekInvoices;
+use App\Billing\Settings;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -26,11 +28,12 @@ class IssueWeeklyBillingInvoices
         try {
             $now = DateTimeImmutable::createFromInterface(now())->setTimezone(new DateTimeZone(BillingCalendar::TIMEZONE));
             $week = BillingCalendar::lastClosedWeek($now);
-            if ($now >= BillingCalendar::schedule($week['from'])['invoice_at']) {
+            if ($now >= Settings::schedule($week['from'])['invoice_at']) {
                 IssueWeekInvoices::handle($week['from'], $week['to']);
             }
         } catch (\Throwable $exception) {
             report($exception);
+            BillingMailer::alert('Making the weekly invoices failed', $exception->getMessage());
         }
     }
 }

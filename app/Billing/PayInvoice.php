@@ -56,7 +56,15 @@ final class PayInvoice
             return self::said(self::BUSY, 'This invoice is being paid at this moment. Look again in a minute.');
         }
         try {
-            return self::pay($invoiceId, $kind, $by);
+            $result = self::pay($invoiceId, $kind, $by);
+            // The receipt once it is paid; a charge AutoPay could not make, since nobody was there to see it. (Sent only with the billing e-mails switched on.)
+            if ($result['outcome'] === self::PAID) {
+                BillingMailer::receipt($invoiceId);
+            } elseif ($kind === 'autopay' && in_array($result['outcome'], [self::FAILED, self::NO_CARD], true)) {
+                BillingMailer::autopayFailed($invoiceId, $result['message']);
+            }
+
+            return $result;
         } finally {
             $lock->release();
         }

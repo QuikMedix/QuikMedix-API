@@ -62,6 +62,20 @@
                             <button type="submit" class="btn btn-success" style="color:#fff;">Pay Now</button>
                         </form>
                         @endif
+                        @if(!empty($can_record) && $invoice->status === 'open')
+                        <form method="POST" action="/billing/{{ $pharmacy->id }}/weekly/{{ $invoice->id }}/record-payment" class="no-print mt-3" id="record-payment" onsubmit="return confirm('Write down invoice #{{ $invoice->id }} ({{ $money($invoice->total) }}) as paid? Nothing is charged.');">
+                            @csrf
+                            <div class="small text-muted mb-1">Super Admin: paid by check, bank transfer or cash?</div>
+                            <select name="method" class="form-control form-control-sm mb-1" required>
+                                <option value="">How it was paid</option>
+                                @foreach(\App\Billing\RecordPayment::METHODS as $method => $name)
+                                <option value="{{ $method }}">{{ $name }}</option>
+                                @endforeach
+                            </select>
+                            <input type="text" name="reference" class="form-control form-control-sm mb-1" maxlength="191" placeholder="Check number, transfer reference or note" required>
+                            <button type="submit" class="btn btn-outline-dark btn-sm">Record the payment</button>
+                        </form>
+                        @endif
                     </div>
                 </div>
 
@@ -110,7 +124,24 @@
                                 <th colspan="4" class="text-end text-right">Invoice total</th>
                                 <th class="text-end text-right">{{ $money($invoice->total) }}</th>
                             </tr>
-                            @if($invoice->status === 'paid')
+                            @php
+                                $recorded = null;
+                                foreach ($payments as $payment) {
+                                    if ($payment->kind === 'offline' && $payment->status === 'completed') {
+                                        $recorded = $payment;
+                                    }
+                                }
+                            @endphp
+                            @if($invoice->status === 'paid' && $recorded !== null)
+                            <tr>
+                                <td colspan="4" class="text-end text-right" id="invoice-recorded">Paid by {{ strtolower(\App\Billing\RecordPayment::METHODS[$recorded->method] ?? 'other means') }} ({{ $recorded->reference }})</td>
+                                <td class="text-end text-right">{{ $money($invoice->total) }}</td>
+                            </tr>
+                            <tr>
+                                <th colspan="4" class="text-end text-right">Amount due</th>
+                                <th class="text-end text-right">$0.00</th>
+                            </tr>
+                            @elseif($invoice->status === 'paid')
                             <tr>
                                 <td colspan="4" class="text-end text-right">Paid from the prepaid balance</td>
                                 <td class="text-end text-right" id="invoice-balance-applied">{{ $money($invoice->balance_applied) }}</td>
@@ -144,9 +175,9 @@
                             @foreach($payments as $payment)
                             <tr>
                                 <td>{{ date('M j, Y g:i A', strtotime($payment->created_at)) }}</td>
-                                <td>{{ $payment->kind === 'autopay' ? 'AutoPay' : 'Pay Now' }}</td>
-                                <td class="text-end text-right">{{ $money($payment->amount) }}</td>
-                                <td class="text-end text-right">{{ $money($payment->balance_applied) }}</td>
+                                <td>{{ \App\Billing\RecordPayment::how($payment) }}@if($payment->kind === 'offline'): {{ $money($payment->amount) }}@endif</td>
+                                <td class="text-end text-right">@if($payment->kind === 'offline')&mdash;@else{{ $money($payment->amount) }}@endif</td>
+                                <td class="text-end text-right">@if($payment->kind === 'offline')&mdash;@else{{ $money($payment->balance_applied) }}@endif</td>
                                 <td>
                                     @if($payment->status === 'completed')
                                     <span class="text-success">Paid</span>
@@ -156,7 +187,7 @@
                                     <span class="text-info">Processing</span>
                                     @endif
                                 </td>
-                                <td class="small text-muted">{{ $payment->square_payment_id }}</td>
+                                <td class="small text-muted">{{ $payment->kind === 'offline' ? $payment->reference : $payment->square_payment_id }}</td>
                             </tr>
                             @endforeach
                         </tbody>

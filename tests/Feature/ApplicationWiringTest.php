@@ -84,9 +84,9 @@ class ApplicationWiringTest extends TestCase
         $events = $this->app->make(Schedule::class)->events();
 
         // Weekly invoices are looked at every hour (they are made on Monday 8:00 AM New York time) and their
-        // payments five minutes past; the Monday midnight job of the invoices there used to be is gone.
+        // payments five minutes past, and what is still unpaid twenty past; the Monday midnight job of the invoices there used to be is gone.
         $this->assertSame(
-            ['*/3 * * * *', '*/15 * * * *', '* * * * *', '0 15 * * 4', '0 * * * *', '5 * * * *', '0 0 * * *', '0 12 * * *', '*/10 * * * *'],
+            ['*/3 * * * *', '*/15 * * * *', '* * * * *', '0 15 * * 4', '0 * * * *', '5 * * * *', '20 * * * *', '0 0 * * *', '0 12 * * *', '*/10 * * * *'],
             array_map(fn ($event): string => $event->expression, $events),
         );
         $this->assertSame([config('app.timezone')], array_values(array_unique(array_map(fn ($event) => (string) $event->timezone, $events))));

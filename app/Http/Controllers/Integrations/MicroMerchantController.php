@@ -126,7 +126,8 @@ class MicroMerchantController extends Controller
     }
 
     public function orderAdd(Request $request) {
-        if($pharmacy_auth = $this->checkAuth($request)){
+        // A pharmacy restricted for an unpaid invoice gets the answer of a blocked one: no new order is taken from it.
+        if(($pharmacy_auth = $this->checkAuth($request)) && !\App\Billing\Restrictions::active((int) $pharmacy_auth->id)){
             $response = json_decode($request->getContent());
             if(isset($response->service_level) && isset($response->patient) && isset($response->pharmacy) && isset($response->recipient)) {
                 if(isset($response->service_date) && ($response->service_level=="1" || $response->service_level=="3")) {

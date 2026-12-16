@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\BillingAdminController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\QuickbookController;
@@ -16,6 +17,17 @@ Route::post('/billing/{pharmacy_id}', [BillingController::class, 'billingHandler
 Route::get('/billing/{pharmacy_id}/weekly/{invoice_id}', [WeeklyBillingController::class, 'show']);
 Route::post('/billing/{pharmacy_id}/weekly/{invoice_id}/pay', [WeeklyBillingController::class, 'pay']);
 Route::post('/billing/{pharmacy_id}/autopay', [WeeklyBillingController::class, 'autopay']);
+// A Super Admin lifts a pharmacy's restriction for unpaid invoices for a time, and ends that.
+Route::post('/billing/{pharmacy_id}/override', [WeeklyBillingController::class, 'override'])->middleware('role:superadmin');
+Route::post('/billing/{pharmacy_id}/override/end', [WeeklyBillingController::class, 'endOverride'])->middleware('role:superadmin');
+
+// The Super Admin's billing page: settings, the preview of a week, making a week's invoices, who owes what.
+Route::middleware('role:superadmin')->group(function (): void {
+    Route::get('/billing-admin', [BillingAdminController::class, 'index']);
+    Route::post('/billing-admin/settings', [BillingAdminController::class, 'settings']);
+    Route::post('/billing-admin/issue', [BillingAdminController::class, 'issue']);
+    Route::post('/billing/{pharmacy_id}/weekly/{invoice_id}/record-payment', [BillingAdminController::class, 'recordPayment']);
+});
 
 Route::get('/cards', [PaymentController::class, 'cardAdd'])->middleware('role:superadmin,admin,dispadmin,logist');
 Route::post('/cards', [PaymentController::class, 'cardAddHandler'])->middleware('role:superadmin,admin,dispadmin,logist');
