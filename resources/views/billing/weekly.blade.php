@@ -156,6 +156,7 @@
                                 {{ date('M j, Y', strtotime($invoice->paid_at)) }}:
                                 @if((float) $invoice->charged > 0){{ $money($invoice->charged) }} card @endif
                                 @if((float) $invoice->balance_applied > 0)@if((float) $invoice->charged > 0)+ @endif{{ $money($invoice->balance_applied) }} balance @endif
+                                @if((float) $invoice->charged == 0 && (float) $invoice->balance_applied == 0 && (float) $invoice->total > 0)paid by check, transfer or cash @endif
                                 @elseif($invoice->status === 'processing')
                                 waiting for the payment service
                                 @else
@@ -196,9 +197,9 @@
                         <tr>
                             <td>{{ date('M j, Y g:i A', strtotime($payment->created_at)) }}</td>
                             <td><a href="/billing/{{ $pharmacy_id }}/weekly/{{ $payment->billing_invoice_id }}">#{{ $payment->billing_invoice_id }}</a></td>
-                            <td>{{ $payment->kind === 'autopay' ? 'AutoPay' : 'Pay Now' }}</td>
-                            <td class="text-end text-right">{{ $money($payment->amount) }}</td>
-                            <td class="text-end text-right">{{ $money($payment->balance_applied) }}</td>
+                            <td>{{ \App\Billing\RecordPayment::how($payment) }}@if($payment->kind === 'offline'): {{ $money($payment->amount) }}@endif</td>
+                            <td class="text-end text-right">@if($payment->kind === 'offline')&mdash;@else{{ $money($payment->amount) }}@endif</td>
+                            <td class="text-end text-right">@if($payment->kind === 'offline')&mdash;@else{{ $money($payment->balance_applied) }}@endif</td>
                             <td>
                                 @if($payment->status === 'completed')
                                 <span class="text-success">Paid</span>
@@ -208,7 +209,7 @@
                                 <span class="text-info">Processing</span>
                                 @endif
                             </td>
-                            <td class="small text-muted">{{ $payment->square_payment_id }}</td>
+                            <td class="small text-muted">{{ $payment->kind === 'offline' ? $payment->reference : $payment->square_payment_id }}</td>
                         </tr>
                         @endforeach
                     </tbody>

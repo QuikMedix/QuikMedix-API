@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Support\SquarePayments;
-use App\Models\Invoice;
 use App\Models\Area;
 use App\Http\Controllers\Concerns\RendersPages;
 use App\Support\PageLinks;
@@ -60,7 +59,9 @@ class ReportController extends Controller
     }
 
     public function reportsInvoices() {
-        $chartData = Invoice::query()->select(DB::raw('CONCAT(date_from," ",date_to) as y'),DB::raw('ROUND(sum((amount+corrections)),2) as a'),DB::raw('count(id) as b'),DB::raw('ROUND(sum(count),2) as c'))->groupBy(DB::raw('CONCAT(date_from," ",date_to)'))->orderBy(DB::raw('CONCAT(date_from," ",date_to)'),'desc')->limit(46)->get();
+        // The weekly invoices, week by week: what they come to, how many there are, and how many deliveries are on them.
+        $week = 'CONCAT(week_from," ",week_to)';
+        $chartData = DB::table('billing_invoices')->select(DB::raw($week.' as y'),DB::raw('ROUND(sum(total),2) as a'),DB::raw('count(id) as b'),DB::raw('ROUND(sum(line_count),2) as c'))->groupBy(DB::raw($week))->orderBy(DB::raw($week),'desc')->limit(46)->get();
         $res_view = view('reports.invoices',['chartData'=>$chartData,'alert'=>'','title'=>'Reports Invoices','br1'=>'Reports','br2'=>'Invoices']);
         return $this->page(request(), $res_view);
     }

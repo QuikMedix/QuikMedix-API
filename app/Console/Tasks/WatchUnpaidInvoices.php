@@ -5,6 +5,7 @@ namespace App\Console\Tasks;
 use App\Billing\BillingCalendar;
 use App\Billing\BillingNotices;
 use App\Billing\Restrictions;
+use App\Billing\Settings;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,7 @@ class WatchUnpaidInvoices
             }
 
             foreach (DB::table('billing_invoices')->where('status', 'open')->where('total', '>', 0)->orderBy('id')->get() as $invoice) {
-                $schedule = BillingCalendar::schedule(new DateTimeImmutable(substr((string) $invoice->week_from, 0, 10), new DateTimeZone(BillingCalendar::TIMEZONE)));
+                $schedule = Settings::schedule(new DateTimeImmutable(substr((string) $invoice->week_from, 0, 10), new DateTimeZone(BillingCalendar::TIMEZONE)));
                 $reminderAt = $schedule['reminder_on'] === null ? null : $schedule['reminder_on']->setTime((int) $schedule['charge_at']->format('G'), (int) $schedule['charge_at']->format('i'));
                 $kind = match (true) {
                     $now >= $schedule['restrict_at'] => BillingNotices::RESTRICTED,

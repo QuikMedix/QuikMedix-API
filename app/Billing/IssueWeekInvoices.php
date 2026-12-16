@@ -41,7 +41,7 @@ final class IssueWeekInvoices
      */
     public static function automatic(): bool
     {
-        return (bool) config('billing.weekly_invoices') && Schema::hasTable('billing_invoices');
+        return Settings::on('weekly_invoices') && Schema::hasTable('billing_invoices');
     }
 
     /**

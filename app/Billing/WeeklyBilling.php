@@ -34,7 +34,7 @@ final class WeeklyBilling
         $now = DateTimeImmutable::createFromInterface(now())->setTimezone(new DateTimeZone(BillingCalendar::TIMEZONE));
         $invoices = DB::table('billing_invoices')->where('pharmacy_id', $pharmacyId)->orderByDesc('week_from')->limit(52)->get()->all();
         foreach ($invoices as $invoice) {
-            $invoice->due_at = BillingCalendar::schedule(self::day($invoice->week_from))['charge_at'];
+            $invoice->due_at = Settings::schedule(self::day($invoice->week_from))['charge_at'];
         }
         $unpaid = DB::table('billing_invoices')->where('pharmacy_id', $pharmacyId)->whereIn('status', ['open', 'processing'])->orderBy('week_from')->get()->all();
 
@@ -50,13 +50,13 @@ final class WeeklyBilling
         $card = AutoPay::card($pharmacyId);
         $account = DB::table('billing_accounts')->where('pharmacy_id', $pharmacyId)->first();
         $oldest = $unpaid[0] ?? null;
-        $schedule = $oldest === null ? null : BillingCalendar::schedule(self::day($oldest->week_from));
+        $schedule = $oldest === null ? null : Settings::schedule(self::day($oldest->week_from));
 
         return [
             'invoices' => $invoices,
             'outstanding' => round((float) array_sum(array_map(fn (object $invoice): float => (float) $invoice->total, $unpaid)), 2),
             'unbilled' => round($unbilled, 2),
-            'next_invoice_at' => BillingCalendar::schedule($closedWaits ? $closed['from'] : $running['from'])['invoice_at'],
+            'next_invoice_at' => Settings::schedule($closedWaits ? $closed['from'] : $running['from'])['invoice_at'],
             'due_at' => $schedule['charge_at'] ?? null,
             'restrict_at' => $schedule['restrict_at'] ?? null,
             'autopay' => $account !== null && (bool) $account->autopay,
@@ -66,7 +66,7 @@ final class WeeklyBilling
             'automatic' => IssueWeekInvoices::automatic(),
             'restriction' => Restrictions::state($pharmacyId, $now),
             'now' => $now,
-            'autopay_running' => (bool) config('billing.autopay'),
+            'autopay_running' => Settings::on('autopay'),
         ];
     }
 
@@ -82,7 +82,7 @@ final class WeeklyBilling
             return null;
         }
         $lines = DB::table('billing_invoice_lines')->where('billing_invoice_id', $invoiceId)->orderBy('happened_at')->orderBy('id')->get()->all();
-        $schedule = BillingCalendar::schedule(self::day($invoice->week_from));
+        $schedule = Settings::schedule(self::day($invoice->week_from));
 
         return [
             'invoice' => $invoice,

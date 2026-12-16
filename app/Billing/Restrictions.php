@@ -25,7 +25,7 @@ final class Restrictions
     /** Whether unpaid invoices restrict accounts on this server. */
     public static function running(): bool
     {
-        return (bool) config('billing.restrictions') && Schema::hasTable('billing_overrides') && Schema::hasTable('billing_invoices');
+        return Settings::on('restrictions') && Schema::hasTable('billing_overrides') && Schema::hasTable('billing_invoices');
     }
 
     /** Whether the pharmacy may not make new orders now. */
@@ -86,7 +86,7 @@ final class Restrictions
     /** The last moment to pay an invoice before its pharmacy is restricted. */
     public static function restrictAt(object $invoice): DateTimeImmutable
     {
-        return BillingCalendar::schedule(new DateTimeImmutable(substr((string) $invoice->week_from, 0, 10), new DateTimeZone(BillingCalendar::TIMEZONE)))['restrict_at'];
+        return Settings::schedule(new DateTimeImmutable(substr((string) $invoice->week_from, 0, 10), new DateTimeZone(BillingCalendar::TIMEZONE)))['restrict_at'];
     }
 
     /**

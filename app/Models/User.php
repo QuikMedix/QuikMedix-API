@@ -277,6 +277,8 @@ class User extends Authenticatable implements OAuthenticatable
             $res=$res->join('pharmacys','pharmacys.id','=','pharmacy_payments.pharmacy_id')->where('pharmacys.zone_id',$this->zone_id);
         }
         $res=$res->sum("pharmacy_payments.amount");
+        // With what came in for weekly invoices today.
+        $res += \App\Billing\Income::fromWeeklyInvoices(fn ($query, $column) => $query->whereDate($column, date('Y-m-d')), $this->zone_id);
         Redis::setex(request()->getHttpHost().':income_today', 300, $res);
         return number_format($res ?? 0,2);
     }

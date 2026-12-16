@@ -15,6 +15,11 @@
         "no permission": "hub",
         "blocked account": "blocked"
     },
+    "GET /billing-admin": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "GET /billing-old/1": {
         "login": "guest",
         "no permission": "logist sale facility hub",
@@ -719,6 +724,16 @@
     "POST /back-to-superadmin-user": {
         "login": "guest superadmin admin dispadmin logist medic sale driver user facility hub blocked"
     },
+    "POST /billing-admin/issue": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /billing-admin/settings": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /billing/1": {
         "login": "guest",
         "no permission": "logist sale driver user facility hub",
@@ -742,6 +757,11 @@
     "POST /billing/1/weekly/1/pay": {
         "login": "guest",
         "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /billing/1/weekly/1/record-payment": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /cards": {

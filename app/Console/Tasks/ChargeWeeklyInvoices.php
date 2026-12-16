@@ -5,6 +5,7 @@ namespace App\Console\Tasks;
 use App\Billing\AutoPay;
 use App\Billing\BillingCalendar;
 use App\Billing\PayInvoice;
+use App\Billing\Settings;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Support\Facades\DB;
@@ -33,12 +34,12 @@ class ChargeWeeklyInvoices
                 PayInvoice::handle((int) $invoiceId);
             }
 
-            if (! config('billing.autopay')) {
+            if (! Settings::on('autopay')) {
                 return;
             }
             $now = DateTimeImmutable::createFromInterface(now())->setTimezone(new DateTimeZone(BillingCalendar::TIMEZONE));
             $week = BillingCalendar::lastClosedWeek($now);
-            if ($now < BillingCalendar::schedule($week['from'])['charge_at']) {
+            if ($now < Settings::schedule($week['from'])['charge_at']) {
                 return;
             }
             foreach (DB::table('billing_invoices')->where('week_from', $week['from']->format('Y-m-d'))->where('status', 'open')->orderBy('id')->get() as $invoice) {

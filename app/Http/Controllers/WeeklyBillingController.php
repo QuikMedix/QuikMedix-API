@@ -34,7 +34,7 @@ class WeeklyBillingController extends Controller
         $found = ctype_digit((string) $invoice_id) ? WeeklyBilling::invoice((int) $pharmacy->id, (int) $invoice_id) : null;
         abort_if($found === null, 404, 'Not found invoice');
 
-        return $this->page($request, view('billing.weekly_invoice', $found + ['pharmacy' => $pharmacy, 'title' => 'Billing', 'br1' => 'Billings', 'br2' => 'Invoice']));
+        return $this->page($request, view('billing.weekly_invoice', $found + ['pharmacy' => $pharmacy, 'can_record' => Auth::user()->hasRole('superadmin'), 'title' => 'Billing', 'br1' => 'Billings', 'br2' => 'Invoice']));
     }
 
     /**

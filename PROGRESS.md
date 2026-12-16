@@ -1424,3 +1424,18 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - To know before switching it on: an invoice that is already past its last day restricts its pharmacy at once.
 - Commit status: commit on `feature/billing-restrictions`. Not pushed by the session.
 - Next action: owner to run the suite. Then the Super Admin billing page and settings, then e-mails.
+
+## Session log — 2026-12-16: billing automation, step 7 — the Super Admin's billing page and settings
+
+- Built on top of step 6 (branch `feature/billing-admin`, from `feature/billing-restrictions`):
+  - `App\Billing\Settings` and `billing_settings`: a Super Admin switches the three parts that run by themselves (making the weekly invoices, charging AutoPay, restrictions with their notices) and sets the time invoices are made, the time they are due, the days of grace and whether bank holidays move the steps. A switch nobody has saved is as the server's `BILLING_*` setting has it (off unless set); a saved one stands whatever the server says. Every reader of the switches and of the schedule goes through it (`IssueWeekInvoices::automatic()`, the hourly tasks, `Restrictions`, the billing page, the preview).
+  - `/billing-admin` (Super Admin only, in the menu as Billing): outstanding, restricted and AutoPay counts, this week's schedule, the settings form, Run Billing Preview for any week (on the page, writing nothing), Generate the invoices for a week that has ended (a box to tick; a pharmacy that has one gets no second; nothing is charged), the pharmacies that owe with their last moment to pay and where they stand, the latest invoices, payments and what billing did.
+  - `App\Billing\RecordPayment` and `POST /billing/{pharmacy}/weekly/{invoice}/record-payment`: a Super Admin writes down that an invoice was paid by check, bank transfer or cash, with what identifies it (`billing_payments.method`, `.reference`, kind `offline`). Nothing is charged, the prepaid balance is not touched, the invoice is paid from that moment; not beside a card payment that has not finished. The invoice and the lists say how it was paid.
+  - The dashboard's income figures and the menu's Income Today add what came in for weekly invoices (`App\Billing\Income`: completed card charges and payments written down; not the part the prepaid balance covered, which came in with the refill). Reports, Invoices charts the weekly invoices.
+- Not changed: Reports, Billing still lists `pharmacy_payments` (refills, and what is left of the older invoices); the weekly invoices' payments are on `/billing-admin`.
+- NOT run in the session: PHPUnit, Pint, Larastan. To run before merging: `php vendor/bin/phpunit` (everything).
+- Run instead, with stand-ins for Laravel over SQLite: the settings (defaults, refusals, saved, their effect on the schedule and on the parts), writing down a payment in every case, the overview's figures, and the pages in each state, looked at in headless Chrome. 25 rules broken one at a time: 24 caught, and the one that got through led to one more check.
+- Not verified: the controller, routes and menu under Laravel; the dashboard's sums (the new test asks `Income` itself); the chart query on MySQL.
+- To know: changing the times or the days of grace moves the due dates of invoices that are still unpaid.
+- Commit status: commit on `feature/billing-admin`. Not pushed by the session.
+- Next action: owner to run the suite. Then e-mails.

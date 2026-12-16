@@ -473,6 +473,14 @@
                                         <span>Reports</span>
                                     </a>
                                 </li>
+                                @if(Auth::user()->hasRole('superadmin'))
+                                <li class="nav-item @if(Request::is('billing-admin')){{'active'}}@endif">
+                                    <a href="/billing-admin" class="nav-link @if(Request::is('billing-admin')){{'active'}}@endif" id="topnav-billing-admin">
+                                        <i class="ti-money"></i>
+                                        <span>Billing</span>
+                                    </a>
+                                </li>
+                                @endif
                                 <li class="nav-item">
                                     <a href="/ads" class="nav-link">
                                         <i class="ti-stats-up"></i>
