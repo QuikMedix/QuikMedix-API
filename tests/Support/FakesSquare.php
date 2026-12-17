@@ -35,8 +35,8 @@ trait FakesSquare
      */
     protected function fakeSquare(array $script = []): void
     {
-        $script += ['createCustomer' => 'cust_new', 'retrieveCustomer' => true, 'createPayment' => 'COMPLETED', 'createCard' => 'card_new', 'refundPayment' => true, 'getPayment' => 'COMPLETED'];
-        $this->square = ['createCustomer' => [], 'retrieveCustomer' => [], 'createPayment' => [], 'createCard' => [], 'refundPayment' => [], 'getPayment' => []];
+        $script += ['createCustomer' => 'cust_new', 'retrieveCustomer' => true, 'createPayment' => 'COMPLETED', 'createCard' => 'card_new', 'refundPayment' => true, 'getPayment' => 'COMPLETED', 'disableCard' => true];
+        $this->square = ['createCustomer' => [], 'retrieveCustomer' => [], 'createPayment' => [], 'createCard' => [], 'refundPayment' => [], 'getPayment' => [], 'disableCard' => []];
 
         $answer = function (string $call, mixed $asked) use ($script) {
             $this->square[$call][] = $asked;
@@ -63,7 +63,7 @@ trait FakesSquare
         };
 
         $client = Mockery::mock(SquareClient::class);
-        foreach ([[CustomersApi::class, 'getCustomersApi', ['createCustomer', 'retrieveCustomer']], [PaymentsApi::class, 'getPaymentsApi', ['createPayment', 'getPayment']], [CardsApi::class, 'getCardsApi', ['createCard']], [RefundsApi::class, 'getRefundsApi', ['refundPayment']]] as [$class, $getter, $calls]) {
+        foreach ([[CustomersApi::class, 'getCustomersApi', ['createCustomer', 'retrieveCustomer']], [PaymentsApi::class, 'getPaymentsApi', ['createPayment', 'getPayment']], [CardsApi::class, 'getCardsApi', ['createCard', 'disableCard']], [RefundsApi::class, 'getRefundsApi', ['refundPayment']]] as [$class, $getter, $calls]) {
             $api = Mockery::mock($class);
             foreach ($calls as $call) {
                 $api->shouldReceive($call)->andReturnUsing(fn ($asked) => $answer($call, $asked));

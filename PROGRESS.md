@@ -1454,3 +1454,19 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - Commit status: commit on `feature/billing-emails`. Not pushed by the session.
 - Next action: owner to run the suite for each of the three branches in order, merge, deploy, `php artisan migrate --force`; then a week in Square's sandbox with the switches on.
 - Owner's run on the Mac, 2026-12-16 (PHP 8.5, the whole suite on `feature/billing-emails`, steps 6 to 8 together): 1197 tests, 10209 assertions, 3 failures, all three the same mistake in the new tests: an admin account was expected to be refused (403) on the Super Admin's routes, and was sent to the second sign-in step first (302), as admin accounts are without it in the session. The tests' sign-in helper now carries that step. Nothing else failed.
+
+## Session log — 2026-12-17: a saved card can be removed
+
+- Steps 6 to 8 of the billing automation are merged (PR #84, after the owner's run of the corrected tests on the Mac).
+- Feedback passed on by the owner: "I added my card but there is no removal options".
+- Built (branch `feature/remove-card`): `App\Actions\RemoveCardOnFile` disables the card at Square, so that it can no longer be charged, and deletes what was kept of it here. A Remove button on the three pages where a card is saved, each posting `remove=1` to the page's own address (no new route):
+  - the patient's card page the app opens (`patient/card/{user}`, the signed link): afterwards `/api/cards` answers with no card, as before one was saved;
+  - a pharmacy's payment method (`/payment-method/{pharmacy}`), card or bank account: AutoPay is switched off with it, and the page says so;
+  - a staff member's own card (`/cards`).
+- When Square cannot be asked or refuses, nothing is deleted and the page says to try again: a card shown as removed that can still be charged would be worse. A card Square does not know in the server's environment is removed here.
+- NOT run in the session: PHPUnit, Pint, Larastan (PHP 8.3 and no `vendor/` there). To run before merging: `php vendor/bin/phpunit tests/Feature/Http/Controllers/PatientCardPageTest.php tests/Feature/Http/Controllers/SquareCardsTest.php tests/Feature/Auth/WebAccessMatrixTest.php tests/Feature/Http/NoServerErrorsTest.php tests/Feature/Billing`.
+- Run instead: `RemoveCardOnFile` with stand-ins for Square and the saved account (removed, nothing saved, bank account, refused, unknown at Square, no answer): 9 checks pass.
+- Not verified: the controllers and the three pages under Laravel (the new tests ask them); `disableCard` against Square itself; the button in the patient app's web view.
+- Not built: a remove button inside the iOS app itself (the app opens the web page above to manage the card).
+- Commit status: commit on `feature/remove-card`. Not pushed by the session.
+- Next action: owner to run the tests above.

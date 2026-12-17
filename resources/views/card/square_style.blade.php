@@ -13,6 +13,7 @@
   input[type=text]:focus { outline: 2px solid var(--red); outline-offset: 1px; }
   button { width: 100%; min-height: 46px; margin-top: 16px; border: 0; border-radius: 12px; background: var(--red); color: #fff; font: 600 15px/1 inherit; cursor: pointer; }
   button[disabled] { opacity: .55; cursor: default; }
+  button.quiet { background: #fff; color: var(--red); border: 1px solid var(--red); }
   .notice { border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-weight: 600; overflow-wrap: anywhere; }
   .notice.ok { background: #e9f6f0; color: var(--green); }
   .notice.bad { background: var(--blush); color: var(--red); }

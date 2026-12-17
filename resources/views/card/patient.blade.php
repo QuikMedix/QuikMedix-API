@@ -17,6 +17,7 @@
   input[type=text]:focus { outline: 2px solid var(--red); outline-offset: 1px; }
   button { width: 100%; min-height: 52px; margin-top: 20px; border: 0; border-radius: 14px; background: var(--red); color: #fff; font: 600 16px/1 inherit; }
   button[disabled] { opacity: .55; }
+  button.quiet { min-height: 44px; margin-top: 14px; background: #fff; color: var(--red); border: 1px solid var(--red); }
   .notice { border-radius: 14px; padding: 14px 16px; margin-top: 18px; font-weight: 600; }
   .notice.ok { background: #e9f6f0; color: var(--green); }
   .notice.bad { background: var(--blush); color: var(--red); }
@@ -32,13 +33,23 @@
   @if($saved)
     <div class="notice ok" role="status">Card saved. You can close this page and go back to the app.</div>
   @endif
+  @if(!empty($removed))
+    <div class="notice ok" role="status" id="card-removed">Card removed. It can no longer be charged.</div>
+  @endif
   @if($error !== '')
     <div class="notice bad" role="alert">{{ $error }}</div>
   @endif
   <div class="notice bad" role="alert" id="form-problem" hidden></div>
 
   @if($lastFour !== null)
-    <div class="card"><span class="on-file">Card on file: •••• {{ $lastFour }}</span></div>
+    <div class="card">
+      <span class="on-file">Card on file: •••• {{ $lastFour }}</span>
+      <form method="POST" action="{{ request()->getRequestUri() }}" id="remove-card" onsubmit="return confirm('Remove the card ending {{ $lastFour }}? A co-pay can then not be charged to it.');">
+        @csrf
+        <input type="hidden" name="remove" value="1">
+        <button type="submit" class="quiet">Remove card</button>
+      </form>
+    </div>
   @endif
 
   @unless($saved)

@@ -100,6 +100,11 @@
 @else
 <h2 class="mb-4">Payment Method: Bank Account</h2>
 @endif
+<form method="POST" id="remove-payment-method" onsubmit="return confirm('Remove this payment method? It can then not be charged, and AutoPay is switched off.');">
+    @csrf
+    <input type="hidden" name="remove" value="1">
+    <button type="submit" style="margin:0 0 10px;padding:8px 14px;border:1px solid #c90016;border-radius:6px;background:#fff;color:#c90016;cursor:pointer;">Remove Payment Method</button>
+</form>
 @endif
 <h2 style="margin-top:30px;">Add New Payment Method</h2>
 <!--

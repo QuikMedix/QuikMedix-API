@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\RemoveCardOnFile;
 use App\Actions\SaveCardOnFile;
 use App\Models\PaymentAccount;
 use App\Models\User;
@@ -15,8 +16,8 @@ use Illuminate\Http\Request;
  * reaches neither the app nor this server: only Square's one-time token is posted here.
  *
  * The signed link is the sign-in. It names one patient, expires after fifteen minutes, and lets
- * its holder replace that patient's saved card; it shows nothing about the account but the last
- * four digits of the card on file.
+ * its holder replace or remove that patient's saved card; it shows nothing about the account but
+ * the last four digits of the card on file.
  */
 class PatientCardController extends Controller
 {
@@ -25,9 +26,14 @@ class PatientCardController extends Controller
         return $this->page($this->patient($user));
     }
 
-    public function store(Request $request, string $user, SaveCardOnFile $saveCard): View
+    public function store(Request $request, string $user, SaveCardOnFile $saveCard, RemoveCardOnFile $removeCard): View
     {
         $patient = $this->patient($user);
+        if (! empty($request->input('remove'))) {
+            $error = $removeCard->handle(PaymentAccount::query()->where('user_id', $patient->id)->first());
+
+            return $this->page($patient, error: (string) $error, removed: $error === null);
+        }
         $holder = ['name' => trim((string) $request->input('name')), 'address' => trim((string) $request->input('address')), 'zip' => trim((string) $request->input('zip'))];
         if (in_array('', $holder, true) || empty($request->input('card'))) {
             return $this->page($patient, error: 'Enter the card, the name on it and the billing address and ZIP code.');
@@ -55,7 +61,7 @@ class PatientCardController extends Controller
         return $patient;
     }
 
-    private function page(User $patient, bool $saved = false, string $error = ''): View
+    private function page(User $patient, bool $saved = false, string $error = '', bool $removed = false): View
     {
         $account = PaymentAccount::query()->where('user_id', $patient->id)->first();
 
@@ -63,6 +69,7 @@ class PatientCardController extends Controller
             'patient' => $patient,
             'lastFour' => empty($account?->card) ? null : substr((string) $account->card, -4),
             'saved' => $saved,
+            'removed' => $removed,
             'error' => $error,
             'squareScript' => SquarePayments::script(),
         ]);

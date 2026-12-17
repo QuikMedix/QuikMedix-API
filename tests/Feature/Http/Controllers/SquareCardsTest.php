@@ -506,6 +506,55 @@ class SquareCardsTest extends TestCase
         $this->assertSame([1, 'card', 'cust_new', 'card_new', '4242'], array_values((array) DB::table('payment_accounts')->first(['user_id', 'type', 'profile_id', 'payment_profile_id', 'card'])));
     }
 
+    public function test_a_staff_member_removes_the_own_card(): void
+    {
+        $this->fakeSquare();
+        $this->asAdmin()->post('/cards', self::FORM)->assertOk()->assertSee('id="remove-card"', false)->assertSee('Remove card');
+
+        $this->asAdmin()->post('/cards', ['remove' => '1'])->assertOk()->assertViewHas('success', 'Card removed. It can no longer be charged.')
+            ->assertDontSee('Card on file')->assertDontSee('id="remove-card"', false)->assertSee('Add a card');
+        $this->assertSame([['card_new'], 0], [$this->square['disableCard'], DB::table('payment_accounts')->count()]);
+
+        // When Square refuses, the card stays on file.
+        $this->asAdmin()->post('/cards', self::FORM)->assertOk();
+        $this->fakeSquare(['disableCard' => [['code' => 'INTERNAL_SERVER_ERROR']]]);
+        $this->asAdmin()->post('/cards', ['remove' => '1'])->assertOk()->assertViewHas('error', 'The card could not be removed just now. Please try again in a minute.')->assertSee('Card on file: •••• 4242', false);
+        $this->assertSame(1, DB::table('payment_accounts')->count());
+    }
+
+    public function test_a_pharmacy_removes_its_payment_method_and_autopay_is_switched_off_with_it(): void
+    {
+        $this->fakeSquare();
+        $this->row('payment_pharmacy_accounts', ['pharmacy_id' => 1, 'type' => 'card', 'profile_id' => 'cust_1', 'payment_profile_id' => 'card_1', 'card' => '4242']);
+        $this->row('users', ['id' => 7, 'email' => 'mia@example.test', 'role' => 'medic', 'pharmacy_id' => 1, 'isactive' => 1, 'isblocked' => 0]);
+        $this->row('users', ['id' => 8, 'email' => 'zed@example.test', 'role' => 'medic', 'pharmacy_id' => 2, 'isactive' => 1, 'isblocked' => 0]);
+        $this->assertNull(\App\Billing\AutoPay::turnOn(1, 7));
+        $own = fn (): static => $this->actingAs(User::findOrFail(7));
+
+        $own()->get('/payment-method/1')->assertOk()->assertSee('Payment Method: Card - XXXX4242')->assertSee('id="remove-payment-method"', false)->assertSee('Remove Payment Method');
+        // Another pharmacy's account cannot remove it.
+        $this->actingAs(User::findOrFail(8))->post('/payment-method/1', ['remove' => '1'])->assertForbidden();
+        $this->assertSame([1, []], [DB::table('payment_pharmacy_accounts')->count(), $this->square['disableCard']]);
+
+        $own()->post('/payment-method/1', ['remove' => '1'])->assertOk()
+            ->assertViewHas('success', 'Payment method removed. It can no longer be charged. AutoPay was switched off, since it needs a card on file.')
+            ->assertDontSee('Payment Method: Card')->assertDontSee('id="remove-payment-method"', false);
+        $this->assertSame([['card_1'], 0, false], [$this->square['disableCard'], DB::table('payment_pharmacy_accounts')->count(), \App\Billing\AutoPay::isOn(1)]);
+
+        // A bank account has nothing at Square to disable.
+        $this->row('payment_pharmacy_accounts', ['pharmacy_id' => 1, 'type' => 'bank', 'profile_id' => 'cust_1', 'payment_profile_id' => '', 'card' => '']);
+        $own()->get('/payment-method/1')->assertSee('Payment Method: Bank Account')->assertSee('id="remove-payment-method"', false);
+        $own()->post('/payment-method/1', ['remove' => '1'])->assertOk()->assertViewHas('success', 'Payment method removed. It can no longer be charged.');
+        $this->assertSame([0, 1], [DB::table('payment_pharmacy_accounts')->count(), count($this->square['disableCard'])]);
+
+        // When Square refuses, the card stays on file and nothing else changes.
+        $this->row('payment_pharmacy_accounts', ['pharmacy_id' => 1, 'type' => 'card', 'profile_id' => 'cust_1', 'payment_profile_id' => 'card_2', 'card' => '1111']);
+        $this->assertNull(\App\Billing\AutoPay::turnOn(1, 7));
+        $this->fakeSquare(['disableCard' => [['code' => 'INTERNAL_SERVER_ERROR']]]);
+        $own()->post('/payment-method/1', ['remove' => '1'])->assertOk()->assertViewHas('error', 'The card could not be removed just now. Please try again in a minute.')->assertSee('Payment Method: Card - XXXX1111');
+        $this->assertSame([1, true], [DB::table('payment_pharmacy_accounts')->count(), \App\Billing\AutoPay::isOn(1)]);
+    }
+
     public function test_the_refill_window_adds_to_a_pharmacys_balance_from_its_saved_card_at_square(): void
     {
         DB::table('pharmacys')->where('id', 1)->update(['balance' => 10]);
