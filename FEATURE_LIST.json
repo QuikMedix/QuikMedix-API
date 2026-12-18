@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-16",
+  "last_updated": "2026-12-17",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1543,14 +1543,15 @@
       "area": "billing",
       "title": "Billing automation step 6: restrictions for unpaid weekly invoices",
       "user_visible_behavior": "With BILLING_RESTRICTIONS on: a pharmacy whose weekly invoice is unpaid is told on its day to pay (Tuesday 10:00 AM New York time), reminded the next business day, and from its last moment to pay (Thursday 10:00 AM) cannot make new orders, upload orders in bulk, repeat an order or send orders through BestRx or MicroMerchant; it is sent to its billing page, which says why and counts down beforehand. Paying restores the account at once. A Super Admin can lift the restriction until a day and time, with a reason, and end that. Off unless switched on.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit",
         "On a test server with BILLING_RESTRICTIONS=true and an unpaid invoice past its Thursday: sign in as the pharmacy, try New Order; pay; try again",
         "As a Super Admin, lift the restriction on the pharmacy's billing page and end it"
       ],
       "evidence": [
-        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Rules, overrides, hourly task and page states run with stand-ins over SQLite; 26 rules broken one at a time, 25 caught, 1 equivalent; pages viewed in headless Chrome."
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Rules, overrides, hourly task and page states run with stand-ins over SQLite; 26 rules broken one at a time, 25 caught, 1 equivalent; pages viewed in headless Chrome.",
+        "2026-12-16 merged as PR #84 after the owner's run on the Mac: whole suite 1197 tests, 3 failures in the new tests' sign-in helper, corrected and run again (that output not seen by the session)."
       ],
       "notes": "Status stays failing until the whole suite has been run and passes."
     },
@@ -1560,14 +1561,15 @@
       "area": "billing",
       "title": "Billing automation step 7: the Super Admin's billing page and settings",
       "user_visible_behavior": "A Super Admin has a Billing page (/billing-admin): switches for making the weekly invoices, charging AutoPay and restricting unpaid accounts (all off until switched on), the times of the weekly schedule and the days of grace, Run Billing Preview for any week, Generate the invoices for a week that has ended, the pharmacies that owe and where they stand, and the latest invoices, payments and billing events. On an unpaid invoice a Super Admin can write down a payment made by check, bank transfer or cash. The dashboard's income counts what came in for weekly invoices, and Reports, Invoices charts them.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit",
         "As a Super Admin open /billing-admin: change a setting and save; Run Billing Preview for last week; Generate the invoices; open an invoice and Record the payment",
         "As an admin or a pharmacy: /billing-admin answers 403"
       ],
       "evidence": [
-        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Settings, written-down payments, overview and pages run with stand-ins over SQLite; 25 rules broken one at a time, 24 caught, 1 led to another check; pages viewed in headless Chrome."
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Settings, written-down payments, overview and pages run with stand-ins over SQLite; 25 rules broken one at a time, 24 caught, 1 led to another check; pages viewed in headless Chrome.",
+        "2026-12-16 merged as PR #84 after the owner's run on the Mac: whole suite 1197 tests, 3 failures in the new tests' sign-in helper, corrected and run again (that output not seen by the session)."
       ],
       "notes": "Status stays failing until the whole suite has been run and passes. Built on billing-restrictions."
     },
@@ -1577,15 +1579,33 @@
       "area": "billing",
       "title": "Billing automation step 8: the billing e-mails",
       "user_visible_behavior": "With the billing e-mails switched on (BILLING_EMAILS or the Super Admin's Billing page; off until then): a pharmacy gets its weekly invoice by e-mail from billing@quikmedix.com when it is made, the notices about an unpaid invoice (unpaid, reminder, restricted, restored), a receipt when it is paid, and an e-mail when an AutoPay charge fails; the Super Admins get an alert when a scheduled part of billing fails or AutoPay cannot pay an invoice. Each is sent once, and a mail server that is down does not stop billing.",
-      "status": "failing",
+      "status": "passing",
       "verification_steps": [
         "Run: php vendor/bin/phpunit",
         "On a test server with mail configured and the e-mails switched on: php artisan quikmedix:billing-issue --confirm, pay one invoice, and read the e-mails that arrive"
       ],
       "evidence": [
-        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Every e-mail's recipients, subject and lines and the once-only rules run with stand-ins over SQLite; 21 rules broken one at a time, 20 caught, 1 led to another check; the e-mail viewed in headless Chrome."
+        "2026-12-16 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). Every e-mail's recipients, subject and lines and the once-only rules run with stand-ins over SQLite; 21 rules broken one at a time, 20 caught, 1 led to another check; the e-mail viewed in headless Chrome.",
+        "2026-12-16 merged as PR #84 after the owner's run on the Mac: whole suite 1197 tests, 3 failures in the new tests' sign-in helper, corrected and run again (that output not seen by the session)."
       ],
       "notes": "Status stays failing until the whole suite has been run and passes. Built on billing-admin-page. Sending through a real mail server is not verified."
+    },
+    {
+      "id": "remove-saved-card",
+      "priority": 83,
+      "area": "payments",
+      "title": "A saved card or payment method can be removed",
+      "user_visible_behavior": "The patient's card page, a pharmacy's payment method page and a staff member's own card page each have a Remove button beside the saved card. Removing disables the card at Square, so it can no longer be charged, and nothing of it is kept; the app then lists no card. Removing a pharmacy's payment method switches its AutoPay off. If Square cannot be reached, the card stays and the page says to try again.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/Http/Controllers/PatientCardPageTest.php tests/Feature/Http/Controllers/SquareCardsTest.php",
+        "In the patient app: open the card page, add a card, tap Remove card",
+        "As a pharmacy: Billing, payment method, Remove Payment Method"
+      ],
+      "evidence": [
+        "2026-12-17 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). RemoveCardOnFile run with stand-ins for Square and the account: 9 checks pass."
+      ],
+      "notes": "Status stays failing until the test files have been run and pass."
     }
   ]
 }

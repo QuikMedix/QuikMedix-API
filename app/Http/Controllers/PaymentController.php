@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Actions\NotHome;
 use App\Actions\RefillPharmacyBalance;
+use App\Actions\RemoveCardOnFile;
 use App\Actions\SaveCardOnFile;
+use App\Billing\AutoPay;
 use App\Http\Controllers\Concerns\RendersPages;
 use App\Models\Order;
 use App\Models\PaymentAccount;
@@ -32,12 +34,19 @@ class PaymentController extends Controller
 
     public const string INCOMPLETE = 'All card input is required.';
 
+    public const string REMOVED = 'Card removed. It can no longer be charged.';
+
     public function cardAdd() {
         return $this->ownCardPage();
     }
 
-    public function cardAddHandler(Request $request, SaveCardOnFile $saveCard) {
+    public function cardAddHandler(Request $request, SaveCardOnFile $saveCard, RemoveCardOnFile $removeCard) {
         $user = Auth::user();
+        if (! empty($request->input('remove'))) {
+            $error = $removeCard->handle(PaymentAccount::query()->where('user_id', $user->id)->first());
+
+            return $this->ownCardPage($error === null ? self::REMOVED : '', (string) $error);
+        }
         [$success, $error] = $this->saveCard($request, $saveCard, PaymentAccount::query()->firstOrNew(['user_id' => $user->id]), $user);
 
         return $this->ownCardPage($success, $error);
@@ -94,13 +103,21 @@ class PaymentController extends Controller
     /**
      * @param int|string $pharmacy_id
      */
-    public function cardPharmacyAddHandler($pharmacy_id, Request $request, SaveCardOnFile $saveCard) {
+    public function cardPharmacyAddHandler($pharmacy_id, Request $request, SaveCardOnFile $saveCard, RemoveCardOnFile $removeCard) {
         $pharmacy = Pharmacy::query()->where("id",$pharmacy_id)->first();
         abort_if(empty($pharmacy), 404, "Not found pharmacy");
         abort_unless(Auth::user()->can('manage-pharmacy', $pharmacy_id), 403, AccessMessages::NO_PERMISSION);
         $success = '';
         $type = (string) $request->input('type');
-        if ($type === '' || empty($request->input('name')) || empty($request->input('address')) || empty($request->input('zip')) || ($type === 'card' && empty($request->input('card')))) {
+        if (! empty($request->input('remove'))) {
+            $error = (string) $removeCard->handle(PharmacyPaymentAccount::query()->where('pharmacy_id', $pharmacy->id)->first());
+            if ($error === '') {
+                // AutoPay pays from the card on file: without one it is switched off, and the pharmacy is told.
+                $autopay = AutoPay::isOn((int) $pharmacy->id);
+                AutoPay::turnOff((int) $pharmacy->id);
+                $success = 'Payment method removed. It can no longer be charged.'.($autopay ? ' AutoPay was switched off, since it needs a card on file.' : '');
+            }
+        } elseif ($type === '' || empty($request->input('name')) || empty($request->input('address')) || empty($request->input('zip')) || ($type === 'card' && empty($request->input('card')))) {
             $error = 'All Payment Method input is required.';
         } else {
             $error = (string) $saveCard->handle(

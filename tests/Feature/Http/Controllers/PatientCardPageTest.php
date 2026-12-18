@@ -123,4 +123,50 @@ class PatientCardPageTest extends TestCase
 
         $this->assertSame('card_new', DB::table('payment_accounts')->value('payment_profile_id'));
     }
+
+    public function test_the_patient_removes_the_saved_card_and_it_is_disabled_at_square(): void
+    {
+        $this->fakeSquare();
+        $link = $this->link();
+        $this->post($link, self::FORM)->assertOk();
+
+        // The card on file comes with a way to remove it.
+        $this->get($link)->assertOk()->assertSee('Card on file: •••• 4242', false)->assertSee('id="remove-card"', false)->assertSee('name="remove" value="1"', false)->assertSee('Remove card');
+
+        $this->post($link, ['remove' => '1'])->assertOk()
+            ->assertSee('Card removed. It can no longer be charged.')
+            ->assertDontSee('Card on file')->assertDontSee('id="remove-card"', false)
+            ->assertSee('id="save-card"', false)->assertSee('Save card');
+
+        // Disabled at Square by its id, and nothing of it is kept here: the app lists no card.
+        $this->assertSame(['card_new'], $this->square['disableCard']);
+        $this->assertSame(0, DB::table('payment_accounts')->count());
+        Passport::actingAs(User::findOrFail(2));
+        $this->getJson('/api/cards')->assertOk()->assertExactJson(['card' => '']);
+        $this->app['auth']->forgetGuards();
+
+        // Without a card there is nothing to remove, and Square is not asked.
+        $this->post($link, ['remove' => '1'])->assertOk()->assertDontSee('could not be removed');
+        $this->assertCount(1, $this->square['disableCard']);
+        $this->get($link)->assertOk()->assertDontSee('id="remove-card"', false);
+    }
+
+    public function test_a_card_square_will_not_disable_stays_on_file_and_one_square_does_not_know_is_removed(): void
+    {
+        $this->fakeSquare();
+        $link = $this->link();
+        $this->post($link, self::FORM)->assertOk();
+
+        // Square refuses: the card stays, since it could still be charged.
+        $this->fakeSquare(['disableCard' => [['code' => 'INTERNAL_SERVER_ERROR']]]);
+        $this->post($link, ['remove' => '1'])->assertOk()
+            ->assertSee('The card could not be removed just now. Please try again in a minute.')
+            ->assertSee('Card on file: •••• 4242', false)->assertDontSee('Card removed');
+        $this->assertSame(1, DB::table('payment_accounts')->count());
+
+        // Square does not have it (it was saved in Square's other environment): there is nothing left to charge, so it goes.
+        $this->fakeSquare(['disableCard' => [['code' => 'NOT_FOUND']]]);
+        $this->post($link, ['remove' => '1'])->assertOk()->assertSee('Card removed. It can no longer be charged.');
+        $this->assertSame(0, DB::table('payment_accounts')->count());
+    }
 }
