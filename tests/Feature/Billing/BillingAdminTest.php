@@ -150,7 +150,7 @@ class BillingAdminTest extends TestCase
         }
         // Only the Super Admin has it in the menu.
         $this->as(10)->get('/billing-admin')->assertOk()->assertSee('id="topnav-billing-admin"', false);
-        $this->as(13)->get('/')->assertDontSee('id="topnav-billing-admin"', false);
+        $this->as(13)->get('/')->assertDontSee('id="topnav-billing-admin"', false)->assertDontSee('id="topnav-service-areas"', false);
     }
 
     public function test_a_super_admin_writes_down_a_payment_made_without_square(): void

@@ -480,6 +480,12 @@
                                         <span>Billing</span>
                                     </a>
                                 </li>
+                                <li class="nav-item @if(Request::is('service-areas')){{'active'}}@endif">
+                                    <a href="/service-areas" class="nav-link @if(Request::is('service-areas')){{'active'}}@endif" id="topnav-service-areas">
+                                        <i class="ti-map-alt"></i>
+                                        <span>Service Areas</span>
+                                    </a>
+                                </li>
                                 @endif
                                 <li class="nav-item">
                                     <a href="/ads" class="nav-link">
