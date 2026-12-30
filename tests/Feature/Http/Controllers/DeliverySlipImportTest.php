@@ -134,4 +134,17 @@ class DeliverySlipImportTest extends TestCase
         $this->assertSame([2, 2, '4.50', 'Jane', '40.6935,-73.9916'], [(int) $order->pharmacy_id, (int) $order->delivery_time_id, number_format((float) $order->copay, 2), $patient->name, $patient->location]);
         $this->assertSame([['1234567-00', '2026-12-01']], DB::table('rxs')->where('order_id', $order->id)->get()->map(fn (object $rx): array => [$rx->rx_id, $rx->rx_date])->all());
     }
+
+    public function test_a_review_screen_is_not_saved_where_the_delivery_asked_for_is_closed(): void
+    {
+        // The check of new orders against the Service Areas, switched on: as installed Same Day is open in New York and Next Day nowhere.
+        config(['service.enforce' => true]);
+        $form = ['save' => 1, 'name' => 'Jane', 'last_name' => 'Doe', 'phone' => '(917) 555-0102', 'address' => '12 Court St, Brooklyn, NY 11201', 'zip' => '11201', 'copay' => '4.50',
+            'delivery_method' => 1, 'delivery_time' => 1, 'count_bags' => 1, 'type_driver' => 1, 'rx_id' => ['1234567-00'], 'rx_date' => ['2026-12-01']];
+
+        $this->send($form)->assertOk()->assertSee('The order was not saved: Next Day delivery is not open in New York yet.')->assertSee('name="name" value="Jane"', false);
+        $this->send(['delivery_time' => 2, 'address' => '500 Elm Ave, Columbus, OH 43215', 'zip' => '43215'] + $form)->assertOk()->assertSee('The order was not saved: Same Day delivery is not open in Ohio yet.');
+
+        $this->assertSame([0, 0, 0], [DB::table('orders')->count(), DB::table('rxs')->count(), DB::table('users')->where('role', 'user')->count()]);
+    }
 }

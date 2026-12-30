@@ -516,4 +516,17 @@ class OrderSheetImportTest extends TestCase
         $this->check($this->csv([self::HEADINGS, $this->sam()]));
         $this->assertCount(1, Storage::disk('local')->files(OrderSheetImportController::FOLDER));
     }
+
+    public function test_an_order_is_left_out_with_the_reason_where_the_delivery_asked_for_is_closed(): void
+    {
+        // The check of new orders against the Service Areas, switched on: as installed Same Day is open in New York and New Jersey, Next Day nowhere.
+        config(['service.enforce' => true]);
+        $checked = $this->check($this->csv([self::HEADINGS, $this->jane(['Delivery time' => 'Same day']), $this->sam()]))->assertOk();
+
+        $this->create($checked)->assertOk()->assertSee('Next Day delivery is not open in New Jersey yet. No order was made.');
+
+        // Jane's Same Day order is made; Sam's Next Day order is not, and no account is made for him.
+        $this->assertSame([1, 2], [DB::table('orders')->count(), (int) DB::table('orders')->value('delivery_time_id')]);
+        $this->assertSame(1, DB::table('users')->where('role', 'user')->count());
+    }
 }

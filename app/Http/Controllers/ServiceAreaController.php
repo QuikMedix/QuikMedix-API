@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RendersPages;
+use App\Support\ServiceGate;
 use App\Support\ServiceMap;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -10,7 +11,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Service Areas, the Super Admin's page for where QuikMedix delivers: each state's Same Day and
  * Next Day switches, its hub and what has to be in place before it opens; the hubs and whether
- * each is in use; opening Same Day in every approved state at once; and the first hub's set-up.
+ * each is in use; opening Same Day in every approved state at once; the first hub's set-up; and
+ * whether new orders are checked against the map.
  * Super Admin only (routes/web/billing.php).
  */
 class ServiceAreaController extends Controller
@@ -27,7 +29,9 @@ class ServiceAreaController extends Controller
                 'same_day' => ServiceMap::availability($state, ServiceMap::SAME_DAY), 'next_day' => ServiceMap::availability($state, ServiceMap::NEXT_DAY)];
         }
         $states = ServiceMap::states();
-        $view = view('service.areas', ['states' => $states, 'hubs' => ServiceMap::hubs(), 'check' => $check,
+        // What the check of new orders would have said of the last week's orders; the page opens without it when it cannot be worked out.
+        $gate = ['on' => ServiceGate::on(), 'look' => rescue(fn (): array => ServiceGate::lookBack(), null)];
+        $view = view('service.areas', ['states' => $states, 'hubs' => ServiceMap::hubs(), 'check' => $check, 'gate' => $gate,
             'waiting' => count(array_filter($states, fn (object $state): bool => ! $state->same_day && $state->compliance_approved && $state->operational_ready)),
             'error' => session()->get('error'), 'notice' => session()->get('service_notice'), 'title' => 'Service Areas', 'br1' => 'Service Areas', 'br2' => 'Super Admin']);
 
@@ -39,6 +43,17 @@ class ServiceAreaController extends Controller
         $refused = ServiceMap::save((array) $request->input('states', []), (int) Auth::id());
 
         return redirect('/service-areas')->with($refused === null ? ['service_notice' => 'The service areas are saved.'] : ['error' => $refused]);
+    }
+
+    /** Switches the check of new orders against the map on or off. */
+    public function gate(Request $request)
+    {
+        $on = ! empty($request->input('enforce'));
+        ServiceGate::turn($on, (int) Auth::id());
+
+        return redirect('/service-areas')->with(['service_notice' => $on
+            ? 'New orders are now checked against the service areas.'
+            : 'New orders are not checked against the service areas: they are taken as before.']);
     }
 
     /** Opens Same Day in every state that is approved for compliance and ready to operate. */

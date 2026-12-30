@@ -9,6 +9,7 @@ use App\Support\Branding;
 use App\Support\DispatchZones;
 use App\Support\Notifications;
 use App\Support\OrderStatus;
+use App\Support\ServiceGate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +44,15 @@ class CreateSheetOrders
                 $already = $patient === null ? null : ReadOrderSheet::alreadyOrdered($pharmacyId, $patient->id, array_column($order['rxs'], 'rx_id'));
                 if ($already !== null) {
                     $failed[] = ['rows' => $order['rows'], 'who' => $who, 'message' => 'RX '.rtrim($already->rx_id, '-').' is already on order #'.$already->id.' of this customer, so no second order was made.'];
+
+                    continue;
+                }
+                // The Service Areas: the delivery asked for has to be open in the state of the address the order goes to (when that check is on).
+                $closed = $patient !== null && empty($order['address_changes'])
+                    ? ServiceGate::refusal($patient, $order['delivery_time'])
+                    : ServiceGate::refusalAt($order['found_address'] ?? null, $order['zip'] ?? null, $order['delivery_time']);
+                if ($closed !== null) {
+                    $failed[] = ['rows' => $order['rows'], 'who' => $who, 'message' => $closed.' No order was made.'];
 
                     continue;
                 }

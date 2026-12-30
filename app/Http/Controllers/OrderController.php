@@ -33,6 +33,8 @@ use Zadarma_API\Api as Zadarma_API;
 use App\Support\AccessMessages;
 use App\Actions\RecalculateDriverEta;
 use App\Support\CopayStatus;
+use App\Support\ServiceGate;
+use App\Support\ServiceMap;
 
 /**
  * A pharmacy's orders: the list, create, show, edit, preview, statistics and call recordings.
@@ -127,6 +129,11 @@ class OrderController extends Controller
             // Repeating an order makes a new one: not while the pharmacy is blocked from making orders.
             if(Auth::user()->orders_blocked()) {
                 return redirect("billing/".Auth::user()->pharmacy_id, 302);
+            }
+            // Nor where the delivery it asks for is not open any more (Service Areas).
+            $repeated = DB::table('orders')->where('id', $request->input('order_id'))->first(['user_id', 'delivery_time_id', 'type_driver']);
+            if ($repeated !== null && ($closed = ServiceGate::refusalFor($repeated->user_id, $repeated->delivery_time_id, $repeated->type_driver)) !== null) {
+                return redirect("orders/$pharmacy_id")->with('service_error', 'The order was not repeated. '.$closed);
             }
             [$pharmacy_id, $order_id] = app(RepeatOrder::class)->handle($request->input('order_id'));
             return redirect("orders/$pharmacy_id/edit/$order_id");
@@ -230,6 +237,11 @@ class OrderController extends Controller
             'rf_id.*.regex' => 'Rf# must be a number of up to 4 digits.',
             'rx_count.*.min' => 'Qty must be at least 1.',
         ]);
+        // The Service Areas: the delivery asked for has to be open in the state of the customer's address (when that check is on).
+        $closed = ServiceGate::refusalFor($request->input('facility') ?: $request->input('user'), $request->input('delivery_time'), $request->input('type_driver'));
+        if ($closed !== null) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['delivery_time' => $closed]);
+        }
     }
 
     /**
@@ -561,6 +573,11 @@ class OrderController extends Controller
                 abort_unless((int) $order->statuse_id === 1 && $statusId === 5, 403);
             }
             $changeOrderStatus->assertCanChangeManually((int) $order->statuse_id, $statusId);
+            // An order moved to the other network (Next Day to Same Day, or back) is checked like a new one (Service Areas).
+            if (is_scalar($request->input('delivery_time')) && $request->filled('delivery_time') && ServiceMap::network($request->input('delivery_time')) !== ServiceMap::network($order->delivery_time_id)
+                && ($closed = ServiceGate::refusalFor($order->user_id, $request->input('delivery_time'), $request->input('type_driver') ?: $order->type_driver)) !== null) {
+                return redirect("orders/$pharmacy_id")->with('service_error', "Order #$order_id was not changed. ".$closed);
+            }
 
             $this->saveOrderChanges($request, $order, $validated);
             // The switch is on the form only where ID checks are set up; a form without it changes nothing.

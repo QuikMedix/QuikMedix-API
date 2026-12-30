@@ -111,6 +111,39 @@
 
     <div class="col-12">
         <div class="card">
+            <div class="card-body text-black" id="service-gate">
+                <h5 class="card-title mb-2">New orders checked against this map: <span id="service-gate-state">{{ $gate['on'] ? 'On' : 'Off' }}</span></h5>
+                <p class="mb-2 text-muted">Off: orders are taken as before, whatever the map says. On: an order for a QuikMedix driver is taken only when its delivery is open in the state of the customer's address; Same day, ASAP and After Hours orders ask for Same Day, Next day orders for Next Day. Orders a pharmacy's own driver delivers are never refused.</p>
+                @if($gate['look'] !== null)
+                <div id="service-gate-look" class="mb-2">
+                    @if($gate['look']['orders'] === 0)
+                    <p class="mb-0">No order for a QuikMedix driver was made in the last {{ $gate['look']['days'] }} days, so there is nothing to compare with.</p>
+                    @elseif($gate['look']['refused'] === 0)
+                    <p class="mb-0">The last {{ $gate['look']['days'] }} days: {{ $gate['look']['orders'] }} {{ $gate['look']['orders'] === 1 ? 'order' : 'orders' }} for QuikMedix drivers, and the check would have taken every one.</p>
+                    @else
+                    <p class="mb-1">The last {{ $gate['look']['days'] }} days: {{ $gate['look']['orders'] }} {{ $gate['look']['orders'] === 1 ? 'order' : 'orders' }} for QuikMedix drivers. With the check on, <strong>{{ $gate['look']['refused'] }}</strong> would not have been taken:</p>
+                    <ul class="mb-0">
+                        @foreach($gate['look']['reasons'] as $why => $count)
+                        <li>{{ $count }}: {{ $why }}</li>
+                        @endforeach
+                    </ul>
+                    @endif
+                </div>
+                @endif
+                <form method="POST" action="/service-areas/check" id="service-gate-form">
+                    @csrf
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="enforce" value="1" id="gate-enforce" @if($gate['on']) checked @endif>
+                        <label class="form-check-label" for="gate-enforce">Check new orders against the service areas</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
             <div class="card-body text-black">
                 <h5 class="card-title mb-2">Hubs</h5>
                 @if(count($hubs) === 0)

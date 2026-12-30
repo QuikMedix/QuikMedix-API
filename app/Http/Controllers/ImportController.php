@@ -223,6 +223,10 @@ class ImportController extends Controller
             if (! in_array((string) $request->input('delivery_time'), ['1', '2', '3', '4'], true) || ! DB::table('delivery_methods')->where('id', $request->input('delivery_method'))->exists()) {
                 return $again('The order was not saved: choose the delivery option and the delivery time.');
             }
+            // The Service Areas: the delivery asked for has to be open in the state of this address (when that check is on).
+            if (($closed = \App\Support\ServiceGate::refusalAt($typed['address'], $typed['zip'], $request->input('delivery_time'))) !== null) {
+                return $again('The order was not saved: '.$closed);
+            }
             if (empty(app(\App\Actions\GeocodeAddress::class)->response($typed['address'])->results[0]->geometry->location)) {
                 return $again('The order was not saved: the address could not be found on the map. Check it and send again.');
             }

@@ -1491,3 +1491,23 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - On the server after merging: `php artisan migrate --force`.
 - Commit status: commit on `feature/service-areas`. Not pushed by the session.
 - Next action: owner to run the suite; then the owner's answers to the decisions above, and part 2.
+
+## Session log — 2026-12-31: new orders checked against the service areas (expansion brief, part 2a)
+
+- Part 1 is merged (PR #86). The owner asked for the next part.
+- What the rest of the Same Day part needs was looked at first: orders are made in seven places (the order form, the facility order form, the uploaded sheet, the delivery slip import, repeating an order, BestRx, MicroMerchant); every route offer is published by dispatch by hand, needs a dispatch zone (NY and NJ counties only) and is shown to every driver wherever they are; drivers report `work_now` and their GPS position. So "Same Day in a state with no zones" needs offers made by the system and matched to drivers by position. That is the next piece; this one is the check that decides whether an order may be taken at all, which the matching stands on.
+- Built (branch `feature/service-gate`):
+  - `App\Support\ServiceGate`: `refusal(patient, delivery time, type of driver)`, `refusalFor(patient id, ...)`, `refusalAt(address, zip, ...)`: why an order is not taken, or null. The state is that of the address deliveries go to (the primary one of the patient's three): by its ZIP code or the state written in it, or else by the dispatch zone it lies in. Same day, ASAP and After Hours ask for Same Day; Next day asks for Next Day and the state's hub.
+  - Off until switched on: `SERVICE_AREAS_ENFORCED`, or the new card on the Service Areas page (`service_settings`, a saved choice wins over the server's setting). While off, nothing is refused and nothing changes.
+  - An order the pharmacy's own driver delivers is never refused. The check never stops an order by failing itself: a problem is reported and the order is taken.
+  - Asked in all seven places, each answering in its own way: the order form as a validation message; the facility form, repeat and edit (an order moved from one network to the other) as a red notice on the orders page; the slip import on its review screen with what was typed; the sheet as a row left out with the reason; BestRx and MicroMerchant as their "request is invalid" answer (400, the shape they already use for a missing phone).
+  - The page's card also says what the check would have refused of the last 7 days' orders, on or off, so it can be looked at before it is switched on.
+- Decisions taken that the owner should confirm: (1) the state is the patient's, not the pharmacy's: a pharmacy in an open state cannot send into a closed one; (2) an address whose state cannot be told is refused once the check is on, with the request to add the ZIP code; (3) partner software gets a refusal, not an order that waits.
+- Left of this part: offers made by the system for Same Day orders and shown to drivers by distance; pay by distance; returns to the pharmacy; hours. Then parts 3 to 5 as listed on 2026-12-30.
+- Not done here: the sheet's check screen does not warn yet (the row is left out when the orders are made); the patient app is not told why a refill could not become an order.
+- NOT run in the session: PHPUnit, Pint, Larastan (PHP 8.3 and no `vendor/` there). To run before merging: `php vendor/bin/phpunit` (the whole suite: seven places that make orders were touched).
+- Run instead: `ServiceGate` and the card with stand-ins for the database and Blade: every check passes (off as installed, the server's setting and the saved choice, each rule, the primary address, the zone, nobody, a written address, a hub out of use, the look back with what it leaves out, the card in five states, a failure taking the order, no settings table). 32 deliberate faults put into `ServiceGate` and the card one at a time: 31 caught, 1 changes nothing (an open delivery has no reason to give). The card looked at in headless Chrome.
+- Not verified: the seven places themselves, the controller and the migration under Laravel (the new tests ask five of the seven, and the edit: the order form, repeat, BestRx, the slip import and the sheet; the facility form and MicroMerchant have no test that reaches them).
+- On the server after merging: `php artisan migrate --force`. The check stays off.
+- Commit status: commit on `feature/service-gate`. Not pushed by the session.
+- Next action: owner to run the suite.
