@@ -8,6 +8,7 @@ use App\Support\Notifications;
 use App\Support\OrderStatus;
 use App\Support\PickupSummary;
 use App\Support\RouteOffers;
+use App\Support\ServiceMap;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +52,9 @@ class PublishRouteOffer
             $states = DB::table('orders')->whereIn('id', $ids)->get(['id', 'statuse_id', 'delivery_time_id']);
             $hub = empty($details['hub_office_id']) ? null : DB::table('offices')->where('id', $details['hub_office_id'])->first();
             if ($hub === null && $states->contains(fn (object $order): bool => (int) $order->statuse_id === OrderStatus::HUB)) {
-                $hub = DB::table('offices')->orderBy('id')->first();
+                // The hub that serves the zone's state (Service Areas), or without one the first office, as before.
+                $serving = ServiceMap::hubFor($zone->state);
+                $hub = ($serving === null ? null : DB::table('offices')->where('id', $serving)->first()) ?? DB::table('offices')->orderBy('id')->first();
             }
             DB::table('route_offer_orders')->insert($states->map(fn (object $order): array => [
                 'route_offer_id' => $offer->id, 'order_id' => $order->id, 'leg' => RouteOffers::leg($order, $hub !== null),

@@ -3,6 +3,7 @@
 use App\Http\Controllers\BillingAdminController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ServiceAreaController;
 use App\Http\Controllers\QuickbookController;
 use App\Http\Controllers\WeeklyBillingController;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,15 @@ Route::middleware('role:superadmin')->group(function (): void {
     Route::post('/billing-admin/settings', [BillingAdminController::class, 'settings']);
     Route::post('/billing-admin/issue', [BillingAdminController::class, 'issue']);
     Route::post('/billing/{pharmacy_id}/weekly/{invoice_id}/record-payment', [BillingAdminController::class, 'recordPayment']);
+});
+
+// Service areas: which states have Same Day and Next Day, each by itself, and the hub each state's Next Day goes through.
+Route::middleware('role:superadmin')->group(function (): void {
+    Route::get('/service-areas', [ServiceAreaController::class, 'index']);
+    Route::post('/service-areas', [ServiceAreaController::class, 'save']);
+    Route::post('/service-areas/same-day-nationwide', [ServiceAreaController::class, 'sameDayNationwide']);
+    Route::post('/service-areas/launch', [ServiceAreaController::class, 'launch']);
+    Route::post('/service-areas/hub/{office_id}', [ServiceAreaController::class, 'hub']);
 });
 
 Route::get('/cards', [PaymentController::class, 'cardAdd'])->middleware('role:superadmin,admin,dispadmin,logist');

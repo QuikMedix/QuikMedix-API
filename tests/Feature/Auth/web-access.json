@@ -606,6 +606,11 @@
         "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "GET /service-areas": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "GET /settings/admin_areas": {
         "login": "guest",
         "no permission": "admin dispadmin logist medic sale driver user facility hub",
@@ -1291,6 +1296,26 @@
     "POST /routes/preview": {
         "login": "guest",
         "no permission": "medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /service-areas": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /service-areas/hub/1": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /service-areas/launch": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
+    "POST /service-areas/same-day-nationwide": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
     "POST /settings/admin_areas/add": {

@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-17",
+  "last_updated": "2026-12-30",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1606,6 +1606,23 @@
         "2026-12-17 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). RemoveCardOnFile run with stand-ins for Square and the account: 9 checks pass."
       ],
       "notes": "Status stays failing until the test files have been run and pass."
+    },
+    {
+      "id": "service-areas-by-state",
+      "priority": 84,
+      "area": "dispatch",
+      "title": "Service areas: Same Day and Next Day switched state by state, with the hub each state's Next Day goes through",
+      "user_visible_behavior": "The Super Admin's Service Areas page lists every state with separate switches for Same Day and Next Day, registration of pharmacies and drivers, compliance approval and readiness, and the state's Next Day hub. Same Day opens only in an approved and ready state and needs no hub; one action opens it in every such state. Next Day opens only with a hub in use; a first-hub action names an office QuikMedix Brooklyn Hub for New York, New Jersey and Connecticut. Closing Next Day or taking a hub out of use never closes Same Day. An address or ZIP code can be checked. Orders are not refused by the map yet.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/RouteOffers/ServiceAreasTest.php tests/Feature/RouteOffers/ServiceAreaRoutesTest.php tests/Unit/Support/ServiceMapStatesTest.php tests/Feature/Auth/WebAccessMatrixTest.php",
+        "As Super Admin: Service Areas, set up the first hub, check a Brooklyn address and an Ohio ZIP code",
+        "Tick compliance approved and ready to operate for a state, then Activate Same Day nationwide"
+      ],
+      "evidence": [
+        "2026-12-30 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). ServiceMap and the page run with stand-ins for the database and Blade: all checks pass; the unit test file run with a stand-in for the assertions: 6 tests, 98 assertions; 35 of 35 deliberate faults caught."
+      ],
+      "notes": "Part 1 of the geographic and expansion brief. Status stays failing until the test files have been run and pass. Enforcement at order time, Same Day matching and pricing nationwide, Next Day hub routing and hub expansion tools are later parts."
     }
   ]
 }
