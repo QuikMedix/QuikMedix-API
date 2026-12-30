@@ -76,6 +76,10 @@ class FacilityOrderController extends Controller
             }
         }
         if($request->input('save')>0) {
+            // The Service Areas: the delivery asked for has to be open in the state of the facility's address (when that check is on).
+            if (($closed = \App\Support\ServiceGate::refusalFor($request->input('facility'), $request->input('delivery_time'))) !== null) {
+                return redirect("orders/$pharmacy_id")->with('service_error', 'The order was not saved. '.$closed);
+            }
             $id_max = Order::query()->max('id')+1;
             $copay = (empty($request->input('copay')))?'0':round($request->input('copay'),2);
             $statuse_copay = (empty($request->input('copay')))?'1':'2';

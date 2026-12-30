@@ -137,6 +137,17 @@ class BestRxController extends Controller
                         }
                         $patient = DB::table("users")->where("phone",$patient_phone)->where("pharmacy_id",$pharmacy_auth->id)->first();
                     }
+                    // The Service Areas: the delivery asked for has to be open in the state of the patient's address (when that check is on).
+                    if (($closed = \App\Support\ServiceGate::refusal($patient, $delivery_time_id)) !== null) {
+                        return response()->json([
+                            'messages'=>[
+                                'message_code'=>'DIS0001',
+                                'message' => 'Your request is invalid ('.$closed.')',
+                                'message_type' => 2
+                            ],
+                            'request_is_valid'=>FALSE
+                        ], 400);
+                    }
                     $id_max = Order::query()->max('id')+1;
                     $copay=$response->amount_to_collect;
                     $data=[];

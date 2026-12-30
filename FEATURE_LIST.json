@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-30",
+  "last_updated": "2026-12-31",
   "features": [
     {
       "id": "orders-qr-status",
@@ -1623,6 +1623,23 @@
         "2026-12-30 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). ServiceMap and the page run with stand-ins for the database and Blade: all checks pass; the unit test file run with a stand-in for the assertions: 6 tests, 98 assertions; 35 of 35 deliberate faults caught."
       ],
       "notes": "Part 1 of the geographic and expansion brief. Status stays failing until the test files have been run and pass. Enforcement at order time, Same Day matching and pricing nationwide, Next Day hub routing and hub expansion tools are later parts."
+    },
+    {
+      "id": "service-gate-new-orders",
+      "priority": 85,
+      "area": "dispatch",
+      "title": "New orders are checked against the service areas, once switched on",
+      "user_visible_behavior": "With the check switched on (Service Areas page, off as installed), an order for a QuikMedix driver is taken only when its delivery is open in the state of the customer's delivery address: Same day, ASAP and After Hours need Same Day there, Next day needs Next Day and a hub in use. The refusal says why, on the order form, the facility form, repeat, edit, the slip import, the uploaded sheet and to BestRx and MicroMerchant. Orders the pharmacy's own driver delivers are never refused. The page says what the check would have refused of the last 7 days' orders.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/RouteOffers/ServiceGateTest.php tests/Feature/RouteOffers/ServiceAreasTest.php tests/Feature/Http/Controllers/DeliverySlipImportTest.php tests/Feature/Http/Controllers/OrderSheetImportTest.php tests/Feature/Auth/WebAccessMatrixTest.php",
+        "As Super Admin: Service Areas, read the last 7 days' line, tick 'Check new orders against the service areas', Save",
+        "As a pharmacy: make a Next day order for a customer in a state with no hub and read the message"
+      ],
+      "evidence": [
+        "2026-12-31 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). ServiceGate and the card run with stand-ins for the database and Blade: all checks pass; 31 of 32 deliberate faults caught, 1 equivalent."
+      ],
+      "notes": "Part 2a of the geographic and expansion brief. Status stays failing until the test files have been run and pass. The facility order form and MicroMerchant have no test that reaches them."
     }
   ]
 }

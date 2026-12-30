@@ -1303,6 +1303,11 @@
         "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "POST /service-areas/check": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /service-areas/hub/1": {
         "login": "guest",
         "no permission": "admin dispadmin logist medic sale driver user facility hub",

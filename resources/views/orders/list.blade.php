@@ -198,6 +198,9 @@
     @if(session('slip_error'))
         <div class="alert alert-danger" role="alert" id="slip-error">{{ session('slip_error') }}</div>
     @endif
+    @if(session('service_error'))
+        <div class="alert alert-danger" role="alert" id="service-error">{{ session('service_error') }}</div>
+    @endif
     @if(request()->integer('added') > 0)
         <div class="alert alert-success" role="status">
             Order created.

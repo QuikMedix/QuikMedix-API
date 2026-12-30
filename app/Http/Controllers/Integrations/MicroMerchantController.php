@@ -196,6 +196,13 @@ class MicroMerchantController extends Controller
                         }
                         $patient = DB::table("users")->where("phone",$patient_phone)->where("pharmacy_id",$pharmacy_auth->id)->first();
                     }
+                    // The Service Areas: the delivery asked for has to be open in the state of the patient's address (when that check is on).
+                    if (($closed = \App\Support\ServiceGate::refusal($patient, $delivery_time_id)) !== null) {
+                        return response()->json([
+                            'message' => 'Your request is invalid ('.$closed.')',
+                            'errors' => 'Bad Request'
+                        ], 400);
+                    }
                     $id_max = Order::query()->max('id')+1;
                     $copay=0;
                     $fridge=0;
