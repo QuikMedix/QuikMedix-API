@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\RespondsWithApiErrors;
 use App\Http\Controllers\Controller;
 use App\Models\RouteOffer;
 use App\Support\RouteOffers;
+use App\Support\SameDayOffers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,15 @@ class RouteOfferController extends Controller
             ->where('route_offers.status', RouteOffer::OPEN)->orderBy('route_offers.delivery_date')->orderBy('route_offers.id')
             ->get(['route_offers.*', 'dispatch_zones.name as zone_name', 'dispatch_zones.state as zone_state']);
         $open = [];
+        $position = false;
         foreach ($offers as $offer) {
+            // One of the system's own Same Day offers is shown to the drivers near its pharmacy; the radius grows while it waits.
+            if (! empty($offer->same_day)) {
+                $position = $position === false ? SameDayOffers::driverPosition($request->user()->id) : $position;
+                if (! SameDayOffers::visibleTo($offer, $position)) {
+                    continue;
+                }
+            }
             $orders = RouteOffers::freeOrders($offer->id);
             if ($orders->isNotEmpty()) {
                 $open[] = RouteOffers::forDriver($offer, $orders);

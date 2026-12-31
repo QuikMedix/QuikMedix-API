@@ -288,6 +288,7 @@ class ImportController extends Controller
             }
             Order::query()->insert(['id'=>$id_max,'pharmacy_id' => $pharmacy_id, 'medic_id' => Auth::user()->id, 'driver_id'=>$driver_id, 'user_id' => $user->id, 'copay' => $copay, 'statuse_copay' => $statuse_copay, 'delivery_method_id' => $request->input('delivery_method'), 'special_instructions' => $special_instructions, 'count_bags' => $request->input('count_bags'), 'extra_charge_driver'=>floatval($request->input('extra_charge_driver')), 'type_driver' => $request->input('type_driver'), 'delivery_time_id' => $request->input('delivery_time'), 'delivery_time_range' => $delivery_time_range, 'delivery_date'=>$delivery_date, 'fridge' => $fridge]);
             DispatchZones::stampOrder($id_max);
+            \App\Actions\OfferSameDayOrder::quietly($id_max);
             app(\App\Actions\QuoteDelivery::class)->remember($id_max);
             DeliverySlips::attach($id_max, Auth::id(), is_string($kept['word']) ? $kept['word'] : null, is_string($kept['name']) ? $kept['name'] : null);
             Notifications::send_push($user->id,"QuikMedix","QuikMedix is greeting you! Your order #$id_max is ready to be shipped to this address: $user->address If the address is wrong, please contact ".\App\Support\Branding::supportContact()." as soon as possible");

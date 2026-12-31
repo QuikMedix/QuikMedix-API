@@ -70,6 +70,7 @@ class CreateSheetOrders
             }
             // The order's zone and its ID check are part of the order; they are set before the next one is made.
             DispatchZones::stampOrder($orderId);
+            \App\Actions\OfferSameDayOrder::quietly($orderId);
             CustomerIdCheck::ask($orderId, (bool) $order['id_check']);
             $toAnnounce[] = [$orderId, $patientId, $order];
         }

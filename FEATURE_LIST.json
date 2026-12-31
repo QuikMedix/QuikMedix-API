@@ -1640,6 +1640,23 @@
         "2026-12-31 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). ServiceGate and the card run with stand-ins for the database and Blade: all checks pass; 31 of 32 deliberate faults caught, 1 equivalent."
       ],
       "notes": "Part 2a of the geographic and expansion brief. Status stays failing until the test files have been run and pass. The facility order form and MicroMerchant have no test that reaches them."
+    },
+    {
+      "id": "same-day-offers-by-distance",
+      "priority": 86,
+      "area": "dispatch",
+      "title": "Same Day orders are offered by the system to the drivers near the pharmacy, once switched on",
+      "user_visible_behavior": "With the switch on (Service Areas page, off as installed), a Same day, ASAP or After Hours order for a QuikMedix driver is put in a route offer the moment it is made: from its pharmacy straight to the patient, no hub, paid by distance, where Same Day is open in the state. Orders of one pharmacy that wait together share an offer. The driver app lists the offer to drivers whose last position is within a radius of the pharmacy that grows while it waits; drivers on shift nearby are told at once. Outside the county zones the offer is made in a zone for the rest of the state. Dispatch sees and handles these offers on Route Offers like its own.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/RouteOffers/SameDayOffersTest.php tests/Feature/RouteOffers/ServiceGateTest.php tests/Feature/Auth/WebAccessMatrixTest.php",
+        "As Super Admin: Service Areas, set the pay and the radius, tick 'Offer Same Day orders to nearby drivers as they are made', Save",
+        "As a pharmacy make a Same day order; as a driver near that pharmacy open Available Routes"
+      ],
+      "evidence": [
+        "2026-12-31 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). SameDayOffers and the card run with stand-ins for the database and Blade: all checks pass; 39 of 41 deliberate faults caught, 2 equivalent. OfferSameDayOrder and the app's list were not run in any form."
+      ],
+      "notes": "Part 2b of the geographic and expansion brief. Status stays failing until the test files have been run and pass. The pay and radius numbers are starting values for the owner to set."
     }
   ]
 }

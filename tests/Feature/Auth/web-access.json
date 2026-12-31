@@ -1323,6 +1323,11 @@
         "no permission": "admin dispadmin logist medic sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "POST /service-areas/same-day-offers": {
+        "login": "guest",
+        "no permission": "admin dispadmin logist medic sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /settings/admin_areas/add": {
         "login": "guest",
         "no permission": "admin dispadmin logist medic sale driver user facility hub",

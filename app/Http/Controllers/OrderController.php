@@ -269,6 +269,7 @@ class OrderController extends Controller
             return $order_id;
         });
         DispatchZones::stampOrder($order_id);
+        \App\Actions\OfferSameDayOrder::quietly($order_id);
 
         return $order_id;
     }
