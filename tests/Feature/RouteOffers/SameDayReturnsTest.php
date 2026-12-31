@@ -87,6 +87,8 @@ class SameDayReturnsTest extends HubRouteTest
 
     public function test_the_drivers_list_says_return_to_pharmacy_and_a_pickup_stays_a_pickup(): void
     {
+        // An order's status has to be one of the statuses: Refused is not among those every test here starts with.
+        $this->add('statuses', ['id' => 9, 'name' => 'Refused']);
         $this->onTheWay();
         $this->failAtTheDoor(30, 20);
         $this->failAtTheDoor(31, 20, 9);
