@@ -10,6 +10,7 @@ use App\Models\RouteStop;
 use App\Support\GeoPoint;
 use App\Support\OrderAttempts;
 use App\Support\OrderStatus;
+use App\Support\SameDayReturns;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -72,10 +73,12 @@ class FinalizeFailedDelivery
     }
 
     /**
-     * QuikMedix drivers return the packages to the office; pharmacy drivers return them to their pharmacy.
+     * QuikMedix drivers return the packages to the office, or to the order's pharmacy on a Same Day offer the system made; pharmacy drivers return them to their pharmacy.
      */
     private function addReturnStop(int $orderId, int $driverId, ?int $driverPharmacyId, stdClass $routeNeed): void
     {
+        // A Same Day order the system offered has no hub behind it: it goes back to the pharmacy it came from.
+        $driverPharmacyId = $driverPharmacyId ?: SameDayReturns::pharmacyFor($orderId, $driverId);
         [$type, $typeId] = empty($driverPharmacyId) ? ['office', null] : ['pharmacy', $driverPharmacyId];
 
         $nextStop = DB::table('routes_priority')->where('driver_id', $driverId)->where('type', $type)

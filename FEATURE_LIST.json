@@ -1657,6 +1657,22 @@
         "2026-12-31 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). SameDayOffers and the card run with stand-ins for the database and Blade: all checks pass; 39 of 41 deliberate faults caught, 2 equivalent. OfferSameDayOrder and the app's list were not run in any form."
       ],
       "notes": "Part 2b of the geographic and expansion brief. Status stays failing until the test files have been run and pass. The pay and radius numbers are starting values for the owner to set."
+    },
+    {
+      "id": "same-day-returns-to-pharmacy",
+      "priority": 87,
+      "area": "dispatch",
+      "title": "A Same Day package that is not delivered goes back to its pharmacy, which confirms it has it",
+      "user_visible_behavior": "On a Same Day offer the system made, an order that is not delivered (unavailable, refused, not confirmed by dispatch, or moved to another day while the driver has it) gets a return stop at the pharmacy it came from, not at an office. The driver's list calls the stop Return to pharmacy. The pharmacy's orders page lists what is on its way back and confirms each with 'We have it back'; that takes the stop off the route, records the hand-over and closes the order (Returned, or Ready for pickup again when it was only sent back). Until then the driver's route is not finished. Orders on dispatch's own routes go back to the office as before.",
+      "status": "failing",
+      "verification_steps": [
+        "Run: php vendor/bin/phpunit tests/Feature/RouteOffers/SameDayReturnsTest.php tests/Feature/Auth/WebAccessMatrixTest.php",
+        "With Same Day offers on: a driver takes one, the delivery is marked unavailable; the pharmacy's orders page shows it coming back; press 'We have it back'"
+      ],
+      "evidence": [
+        "2026-12-31 PHPUnit NOT run (session machine has PHP 8.3 and no vendor). SameDayReturns and the page's block run with stand-ins for the database and Blade: all checks pass; 28 of 31 deliberate faults caught, 3 equivalent."
+      ],
+      "notes": "Part 2c of the geographic and expansion brief. Status stays failing until the test file has been run and passes. Cash and check co-pays on a route without a hub, and Same Day operating hours, wait for the owner's answers."
     }
   ]
 }
