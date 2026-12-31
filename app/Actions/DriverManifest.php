@@ -9,6 +9,7 @@ use App\Support\OrderStatus;
 use App\Support\PatientAddress;
 use App\Support\PickupSummary;
 use App\Support\RouteOffers;
+use App\Support\SameDayReturns;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -51,7 +52,8 @@ class DriverManifest
         $arrivals = DB::table('stop_arrivals')->where('driver_id', $driverId)->where('created_at', '>=', now()->subHours(self::HOURS_COUNTED))->orderBy('id')->get()
             ->keyBy(fn (object $arrival): string => $arrival->type.':'.$arrival->type_id);
         $stop = function (string $type, int $id, array $details) use ($arrivals): array {
-            return ['type' => $type, 'id' => $id, 'action' => self::ACTIONS[$type][0], 'action_label' => self::ACTIONS[$type][1]] + $details
+            // A stop says itself what is done there when that is not what its type usually means.
+            return ['type' => $type, 'id' => $id, 'action' => $details['action'] ?? self::ACTIONS[$type][0], 'action_label' => $details['action_label'] ?? self::ACTIONS[$type][1]] + $details
                 + ['arrived_at' => isset($arrivals["$type:$id"]) ? (string) $arrivals["$type:$id"]->created_at : null];
         };
 
@@ -61,6 +63,18 @@ class DriverManifest
             $packages = $group->map(fn (object $row): ?object => $orders[$row->order_id] ?? null)->filter()->values();
             if ($type === 'pharmacy') {
                 $pharmacy = DB::table('pharmacys')->where('id', $group[0]->type_id)->first(['id', 'name', 'address', 'location', 'phone', 'schedule']);
+                if ($packages->isNotEmpty() && $packages->every(fn (object $order): bool => SameDayReturns::isReturn($rows, $order))) {
+                    // Nothing to collect here: packages that were not delivered are brought back to the pharmacy they came from.
+                    $stops[] = $stop('pharmacy', (int) $group[0]->type_id, [
+                        'action' => 'return_to_pharmacy', 'action_label' => 'Return to pharmacy',
+                        'name' => $pharmacy->name ?? 'Pharmacy', 'address' => $pharmacy->address ?? '', 'location' => $pharmacy->location ?? null, 'phone' => $pharmacy->phone ?? null,
+                        'packages' => $packages->map($package)->all(),
+                        'instructions' => ['Hand every package listed here back to the pharmacy staff. They confirm on their orders page that they have it; your route is finished once they did.'],
+                        'returning' => true,
+                    ]);
+
+                    continue;
+                }
                 $stops[] = $stop('pharmacy', (int) $group[0]->type_id, [
                     'name' => $pharmacy->name ?? 'Pharmacy', 'address' => $pharmacy->address ?? '', 'location' => $pharmacy->location ?? null, 'phone' => $pharmacy->phone ?? null,
                     'packages' => $packages->map($package)->all(),

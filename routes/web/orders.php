@@ -10,6 +10,7 @@ use App\Http\Controllers\OrderSheetImportController;
 use App\Http\Controllers\OrderStatusController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RefillController;
+use App\Http\Controllers\ReturnedPackageController;
 use Illuminate\Support\Facades\Route;
 
 // Orders: lists, creation, editing, status changes, printing and copay payment. Loaded by routes/web.php for signed-in, active accounts.
@@ -27,6 +28,8 @@ Route::get('/orders/add', [OrderCreationController::class, 'create'])->name('ord
 Route::get('/orders/facilitys_add', [OrderCreationController::class, 'createFacility'])->name('orders.facility.create');
 Route::get('/orders/{pharmacy_id}', [OrderController::class, 'index'])->whereNumber('pharmacy_id');
 Route::post('/orders/{pharmacy_id}', [OrderController::class, 'updateStatus'])->whereNumber('pharmacy_id');
+// A package that was not delivered is back at the pharmacy it came from (Same Day, which has no hub).
+Route::post('/orders/{pharmacy_id}/received-back/{order_id}', [ReturnedPackageController::class, 'store'])->whereNumber('pharmacy_id')->whereNumber('order_id');
 Route::get('/orders', [AllOrdersController::class, 'index'])->middleware('role:superadmin,admin,dispadmin,driver,logist');
 Route::post('/orders', [AllOrdersController::class, 'updateStatus'])->middleware('allowed:admin');
 Route::get('/orders/day/print', [OrderPrintController::class, 'day']);

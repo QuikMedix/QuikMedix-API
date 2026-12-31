@@ -1113,6 +1113,11 @@
         "no permission": "logist sale driver user facility hub",
         "blocked account": "blocked"
     },
+    "POST /orders/1/received-back/1": {
+        "login": "guest",
+        "no permission": "logist sale driver user facility hub",
+        "blocked account": "blocked"
+    },
     "POST /orders/1/show/1": {
         "login": "guest",
         "refused": "medic",
