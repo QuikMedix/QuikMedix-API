@@ -23,7 +23,8 @@ class PublishRouteOffer
     /**
      * @param  list<int|string>  $orderIds  the orders chosen; those no longer waiting or in another offer are left out, and so are
      *                                      those of another zone unless the route is put together by hand from any zone
-     * @param  array{name?: ?string, any_zone?: bool, hub_office_id?: int|string|null, delivery_date?: ?string, pickup_time?: ?string, pay?: float|string|null, note?: ?string}  $details
+     * @param  array{name?: ?string, any_zone?: bool, hub_office_id?: int|string|null, delivery_date?: ?string, pickup_time?: ?string, pay?: float|string|null, note?: ?string, same_day?: array{pharmacy_id: int, origin: string}, notify?: list<int>}  $details
+     *                                                                                                                                                                              same_day: the system's own offer from one pharmacy (OfferSameDayOrder); notify: the only drivers told about it
      * @return RouteOffer|null the offer, or null when none of the orders can be offered
      */
     public function handle(DispatchZone $zone, array $orderIds, array $details = [], ?int $createdBy = null): ?RouteOffer
@@ -48,6 +49,10 @@ class PublishRouteOffer
                 'pickup_time' => $details['pickup_time'] ?? null, 'note' => $details['note'] ?? null,
                 'stops' => 0, 'pay' => 0, 'status' => RouteOffer::OPEN, 'created_by' => $createdBy,
             ]);
+            if (! empty($details['same_day'])) {
+                // The system's own Same Day offer: drivers are matched by their distance from its pharmacy.
+                $offer->update(['same_day' => true, 'pharmacy_id' => $details['same_day']['pharmacy_id'], 'origin' => $details['same_day']['origin']]);
+            }
             // The hub the route works from: the one chosen, or the first one when it carries orders that are at a hub already.
             $states = DB::table('orders')->whereIn('id', $ids)->get(['id', 'statuse_id', 'delivery_time_id']);
             $hub = empty($details['hub_office_id']) ? null : DB::table('offices')->where('id', $details['hub_office_id'])->first();
@@ -84,7 +89,9 @@ class PublishRouteOffer
             $offer->update(['miles' => $estimate['miles'], 'minutes' => $estimate['minutes']]);
             $miles = $offer->miles === null ? '' : ', about '.round((float) $offer->miles).' miles';
             $body = "{$offer->stops} ".($offer->stops === 1 ? 'stop' : 'stops')."$miles, pays $".number_format((float) $offer->pay, 2).'. Open Available Routes to take it.';
-            foreach (DB::table('users')->where('role', 'driver')->where('isactive', 1)->where('isblocked', 0)->whereNotNull('device_token')->get() as $driver) {
+            $told = DB::table('users')->where('role', 'driver')->where('isactive', 1)->where('isblocked', 0)->whereNotNull('device_token')
+                ->when(isset($details['notify']), fn ($query) => $query->whereIn('id', $details['notify']))->get();
+            foreach ($told as $driver) {
                 Notifications::pushToApp($driver, "New route: {$offer->name}", $body);
             }
         }

@@ -39,6 +39,7 @@ class RepeatOrder
         $order = json_decode($order,true);
         $order_id = Order::query()->insertGetId($order);
         DispatchZones::stampOrder($order_id);
+        \App\Actions\OfferSameDayOrder::quietly($order_id);
         $rxs = Rx::query()->where('order_id',$orderId)->get();
         foreach($rxs as $rx) {
             $rx->id = NULL;

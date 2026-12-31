@@ -1511,3 +1511,24 @@ Limits: status submission through an authenticated browser, physical printer/sca
 - On the server after merging: `php artisan migrate --force`. The check stays off.
 - Commit status: commit on `feature/service-gate`. Not pushed by the session.
 - Next action: owner to run the suite.
+
+## Session log — 2026-12-31: Same Day offers made by the system, matched to drivers by distance (expansion brief, part 2b)
+
+- Part 2a is merged (PR #87). The owner asked for the next part.
+- How it was before: every route offer is published by dispatch by hand, needs a dispatch zone (NY and NJ counties only) and is listed to every driver wherever they are. Same Day in a state with no zones could not reach a driver at all.
+- Built (branch `feature/same-day-offers`), off as installed (`SAME_DAY_OFFERS`, or the new card on the Service Areas page; a saved choice wins):
+  - `App\Actions\OfferSameDayOrder`: called wherever an order is made, right after its zone is stamped. A Same day, ASAP or After Hours order for a QuikMedix driver, for today, still at its pharmacy, where Same Day is open in the state of the delivery address and both ends are on the map, is put in a route offer at once: straight from the pharmacy to the patient, no hub, no bin, pickup "Now". Orders of one pharmacy that wait at the same time join its open offer of today, up to a number of orders (6); a full or taken offer is left alone and the next order opens another. Everything else waits for dispatch as before, and an order never fails to be made because of its offer.
+  - The offer is an ordinary `route_offers` row (new columns `same_day`, `pharmacy_id`, `origin`) made through `PublishRouteOffer`, so accepting it, the driver's stops, dispatch's Route Offers page, withdrawing and paying work as they do for dispatch's own.
+  - Where the address lies in no county zone, the offer is made in one zone for the rest of the state (`SameDayOffers::stateZone`, code such as OHSD, no outline, made the first time it is needed). The order itself stays without a zone, so nothing about zones changes.
+  - Pay by distance (`SameDayOffers::pay`): base + per mile from the pharmacy through the stops (straight lines times the road factor routes already use) + per stop after the first, never under a minimum. As installed $5.00 + $1.00 a mile + $3.00 a further stop, minimum $7.00.
+  - Matching by position (`SameDayOffers::visibleTo`): the app's list of offers shows one of these only to a driver whose last reported position is within the offer's radius of the pharmacy. The radius starts at 10 miles and grows by 5 every 5 minutes the offer waits, never beyond 50. A driver with no known position is not shown it. Dispatch's own offers are shown to everyone, as before.
+  - Told at once (`driversNear`): drivers on shift, with the app able to be told, last seen within the first radius. `PublishRouteOffer` takes the list of drivers to tell.
+  - The Service Areas page has the switch and the nine numbers, with an example of what they pay.
+- Decisions taken that the owner should confirm: (1) every number above is a starting value to be set by the owner; (2) orders of one pharmacy share an offer while nobody took it; (3) a driver's position is the last one the app reported, however old; (4) drivers farther away find the offer in the app as the radius grows but are not sent a notification then (that needs a scheduled task); (5) taking an offer is not refused by distance if a driver has it on screen; (6) a Same Day order asked for a later day (a repeated order is dated tomorrow) is not offered by the system on its day: it waits for dispatch.
+- Left of the Same Day part: returns to the pharmacy the order came from, operating hours, a notification when the radius grows. Then parts 3 to 5 as listed on 2026-12-30.
+- NOT run in the session: PHPUnit, Pint, Larastan (PHP 8.3 and no `vendor/` there). To run before merging: `php vendor/bin/phpunit` (the whole suite).
+- Run instead: `SameDayOffers` and the card with stand-ins for the database and Blade: every check passes (as installed, pay, radius, the server's setting and the saved choice, saving and each refusal, who is shown an offer and how that widens, the drivers told, the state's zone, the card off and on, settings that cannot be read). 41 deliberate faults put into `SameDayOffers` and the card one at a time: 39 caught, 2 change nothing (a position that cannot be read is far from everywhere anyway). The card looked at in headless Chrome.
+- Not verified in any form: `OfferSameDayOrder`, the change to `PublishRouteOffer`, the app's list and the migration. They need Laravel's models, so only the new PHPUnit tests ask them (`SameDayOffersTest`, and one in `ServiceGateTest` through the order form and BestRx).
+- On the server after merging: `php artisan migrate --force`. The offers stay off.
+- Commit status: commit on `feature/same-day-offers`. Not pushed by the session.
+- Next action: owner to run the suite.

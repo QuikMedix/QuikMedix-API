@@ -36,6 +36,7 @@ Route::middleware('role:superadmin')->group(function (): void {
     Route::post('/service-areas', [ServiceAreaController::class, 'save']);
     Route::post('/service-areas/same-day-nationwide', [ServiceAreaController::class, 'sameDayNationwide']);
     Route::post('/service-areas/check', [ServiceAreaController::class, 'gate']);
+    Route::post('/service-areas/same-day-offers', [ServiceAreaController::class, 'sameDayOffers']);
     Route::post('/service-areas/launch', [ServiceAreaController::class, 'launch']);
     Route::post('/service-areas/hub/{office_id}', [ServiceAreaController::class, 'hub']);
 });

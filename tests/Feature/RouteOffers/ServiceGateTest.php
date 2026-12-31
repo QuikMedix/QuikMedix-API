@@ -4,6 +4,7 @@ namespace Tests\Feature\RouteOffers;
 
 use App\Actions\ImportDispatchZones;
 use App\Models\User;
+use App\Support\SameDayOffers;
 use App\Support\ServiceGate;
 use App\Support\ServiceMap;
 use Illuminate\Support\Facades\DB;
@@ -282,5 +283,25 @@ class ServiceGateTest extends TestCase
         $this->assertNull(ServiceGate::refusalFor(42, 2));
         $this->order(42)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->orders());
+    }
+
+    public function test_a_same_day_order_is_offered_to_drivers_as_it_is_made_once_that_is_switched_on(): void
+    {
+        config(['app.hereAccessId' => null]);
+        DB::table('pharmacys')->where('id', 2)->update(['location' => '40.7060,-74.0100']);
+        // Off as installed: the order waits for dispatch.
+        $this->order(40)->assertSessionHasNoErrors();
+        $this->assertSame(0, DB::table('route_offers')->count());
+
+        $this->assertNull(SameDayOffers::save(['on' => '1'], 10));
+        $this->order(40)->assertSessionHasNoErrors();
+
+        $offer = DB::table('route_offers')->first();
+        $this->assertSame([1, 1, 2, 'Same Day: Corner Pharmacy', 'open'], [DB::table('route_offers')->count(), (int) $offer->same_day, (int) $offer->pharmacy_id, $offer->name, $offer->status]);
+        // The order just made is in it; the one made before the switch is still dispatch's to offer.
+        $this->assertSame([(int) DB::table('orders')->max('id')], DB::table('route_offer_orders')->pluck('order_id')->map(fn ($id): int => (int) $id)->all());
+        // A Next Day order, from the pharmacy's software: left to dispatch.
+        $this->bestRxOrder('B-1')->assertOk();
+        $this->assertSame([3, 1], [$this->orders(), DB::table('route_offers')->count()]);
     }
 }

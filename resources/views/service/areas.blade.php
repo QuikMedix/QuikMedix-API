@@ -18,6 +18,18 @@
     $nextDayOpen = count(array_filter($states, fn (object $state): bool => $state->next_day && isset($inUse[(int) $state->next_day_hub_id])));
     $labels = ['same_day' => 'Same Day', 'next_day' => 'Next Day', 'pharmacy_registration' => 'Pharmacies may register', 'driver_registration' => 'Drivers may register',
         'compliance_approved' => 'Compliance approved', 'operational_ready' => 'Ready to operate'];
+    // The settings of the system's own Same Day offers: label, unit, step of the number field.
+    $offerFields = [
+        'pay_base' => ['Base pay for an offer', '$', '0.01'],
+        'pay_per_mile' => ['Pay for each mile', '$', '0.01'],
+        'pay_extra_stop' => ['Pay for each stop after the first', '$', '0.01'],
+        'pay_minimum' => ['An offer never pays less than', '$', '0.01'],
+        'radius_miles' => ['A new offer is shown within', 'miles', '1'],
+        'radius_step_miles' => ['While it waits the radius grows by', 'miles', '1'],
+        'radius_step_minutes' => ['every', 'minutes', '1'],
+        'radius_max_miles' => ['and never beyond', 'miles', '1'],
+        'max_stops' => ['Most orders in one offer', 'orders', '1'],
+    ];
     $hubNames = [];
     foreach ($hubs as $hub) {
         $hubNames[(int) $hub->id] = $hub->name;
@@ -136,6 +148,32 @@
                         <input class="form-check-input" type="checkbox" name="enforce" value="1" id="gate-enforce" @if($gate['on']) checked @endif>
                         <label class="form-check-label" for="gate-enforce">Check new orders against the service areas</label>
                     </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body text-black" id="same-day-offers">
+                <h5 class="card-title mb-2">Same Day orders offered to nearby drivers by the system: <span id="same-day-offers-state">{{ $offers['on'] ? 'On' : 'Off' }}</span></h5>
+                <p class="mb-2 text-muted">Off: every order waits for dispatch on Route Offers, as before. On: a Same day, ASAP or After Hours order for a QuikMedix driver is offered the moment it is made, straight from its pharmacy to the patient with no hub, where Same Day is open in the state. Orders of one pharmacy that wait at the same time share one offer. Drivers on shift near the pharmacy are told at once; an offer nobody takes is shown to drivers farther away as it waits. Dispatch sees these offers on Route Offers too.</p>
+                <form method="POST" action="/service-areas/same-day-offers" id="same-day-offers-form">
+                    @csrf
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="on" value="1" id="offers-on" @if($offers['on']) checked @endif>
+                        <label class="form-check-label" for="offers-on">Offer Same Day orders to nearby drivers as they are made</label>
+                    </div>
+                    <div class="row">
+                        @foreach($offerFields as $key => $field)
+                        <div class="col-md-4 col-sm-6 mb-2">
+                            <label class="small mb-0" for="offers-{{ $key }}">{{ $field[0] }} ({{ $field[1] }})</label>
+                            <input type="number" class="form-control form-control-sm" id="offers-{{ $key }}" name="{{ $key }}" value="{{ $field[2] === '1' ? $offers[$key] : number_format($offers[$key], 2, '.', '') }}" min="0" max="1000" step="{{ $field[2] }}" required>
+                        </div>
+                        @endforeach
+                    </div>
+                    <p class="small text-muted mb-2" id="same-day-offers-example">With these numbers a single delivery 4 miles from its pharmacy pays ${{ number_format(\App\Support\SameDayOffers::pay(4, 1), 2) }}, and three deliveries over 9 miles pay ${{ number_format(\App\Support\SameDayOffers::pay(9, 3), 2) }}.</p>
                     <button type="submit" class="btn btn-primary btn-sm">Save</button>
                 </form>
             </div>
